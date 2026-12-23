@@ -10,8 +10,8 @@ export const MODULLER: { id: string; ad: string; aciklama: string; bagli?: strin
   { id: 'kanit', ad: 'Kanıt zorunluluğu', aciklama: 'Kapatırken fotoğraf ya da not istenir.', bagli: 'ariza' },
   { id: 'onay', ad: 'Merkez onayı', aciklama: 'Saha kapatmasını müdür onaylar.', bagli: 'ariza' }
 ];
-/** Bağlı ayarlar (süre, kanıt, onay) varsayılan kapalıdır; diğerleri varsayılan açıktır. */
-export const modulAcik = (m: Record<string, boolean> | undefined, id: string) => (['sure', 'kanit', 'onay'].includes(id) ? m?.[id] === true : m?.[id] !== false);
+/** Eski programla aynı: hedef süre, telemetri ve merkez onayı ayarı varsayılan kapalı; kanıt zorunluluğu ve diğerleri varsayılan açık. */
+export const modulAcik = (m: Record<string, boolean> | undefined, id: string) => (['sure', 'onay', 'telemetri'].includes(id) ? m?.[id] === true : m?.[id] !== false);
 export function modulDegistir(m: Record<string, boolean>, id: string, ac: boolean): Record<string, boolean> {
   const y = { ...m, [id]: ac };
   const tanim = MODULLER.find(x => x.id === id);

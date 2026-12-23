@@ -129,7 +129,11 @@ await adim('Operatör: DENEME Ekip 1 ata', async () => {
 await adim('Şef: sahaya çıkıldı → iş bitti, onaya gönder', async () => {
   await rol('Ekip şefi|Şef'); await ac();
   await gecis('Sahaya çıkıldı'); await s.waitForTimeout(700);
-  await gecis('İş bitti, onaya gönder'); await s.waitForTimeout(700);
+  await gecis('İş bitti, onaya gönder');
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Öncesi fotoğrafı').setInputFiles('/tmp/deneme-foto.png'); await bildirim('Öncesi fotoğrafı');
+  await d.getByLabel('Sonrası fotoğrafı').setInputFiles('/tmp/deneme-foto.png'); await bildirim('Sonrası fotoğrafı');
+  await d.getByRole('button', { name: /Onaya gönder/ }).click(); await bildirim('onaya gönderildi');
   await foto('07-sef-sonra');
 });
 await adim('Operatör: ön onay ver', async () => {

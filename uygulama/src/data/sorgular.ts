@@ -33,8 +33,10 @@ export async function onbellekYukle() {
     }));
   } catch { /* IndexedDB yok (gizli sekme) */ }
 }
-export async function onbellekTemizle() {
-  try { for (const k of await keys()) if (typeof k === 'string' && k.startsWith(ONEK)) await del(k); } catch { /* yok */ }
+/** Önbelleği siler; kip verilirse yalnız o kipin kayıtlarını (ör. örnek veri baştan üretildiyse eski örnek listeler görünmesin) */
+export async function onbellekTemizle(kip?: string) {
+  const on = kip ? `${ONEK}${kip}:` : ONEK;
+  try { for (const k of await keys()) if (typeof k === 'string' && k.startsWith(on)) await del(k); } catch { /* yok */ }
   istemci.clear();
 }
 
@@ -56,6 +58,12 @@ export function useFotolar(tesisDbId: number | null | undefined) {
   return useQuery({
     queryKey: [kipOku(), 'foto', tesisDbId], enabled: !!tesisDbId, staleTime: 5 * 60_000,
     queryFn: async () => { const r = await kaynak().fotolar(tesisDbId!); if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi); return r.data; }
+  });
+}
+export function useArizaFotolar(arizaDbId: number | null | undefined) {
+  return useQuery({
+    queryKey: [kipOku(), 'arizaFoto', arizaDbId], enabled: !!arizaDbId, staleTime: 60_000,
+    queryFn: async () => { const r = await kaynak().arizaFotolar(arizaDbId!); if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi); return r.data; }
   });
 }
 // Yazma: hata olursa ekranda "yazıldı" DENMEZ; çağıran sonuç nesnesine göre bildirir.

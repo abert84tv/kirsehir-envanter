@@ -171,6 +171,12 @@ export function arizaKaydet(f: Ariza) {
     p_koy: f.koy, p_ilce: f.ilce, p_lat: f.nokta?.lat ?? null, p_lon: f.nokta?.lon ?? null, p_konum_dogruluk: null
   });
 }
+/** Arıza ek bilgisi (bekleme nedeni, hedef süre…): eski programın ariza_ek_kaydet çağrısıyla birebir */
+export interface ArizaEkGirdi { slaGun?: number | null; slaIptal?: boolean; slaNot?: string | null; beklemeBas?: string | null; beklemeDk?: number; beklemeNeden?: string | null; anaId?: number | null; planli?: string | null }
+export const arizaEkKaydet = (arizaDbId: number, ek: ArizaEkGirdi) => yaz('ariza_ek_kaydet', {
+  ...tk(), p_ariza_id: arizaDbId, p_sla_gun: ek.slaGun ?? null, p_sla_iptal: !!ek.slaIptal, p_sla_not: ek.slaNot || null,
+  p_bekleme_bas: ek.beklemeBas || null, p_bekleme_dk: ek.beklemeDk || 0, p_bekleme_neden: ek.beklemeNeden || null, p_ana_id: ek.anaId || null, p_planli: ek.planli || null
+});
 export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { ...tk(), p_tesis_id: tesisDbId, p_metin: metin });
 // Ekip/personel gibi liste kayıtları: sunucudaki güncel listeyi okur, değişikliği onun üstüne uygular,
 // sürümüyle yazar. Bu arada başkası yazdıysa (çakışma) yeniden okuyup değişikliği bir kez daha uygular;
@@ -212,7 +218,7 @@ export async function kucult(dosya: Blob, uzunKenar = 1600, kalite = 0.8): Promi
   if (!blob) throw new Error('Fotoğraf dönüştürülemedi.');
   return { blob, w: cv.width, h: cv.height };
 }
-export async function fotoYukle(dosya: Blob, tesisDbId: number, kod: string, aciklama: string, arizaDbId?: number | null): Promise<Sonuc<number>> {
+export async function fotoYukle(dosya: Blob, tesisDbId: number | null, kod: string, aciklama: string, arizaDbId?: number | null): Promise<Sonuc<number>> {
   if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: fotoğraf yüklenmedi.' };
   if (navigator.onLine === false) return { ok: false, cevrimdisi: true, err: 'İnternet yok.' };
   let k; try { k = await kucult(dosya); } catch { return { ok: false, err: 'Fotoğraf okunamadı; başka bir kare deneyin.' }; }

@@ -10,7 +10,7 @@ const GRUP_IKON: Record<string, typeof Droplets> = { kuyu: Droplets, depo: Cylin
 const GRUP_RENK: Record<string, string> = { kuyu: 'kuyu', depo: 'depo', elektrik: 'ag', ges: 'ges', su: 'vana', kanal: 'baca' };
 // Seçili tesis bu arıza grubuna uyuyor mu? (şebeke gruplarına her tesis bağlanabilir)
 const tesisUyar = (tur: TesisTuru, grup: string) => { const g = ARIZA_GRUP[grup]; return !!g && (g.sebeke || g.tesis === tur); };
-import { ARIZA_GRUP, ONCELIK, TESIS_GRUP, TUR, type Oncelik } from '@/lib/sabitler';
+import { ARIZA_DURUM, ARIZA_GRUP, ONCELIK, TESIS_GRUP, TUR, type Oncelik } from '@/lib/sabitler';
 import type { Ariza, Tesis } from '@/lib/tipler';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
@@ -18,6 +18,8 @@ import { iyimserAriza } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { ILCELER } from '@/ortak/tesis';
+import { ekipDurumu, tekrarEden } from '@/ortak/saha';
+import { acikMi } from '@/ortak/ariza';
 import { norm } from '@/lib/bicim';
 
 const bos = (t?: Tesis | null): Ariza => ({
@@ -25,12 +27,17 @@ const bos = (t?: Tesis | null): Ariza => ({
   koy: t?.koy || '', tesisKoy: t?.koy || null, nokta: null, oncelik: 'Normal', durum: 'acik', ekip: '', aciklama: '', malzeme: [], maliyet: null,
   acan: '', acildi: null, kapatan: null, kapandi: null, yazilabilir: true, ek: null
 });
-export function ArizaFormu({ acik, kapat, ariza, tesis, baslangic, kaydedildi }: { acik: boolean; kapat: () => void; ariza?: Ariza | null; tesis?: Tesis | null; baslangic?: Partial<Ariza>; kaydedildi?: () => void }) {
+export function ArizaFormu({ acik, kapat, ariza, tesis, baslangic, kaydedildi }: { acik: boolean; kapat: () => void; ariza?: Ariza | null; tesis?: Tesis | null; baslangic?: Partial<Ariza>; kaydedildi?: (no?: string) => void }) {
   const [f, setF] = useState<Ariza>(() => ariza || { ...bos(tesis), ...baslangic });
   const [tq, setTq] = useState('');
   const [hata, setHata] = useState('');
   const tesisler = useVeri('tesisler', { enabled: acik });
   const kurum = useVeri('kurum', { enabled: acik });
+  const arizalar = useVeri('arizalar', { enabled: acik });
+  const tekrar = !ariza ? tekrarEden(arizalar.data || [], f.tesisDbId) : [];
+  const acikVar = tekrar.filter(x => acikMi(x) && (!f.tur || x.tur === f.tur));
+  const ekipNot = (ad: string) => { const d = ekipDurumu((kurum.data?.ekip || []).find(e => e.ad === ad), kurum.data?.personel || [], arizalar.data || []); return d ? ` · ${d.acikIs} açık iş${!d.uygun ? ' · bugün kimse yok' : ''}` : ''; };
+  const secEkip = f.ekip ? ekipDurumu((kurum.data?.ekip || []).find(e => e.ad === f.ekip), kurum.data?.personel || [], arizalar.data || []) : null;
   const { kullanici, yetki } = useOturum();
   const kb = useKayitBildir();
   const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar'], x => ({ is: { tur: 'ariza', arg: x }, aciklama: `${x.no || 'Yeni arıza'} · ${x.tur} · ${x.koy || x.ilce}`, iyimser: iyimserAriza(x) }));
@@ -47,7 +54,7 @@ export function ArizaFormu({ acik, kapat, ariza, tesis, baslangic, kaydedildi }:
     if (grup.sebeke && !f.koy) return setHata('Arızanın olduğu köyü yazın.');
     if (!f.tur) return setHata('“Sorun ne?” bölümünden bir seçenek seçin.');
     setHata('');
-    try { const d = await yaz.mutateAsync({ ...f, acan: f.acan || kullanici?.ad || '' }); kb.basari(ariza ? `${f.no} kaydedildi.` : 'Arıza kaydı açıldı.', d); kaydedildi?.(); kapat(); }
+    try { const d = await yaz.mutateAsync({ ...f, acan: f.acan || kullanici?.ad || '' }); kb.basari(ariza ? `${f.no} kaydedildi.` : 'Arıza kaydı açıldı.', d); kaydedildi?.((d as { no?: string } | null)?.no); kapat(); }
     catch (e) { kb.hata(e); }
   };
   return (
@@ -80,9 +87,13 @@ export function ArizaFormu({ acik, kapat, ariza, tesis, baslangic, kaydedildi }:
         <div className="alan"><span className="alan__etiket"><span className="adim-no">3</span>Sorun ne?</span>
           <div className="cip-izgara" role="radiogroup" aria-label="Arıza türü">{grup.turler.map(t => <Cip key={t} basili={f.tur === t} degis={() => degis(x => ({ ...x, tur: t }))}>{t}</Cip>)}</div>
         </div>
+        {tekrar.length > 0 && <Serit ton={acikVar.length ? 'tehlike' : 'uyari'}>{acikVar.length
+          ? `Bu tesiste aynı sorunla açık bir kayıt zaten var: ${acikVar.map(x => `${x.no} (${ARIZA_DURUM[x.durum].ad})`).join(', ')}. Yeni kayıt açmak yerine o kaydı güncelleyin.`
+          : `Bu tesiste son 90 günde ${tekrar.length} arıza kaydı var (son: ${tekrar[0].no} ${tekrar[0].tur}). Tekrar eden arıza olabilir; açıklamaya yazın.`}</Serit>}
         <Alan etiket="Ne kadar acil?">{() => <Bolumlu etiket="Öncelik" deger={f.oncelik} degis={(v: Oncelik) => degis(x => ({ ...x, oncelik: v }))} secenek={(Object.keys(ONCELIK) as Oncelik[]).map(k => ({ id: k, ad: k }))} />}</Alan>
         {yetki('assign') && (
-          <Alan etiket="Ekip" ipucu="Şimdi atamak zorunda değilsiniz; sonra da atanabilir.">{id => <Secim id={id} value={f.ekip} onChange={e => degis(x => ({ ...x, ekip: e.target.value, durum: e.target.value && x.durum === 'acik' ? 'atandi' : x.durum }))}><option value="">Atanmadı</option>{(kurum.data?.ekip || []).map(e => <option key={e.ad}>{e.ad}</option>)}</Secim>}</Alan>)}
+          <Alan etiket="Ekip" ipucu="Şimdi atamak zorunda değilsiniz; sonra da atanabilir.">{id => <Secim id={id} value={f.ekip} onChange={e => degis(x => ({ ...x, ekip: e.target.value, durum: e.target.value && x.durum === 'acik' ? 'atandi' : x.durum }))}><option value="">Atanmadı</option>{(kurum.data?.ekip || []).map(e => <option key={e.ad} value={e.ad}>{e.ad}{ekipNot(e.ad)}</option>)}</Secim>}</Alan>)}
+        {secEkip?.uyari && <Serit ton={secEkip.uygun ? 'uyari' : 'tehlike'}>{secEkip.uyari}</Serit>}
         <Alan etiket="Açıklama" ipucu="İsteğe bağlı. Kim bildirdi, ne görüldü?">{id => <Metin id={id} value={f.aciklama} onChange={e => degis(x => ({ ...x, aciklama: e.target.value }))} placeholder="ör. Muhtar aradı, sabahtan beri su yok" />}</Alan>
         {hata && <Serit ton="tehlike">{hata}</Serit>}
       </div>

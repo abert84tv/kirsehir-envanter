@@ -1,7 +1,8 @@
 import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
-import { Package, PackagePlus, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X } from 'lucide-react';
+import { Package, PackagePlus, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X, FileText } from 'lucide-react';
 import { HareketPenceresi, izinliTurler } from './ambar/HareketPenceresi';
+import { TutanakPenceresi } from './ambar/TutanakPenceresi';
 import { MalzemePenceresi } from './ambar/MalzemePenceresi';
 import { MALZEME_BASLANGIC } from '@/ortak/ambar';
 import type { Malzeme } from '@/lib/tipler';
@@ -23,6 +24,7 @@ import type { AmbarHareket } from '@/lib/tipler';
 
 export default function Ambar() {
   const kurum = useVeri('kurum');
+  const [tutanak, setTutanak] = useState(false);
   const [gorunum, setGorunum] = useParam('gorunum', 'stok');
   const [q, setQ] = useParam('q');
   const [kat, setKat] = useParam('kat');
@@ -63,6 +65,7 @@ export default function Ambar() {
   return (
     <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : gorunum === 'istek' ? istekler.length : hareket.length}
       eylem={<>
+        <Dugme ikon={<FileText />} onClick={() => setTutanak(true)}>Tutanak</Dugme>
         {yetki('stokKatalog') && <Dugme ikon={<PackagePlus />} onClick={() => setMalz({})}>Yeni malzeme</Dugme>}
         {hareketYetkisi && <Dugme tur="ana" ikon={<Plus />} onClick={() => setForm({})}>Hareket gir</Dugme>}
       </>} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
@@ -126,6 +129,7 @@ export default function Ambar() {
       </div>
       {malz && <MalzemePenceresi kapat={() => setMalz(null)} mevcut={malz.m} liste={katalog} />}
       {form && <HareketPenceresi kapat={() => setForm(null)} baslangic={form} />}
+      <TutanakPenceresi acik={tutanak} kapat={() => setTutanak(false)} />
     </Sayfa>
   );
 }

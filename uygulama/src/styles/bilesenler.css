@@ -486,3 +486,20 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .kesit-alt__ust { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
 .kesit-alt__ust span { flex: 1; color: var(--fg-3); }
 .kesit-alt__govde { overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+/* Saha kapanışı */
+.btn--basarili { background: var(--ok-soft); color: var(--ok-fg); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+label.btn { cursor: pointer; }
+label.btn[aria-disabled] { opacity: .55; cursor: not-allowed; }
+.kapanis-bolum { display: flex; flex-direction: column; gap: var(--s-2); }
+.kapanis-bolum h3 { font-size: var(--fs-md); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.kapanis-bolum h3 small { color: var(--fg-3); font-weight: 400; font-size: var(--fs-xs); }
+.kapanis-fotolar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+@media (max-width: 480px) { .kapanis-fotolar { grid-template-columns: 1fr; } }
+.sayac-satir { display: flex; align-items: center; gap: 6px; }
+.sayac-giris { width: 64px !important; text-align: center; height: 36px; }
+.hurda-satir { display: flex; gap: 6px; align-items: center; }
+.hurda-satir > :first-child { flex: 1; min-width: 0; }
+.foto-izgara a { position: relative; }
+.foto-asama { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; background: rgba(15,23,42,.75); color: #fff; }
+.ekip-durum { display: flex; flex-direction: column; gap: 4px; margin-top: var(--s-2); font-size: var(--fs-sm); }
+.ekip-durum span { display: flex; justify-content: space-between; gap: 8px; }

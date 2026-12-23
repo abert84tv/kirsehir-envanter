@@ -76,8 +76,13 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     return null;
   }, []);
   const denemeyeGir = useCallback(async (rol: Rol = 'mudur') => {
+    // Örnek veri yoksa (ilk kez ya da temizlendiyse) baştan üretilecek: eski örnek önbelleği gösterilmesin
+    const yeniBaslangic = !localStorage.getItem('ks2-deneme-veri');
     kipYaz('deneme'); setKip('deneme'); localStorage.setItem('ks2-deneme-rol', rol);
-    istemci.clear(); await onbellekYukle();
+    if (yeniBaslangic) await onbellekTemizle('deneme');
+    // Rol değişince önbellekteki liste hemen gösterilir ama örnek verinin son hâli yeniden okunur
+    // (önceki rolde yapılan son işlem önbelleğe yazılmadan rol değiştiyse eski durum görünmesin)
+    istemci.clear(); await onbellekYukle(); void istemci.invalidateQueries();
     setKullanici(DENEME_KULLANICI(rol)); setDurum('acik');
   }, []);
   const cikisYap = useCallback(async () => {

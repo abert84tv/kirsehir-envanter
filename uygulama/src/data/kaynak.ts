@@ -21,6 +21,10 @@ export interface VeriKaynagi {
   telemetriCihaz(): Promise<Sonuc<TelemetriCihaz[]>>;
   telemetriAlarm(): Promise<Sonuc<TelemetriAlarm[]>>;
   fotolar(tesisDbId: number): Promise<Sonuc<Foto[]>>;
+  /** Bir arızaya bağlı (öncesi/sonrası) fotoğraflar */
+  arizaFotolar(arizaDbId: number): Promise<Sonuc<Foto[]>>;
+  /** Arıza ek bilgisi: bekleme nedeni vb. */
+  arizaEkKaydet(arizaDbId: number, ek: S.ArizaEkGirdi): Promise<Sonuc<unknown>>;
   tesisKaydet(t: Tesis): Promise<Sonuc<unknown>>;
   arizaKaydet(a: Ariza): Promise<Sonuc<unknown>>;
   notEkle(tesisDbId: number, metin: string, yazan: string): Promise<Sonuc<unknown>>;
@@ -38,7 +42,7 @@ export interface VeriKaynagi {
   kullaniciKaydet(k: S.KullaniciFormu): Promise<Sonuc<unknown>>;
   sifreSifirla(id: number, sifre: string): Promise<Sonuc<unknown>>;
   hesapDurum(id: number, aktif: boolean): Promise<Sonuc<unknown>>;
-  fotoYukle(dosya: Blob, t: { dbId: number; kod: string }, aciklama: string): Promise<Sonuc<unknown>>;
+  fotoYukle(dosya: Blob, t: { dbId: number | null; kod: string }, aciklama: string, arizaDbId?: number | null): Promise<Sonuc<unknown>>;
   kurumDegistir<T>(anahtar: S.KurumAnahtar, f: (eski: T[]) => T[] | string, denetim: { ne: string; detay: string; kapsam: string }): Promise<Sonuc<T[]>>;
 }
 
@@ -46,14 +50,16 @@ export const canliKaynak: VeriKaynagi = {
   tesisler: S.tesisListesi, arizalar: S.arizaListesi, isEmirleri: S.isEmriListesi, denemeler: S.denemeListesi, notlar: S.notListesi,
   hatlar: S.hatListesi, kurum: S.kurumVeri, kullanicilar: S.kullaniciListesi, denetim: () => S.denetimListesi(500), cop: S.copListesi,
   basvurular: S.basvuruListesi, telemetriCihaz: S.telemetriCihazListesi, telemetriAlarm: () => S.telemetriAlarmListesi(30),
-  fotolar: S.fotoListesi, tesisKaydet: S.tesisKaydet,
+  fotolar: S.fotoListesi, arizaFotolar: S.arizaFotoListesi, arizaEkKaydet: (id, ek) => S.arizaEkKaydet(id, ek), tesisKaydet: S.tesisKaydet,
   async arizaKaydet(a) {
     if (!a.dbId && !a.no) { const n = await S.numaraAl('ariza'); if (!n.ok) return n; a = { ...a, no: String(n.data) }; }
-    return S.arizaKaydet(a);
+    const r = await S.arizaKaydet(a);
+    // Numara çağırana döner (talepten açılan arızada talebe yazılır; kapanınca talep de kapanır)
+    return r.ok ? { ok: true, data: { id: r.data, no: a.no } } : r;
   }, notEkle: (id, m) => S.notEkle(id, m),
   copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId)),
   ambarHareket: i => S.ambarHareket(i),
-  fotoYukle: (d, t, a) => S.fotoYukle(d, t.dbId, t.kod, a),
+  fotoYukle: (d, t, a, arizaDbId) => S.fotoYukle(d, t.dbId, t.kod, a, arizaDbId),
   async talepEkle(g, alan) {
     // Numara ancak kayıt kesinleşince sunucudan alınır (hatalı denemede numara yanmasın)
     const n = await S.numaraAl('talep');
@@ -106,6 +112,12 @@ export const denemeKaynak: VeriKaynagi = {
   kurum: () => ok(v => v.kurum), kullanicilar: () => ok(v => v.kullanicilar), denetim: () => ok(v => v.denetim),
   cop: () => ok(v => v.cop), basvurular: () => ok(v => v.basvurular), telemetriCihaz: () => ok(v => v.telemetriCihaz),
   telemetriAlarm: () => ok(v => v.telemetriAlarm), fotolar: id => ok(() => denemeFoto.filter(f => f.tesisDbId === id)),
+  arizaFotolar: id => ok(() => denemeFoto.filter(f => f.arizaDbId === id)),
+  async arizaEkKaydet(id, ek) {
+    await bekle(250); const v = await veri();
+    v.arizalar = v.arizalar.map(f => (f.dbId === id ? { ...f, ek: { slaGun: f.ek?.slaGun ?? null, planli: f.ek?.planli ?? null, anaId: f.ek?.anaId ?? null, ...(f.ek || {}), beklemeNeden: ek.beklemeNeden || '' } } : f)); sakla();
+    return { ok: true, data: null };
+  },
   async tesisKaydet(t) {
     await bekle(400);
     const v = await veri(); const i = v.tesisler.findIndex(x => x.id === t.id);
@@ -121,9 +133,20 @@ export const denemeKaynak: VeriKaynagi = {
   async arizaKaydet(a) {
     await bekle(400);
     const v = await veri(); const i = v.arizalar.findIndex(x => x.id === a.id);
+    // Sunucudaki ariza_kapanis_isle ile aynı: ilk kez kapanınca malzeme ekip zimmetinden "sarf" düşülür, bağlı talep kapanır
+    if (i >= 0 && a.durum === 'cozuldu' && v.arizalar[i].durum !== 'cozuldu') {
+      const ekip = a.ekip && a.ekip !== 'Atanmadı' ? a.ekip : '';
+      const notu = `${a.no} kapanışı`;
+      const islemler: AmbarIslem[] = ekip ? a.malzeme.filter(m => m.ad && m.adet && !(v.kurum.ambar.hareket || []).some(h => h.tur === 'sarf' && h.not === notu && h.ekip === ekip && h.malzeme === m.ad))
+        .map(m => ({ id: 'h' + Date.now().toString(36) + m.ad, tur: 'sarf', malzeme: m.ad, adet: Math.abs(m.adet), birim: m.birim || 'adet', ambar: '', ekip, not: notu, assetId: a.tesisDbId != null ? 't' + a.tesisDbId : null })) : [];
+      const zim = (v.kurum.ambar.zimmet || {}) as Record<string, Record<string, number>>;
+      // Sunucu hepsini tek seferde uygular; biri yetmezse hiçbiri düşülmez
+      if (islemler.every(x => (Number(zim[ekip]?.[x.malzeme]) || 0) >= x.adet)) for (const x of islemler) v.kurum.ambar = hareketUygula(v.kurum.ambar, x, 'Sunucu (kapanış)');
+      v.kurum.talep = v.kurum.talep.map(t => (t.arizaNo === a.no && t.durum === 'arizaya' ? { ...t, durum: 'cozuldu', sonuc: t.sonuc || 'Arıza giderildi.' } : t));
+    }
     if (i >= 0) v.arizalar[i] = { ...a };
     else { const dbId = Math.max(0, ...v.arizalar.map(x => x.dbId || 0)) + 1; v.arizalar.unshift({ ...a, id: 'f' + dbId, dbId, no: a.no || `ARZ-2026-${String(dbId).padStart(4, '0')}`, acildi: new Date().toISOString() }); }
-    sakla(); return { ok: true, data: null };
+    sakla(); return { ok: true, data: { no: i >= 0 ? a.no : v.arizalar[0].no } };
   },
   async notEkle(tesisDbId, metin, yazan) {
     await bekle(300);
@@ -180,10 +203,10 @@ export const denemeKaynak: VeriKaynagi = {
   },
   async sifreSifirla() { await bekle(300); return { ok: true, data: null }; },
   async hesapDurum(id, aktif) { await bekle(300); const v = await veri(); v.kullanicilar = v.kullanicilar.map(u => (u.dbId === id ? { ...u, aktif } : u)); sakla(); return { ok: true, data: null }; },
-  async fotoYukle(d, t, aciklama) {
+  async fotoYukle(d, t, aciklama, arizaDbId) {
     // Örnek kipte fotoğraf yalnız bu sekmede, küçültülmüş haliyle bellekte durur; hiçbir yere gönderilmez.
     const k = await S.kucult(d, 900, 0.7);
-    denemeFoto.unshift({ id: Date.now(), tesisDbId: t.dbId, arizaDbId: null, adres: '', aciklama, yukleyen: 'Deneme kullanıcısı', yuklendi: new Date().toISOString(), url: URL.createObjectURL(k.blob) });
+    denemeFoto.unshift({ id: Date.now(), tesisDbId: t.dbId, arizaDbId: arizaDbId ?? null, adres: '', aciklama, yukleyen: 'Deneme kullanıcısı', yuklendi: new Date().toISOString(), url: URL.createObjectURL(k.blob) });
     return { ok: true, data: null };
   },
   async copGeriAl(o) { await bekle(300); const v = await veri(); v.cop = v.cop.filter(x => !(x.dbId === o.dbId && x.tur === o.tur)); sakla(); return { ok: true, data: null }; }

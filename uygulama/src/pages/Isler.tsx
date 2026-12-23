@@ -173,8 +173,8 @@ function Talepler() {
   const basvurular: Basvuru[] = bas.data || [];
   const [cevir, setCevir] = useState<Talep | null>(null);
   const [yeniTalep, setYeniTalep] = useState(false);
-  const yaz = useYaz((a: { t: Talep; durum: string; sonuc?: string }) => kaynak().kurumDegistir<Talep>('talep', l => l.map(x => (x.id === a.t.id ? { ...x, durum: a.durum, sonuc: a.sonuc ?? (x as Talep & { sonuc?: string }).sonuc, guncelleme: new Date().toISOString() } as Talep : x)), { ne: 'Talep durumu değişti', detay: `${TALEP_DURUM[a.durum]?.[0] || a.durum}${a.sonuc ? ' · ' + a.sonuc : ''}`, kapsam: a.t.no }), ['kurum']);
-  const durum = async (t: Talep, d: string, sonuc?: string) => { try { await yaz.mutateAsync({ t, durum: d, sonuc }); kb.basari(`${t.no}: ${TALEP_DURUM[d][0]}.`); } catch (e) { kb.hata(e); } };
+  const yaz = useYaz((a: { t: Talep; durum: string; sonuc?: string; arizaNo?: string }) => kaynak().kurumDegistir<Talep>('talep', l => l.map(x => (x.id === a.t.id ? { ...x, durum: a.durum, sonuc: a.sonuc ?? (x as Talep & { sonuc?: string }).sonuc, ...(a.arizaNo ? { arizaNo: a.arizaNo } : {}), guncelleme: new Date().toISOString() } as Talep : x)), { ne: 'Talep durumu değişti', detay: `${TALEP_DURUM[a.durum]?.[0] || a.durum}${a.sonuc ? ' · ' + a.sonuc : ''}`, kapsam: a.t.no }), ['kurum']);
+  const durum = async (t: Talep, d: string, sonuc?: string, arizaNo?: string) => { try { await yaz.mutateAsync({ t, durum: d, sonuc, arizaNo }); kb.basari(`${t.no}: ${TALEP_DURUM[d][0]}${arizaNo ? ` (${arizaNo})` : ''}.`); } catch (e) { kb.hata(e); } };
   const acik = talepler.filter(t => !['cozuldu', 'red', 'arizaya'].includes(t.durum));
   return (
     <div className="icerik--dolgulu" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-5)', overflow: 'auto' }}>
@@ -182,7 +182,7 @@ function Talepler() {
         <div className="kart__ust"><h2 className="kart__baslik">Talepler</h2><Rozet ton={acik.length ? 'tehlike' : 'ok'}>{acik.length} açık</Rozet>{yetki('talepYonet') && <Dugme boy="kucuk" tur="ana" ikon={<Plus />} onClick={() => setYeniTalep(true)} style={{ marginLeft: 'auto' }}>Yeni talep</Dugme>}</div>
         <div className="kart__govde">{talepler.length ? <div className="liste-sade">{talepler.map(t => (
           <div key={t.id} className="liste-sade__oge" style={{ flexWrap: 'wrap' }}>
-            <span style={{ flex: 1, minWidth: 220 }}><b>{t.konu} · {t.koy}</b><small>{t.no} · {t.ilce} · {TALEP_KANAL[t.kanal] || t.kanal}{t.tarih ? ' · ' + goreli(t.tarih) : ''}{t.aciklama ? ' · ' + t.aciklama : ''}</small></span>
+            <span style={{ flex: 1, minWidth: 220 }}><b>{t.konu} · {t.koy}</b><small>{t.no} · {t.ilce} · {TALEP_KANAL[t.kanal] || t.kanal}{t.tarih ? ' · ' + goreli(t.tarih) : ''}{t.arizaNo ? ' · arıza ' + t.arizaNo : ''}{t.sonuc ? ' · ' + t.sonuc : t.aciklama ? ' · ' + t.aciklama : ''}</small></span>
             <Rozet ton={(TALEP_DURUM[t.durum] || ['', 'notr'])[1]}>{(TALEP_DURUM[t.durum] || [t.durum])[0]}</Rozet>
             {yonetir && !['cozuldu', 'red', 'arizaya'].includes(t.durum) && <>
               {yetki('arizaAc') && <Dugme boy="kucuk" tur="ana" onClick={() => setCevir(t)}>Arızaya çevir</Dugme>}
@@ -201,7 +201,7 @@ function Talepler() {
       </section>
       {yeniTalep && <TalepPenceresi kapat={() => setYeniTalep(false)} />}
       {cevir && <ArizaFormu acik kapat={() => setCevir(null)} baslangic={{ grup: 'su', ilce: cevir.ilce || 'Merkez', koy: cevir.koy, aciklama: `${cevir.no} · ${cevir.ad} · ${cevir.aciklama || cevir.konu}`, acan: kullanici?.ad || '' }}
-        kaydedildi={() => durum(cevir, 'arizaya', 'Arıza kaydı açıldı')} />}
+        kaydedildi={no => durum(cevir, 'arizaya', undefined, no)} />}
     </div>
   );
 }

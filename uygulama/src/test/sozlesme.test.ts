@@ -16,7 +16,7 @@ const IMZA: Record<string, string> = {
   sifre_degistir: 'p_token,p_yeni', sifre_sifirla: 'p_token,p_id,p_sifre', telemetri_alarm_listesi: 'p_token,p_gun', telemetri_cihaz_listesi: 'p_token',
   tesis_geri_al: 'p_token,p_id', tesis_kaydet: 'p_token,p_id,p_kod,p_tur,p_durum,p_ilce,p_koy,p_lat,p_lon,p_yapim_yili,p_barkod,p_direk_barkod,p_veri,p_surum',
   tesis_listesi: 'p_token', tesis_sil: 'p_token,p_id',
-  ariza_ek_kaydet: 'p_token,p_ariza_id,p_sla_gun,p_sla_iptal,p_sla_not,p_bekleme_bas,p_bekleme_dk,p_bekleme_neden,p_ana_id,p_planli'
+  ariza_ek_kaydet: 'p_token,p_ariza_id,p_sla_gun,p_sla_iptal,p_sla_not,p_bekleme_bas,p_bekleme_dk,p_bekleme_neden,p_ana_id,p_planli',
   hat_kaydet: 'p_token,p_tesis_id,p_hatlar', is_emri_kapat: 'p_token,p_id,p_kullanilan_malzeme,p_toplam_saat,p_gecmis_detay',
   is_emri_kaydet: 'p_token,p_id,p_no,p_talep_id,p_ariza_id,p_tesis_id,p_tur,p_alt_sistem,p_oncelik,p_aciklama,p_ekip,p_araclar,p_durum,p_planlanan_malzeme,p_surum',
   telemetri_kural_kaydet: 'p_token,p_id,p_cihaz_id,p_kanal,p_op,p_esik,p_onem,p_aciklama,p_aktif', telemetri_kural_listesi: 'p_token', telemetri_kural_sil: 'p_token,p_id',

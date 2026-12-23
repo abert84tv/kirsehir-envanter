@@ -1,0 +1,199 @@
+// Uçtan uca senaryolar: node senaryo.mjs [telefon]
+import { chromium } from 'playwright';
+const tel = process.argv[2] === 'telefon';
+const sp = (await import('@sparticuz/chromium')).default;
+const b = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args.filter(a => !a.includes('single-process')), headless: true });
+const c = await b.newContext({ viewport: tel ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'tr-TR', isMobile: tel, hasTouch: tel });
+const s = await c.newPage();
+const hatalar = [];
+s.on('pageerror', e => hatalar.push('pageerror: ' + e.message));
+s.on('console', m => { if (m.type() === 'error') hatalar.push('console: ' + m.text().slice(0, 200)); });
+await s.route(/tile\.openstreetmap|arcgisonline/, r => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) }));
+const K = 'http://localhost:4173/yeni';
+const on = tel ? 'tel-' : '';
+let n = 0, gecti = 0; const kalan = [];
+async function adim(ad, f) {
+  n++; const h0 = hatalar.length;
+  try { await f(); await s.waitForTimeout(250); if (hatalar.length > h0) throw new Error(hatalar.slice(h0).join(' | ')); gecti++; console.log('✓', ad); }
+  catch (e) { kalan.push(ad); console.log('✗', ad, '—', String(e.message).split('\n')[0].slice(0, 300)); await s.screenshot({ path: `/tmp/sen/${on}hata-${n}.png` }).catch(() => {}); }
+}
+const bildirim = async (metin) => { await s.locator('.bildirim').filter({ hasText: metin }).first().waitFor({ timeout: 4000 }); };
+const menuAc = async () => { await s.getByRole('button', { name: 'Kullanıcı menüsü' }).click(); };
+const rol = async (ad) => { await s.goto(K + '/', { waitUntil: 'networkidle' }); await menuAc(); await s.getByRole('menuitem', { name: new RegExp(ad) }).click(); await s.waitForTimeout(600); };
+const git = async (yol) => { await s.goto(K + yol, { waitUntil: 'networkidle' }); await s.waitForTimeout(400); };
+const foto = async (ad) => s.screenshot({ path: `/tmp/sen/${on}${ad}.png` });
+
+await s.goto(K + '/', { waitUntil: 'networkidle' });
+await s.evaluate(() => localStorage.clear());
+await s.goto(K + '/', { waitUntil: 'networkidle' });
+
+await adim('Giriş ekranı açılır, boş giriş uyarı verir', async () => {
+  await s.getByRole('button', { name: 'Giriş yap' }).click();
+  await s.waitForTimeout(400); await foto('01-giris-bos');
+});
+await adim('Örnek veriyle dene → Müdür', async () => {
+  await s.getByRole('button', { name: 'Örnek veriyle dene' }).click();
+  await s.getByRole('button', { name: 'Müdür', exact: true }).click();
+  await s.getByText(/İyi (günler|sabahlar|akşamlar)/).waitFor({ timeout: 8000 });
+});
+await adim('Personel: boş adla eklemeye izin vermez', async () => {
+  await git('/ekipler?sekme=personel');
+  await s.getByRole('button', { name: 'Personel ekle' }).first().click();
+  await s.getByRole('dialog').getByRole('button', { name: 'Kişiyi ekle' }).click();
+  await s.getByRole('dialog').getByText('Ad soyad yazın.').waitFor({ timeout: 3000 });
+  await foto('02-personel-bos');
+});
+await adim('Personel: DENEME Personel 1 ekle', async () => {
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ad soyad').fill('DENEME Personel 1');
+  await d.getByLabel('Meslek').fill('Elektrik teknisyeni');
+  await d.getByLabel('Telefon').fill('0555 111 11 11');
+  await d.getByRole('button', { name: 'Kişiyi ekle' }).click();
+  await bildirim('DENEME Personel 1 eklendi');
+});
+await adim('Personel: DENEME Personel 2 ekle', async () => {
+  await s.getByRole('button', { name: 'Personel ekle' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ad soyad').fill('DENEME Personel 2');
+  await d.getByLabel('Meslek').fill('Su tesisatçısı');
+  await d.getByRole('button', { name: 'Kişiyi ekle' }).click();
+  await bildirim('DENEME Personel 2 eklendi');
+});
+await adim('Personel: aynı adı ikinci kez eklemez', async () => {
+  await s.getByRole('button', { name: 'Personel ekle' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ad soyad').fill('deneme personel 1');
+  await d.getByRole('button', { name: 'Kişiyi ekle' }).click();
+  await d.getByText(/zaten var/).waitFor({ timeout: 3000 });
+  await d.getByRole('button', { name: 'Vazgeç' }).click();
+});
+await adim('Ekip: DENEME Ekip 1 kur (2 üye, şef, Merkez)', async () => {
+  await git('/ekipler');
+  await s.getByRole('button', { name: 'Ekip ekle' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ekip adı').fill('DENEME Ekip 1');
+  await d.getByRole('button', { name: 'Merkez' }).click();
+  await d.locator('label', { hasText: 'DENEME Personel 1' }).click();
+  await d.locator('label', { hasText: 'DENEME Personel 2' }).click();
+  await d.locator('.secim-liste__oge', { hasText: 'DENEME Personel 1' }).getByRole('button', { name: 'Şef yap' }).click();
+  await foto('03-ekip-formu');
+  await d.getByRole('button', { name: 'Ekibi ekle' }).click();
+  await bildirim('DENEME Ekip 1 eklendi');
+  await s.locator('.kart', { hasText: 'DENEME Ekip 1' }).getByText('Şef').waitFor();
+  await foto('04-ekipler');
+});
+await adim('Personel: ekipteki kişi silinemez, açıklama verir', async () => {
+  await git('/ekipler?sekme=personel');
+  if (tel) { await s.locator('.kart-satir').filter({ hasText: 'DENEME Personel 1' }).first().click(); await s.getByRole('dialog').getByRole('button', { name: 'Sil' }).click(); }
+  else await s.getByRole('button', { name: 'DENEME Personel 1 kişisini sil' }).click();
+  await bildirim('ekibinde');
+});
+await adim('Operatör: Arıza bildir (yönlendirmeli form)', async () => {
+  await rol('Operatör');
+  await git('/');
+  await s.getByRole('button', { name: 'Arıza bildir' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByRole('button', { name: /Arızayı aç/ }).click();
+  await d.getByText(/Hangi tesiste olduğunu seçin/).waitFor({ timeout: 3000 });
+  await d.getByRole('radio', { name: 'Kuyu ve pompa' }).click();
+  await d.getByLabel(/Hangi tesiste/).fill('KS-KUY-0001');
+  await d.getByRole('option').first().click();
+  await d.getByRole('button', { name: 'Pompa çalışmıyor' }).click();
+  await d.getByLabel(/Açıklama/).fill('DENEME senaryosu: pompa çalışmıyor, muhtar bildirdi.');
+  await foto('05-ariza-formu');
+  await d.getByRole('button', { name: /Arızayı aç/ }).click();
+  await bildirim('Arıza kaydı açıldı');
+});
+let no = '';
+await adim('Operatör: yeni arızayı listede bul ve aç', async () => {
+  await git('/isler?gorunum=liste');
+  await s.getByPlaceholder(/ara/i).first().fill('DENEME senaryosu');
+  await s.waitForTimeout(500);
+  const satir = s.locator('tbody tr, .kart-satir').filter({ hasText: 'Pompa çalışmıyor' }).first();
+  await satir.click();
+  await s.waitForTimeout(500);
+  no = (await s.locator('.ayrinti').getByText(/ARZ-\d{4}-\d+/).first().textContent() || '').match(/ARZ-\d{4}-\d+/)?.[0] || '';
+  if (!no) throw new Error('arıza numarası görünmedi');
+  await foto('06-ariza-ayrinti');
+});
+const gecis = async (ad) => { await s.locator('.ayrinti').getByRole('button', { name: ad }).click(); };
+const ac = async () => { await git('/isler?gorunum=liste'); await s.getByPlaceholder(/ara/i).first().fill(no); await s.waitForTimeout(400); await s.locator('tbody tr, .kart-satir').filter({ hasText: no }).first().click(); await s.waitForTimeout(400); };
+await adim('Operatör: DENEME Ekip 1 ata', async () => {
+  await gecis('Ekip ata');
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ekip').selectOption('DENEME Ekip 1');
+  await d.getByRole('button', { name: 'Ata' }).click();
+  await s.waitForTimeout(600);
+  await s.locator('.ayrinti').getByText('DENEME Ekip 1').first().waitFor();
+});
+await adim('Şef: sahaya çıkıldı → iş bitti, onaya gönder', async () => {
+  await rol('Ekip şefi|Şef'); await ac();
+  await gecis('Sahaya çıkıldı'); await s.waitForTimeout(700);
+  await gecis('İş bitti, onaya gönder'); await s.waitForTimeout(700);
+  await foto('07-sef-sonra');
+});
+await adim('Operatör: ön onay ver', async () => {
+  await rol('Operatör'); await ac();
+  await gecis('Ön onay ver'); await s.waitForTimeout(700);
+});
+await adim('Müdür: onayla ve kapat', async () => {
+  await rol('Müdür'); await ac();
+  await gecis('Onayla ve kapat'); await s.waitForTimeout(700);
+  await s.locator('.ayrinti').getByText(/Çözüldü/).first().waitFor();
+  await foto('08-kapandi');
+});
+await adim('Müdür: Envanter → yeni tesis ekle (DENEME köyü)', async () => {
+  await git('/envanter');
+  await s.getByRole('button', { name: 'Yeni tesis' }).first().click();
+  const d = s.getByRole('dialog');
+  await foto('09-tesis-formu');
+  await d.getByRole('button', { name: 'Kaydet' }).click();
+  await d.getByText(/Köy ya da yerleşim adını yazın/).waitFor({ timeout: 3000 });
+  await d.getByLabel('Köy / yerleşim').fill('DENEME Köyü');
+  await d.getByRole('button', { name: 'Kaydet' }).click();
+  await bildirim('KS-KUY-0265 kaydedildi');
+  await s.getByPlaceholder(/Kod, köy/).fill('DENEME Köyü');
+  await s.waitForTimeout(400);
+  await s.locator('tbody tr, .kart-satir').filter({ hasText: 'KS-KUY-0265' }).first().waitFor();
+  await foto('11-tesis-sonra');
+});
+await adim('Müdür: tesise not ekle', async () => {
+  await git('/envanter?sec=t3&sekme=not');
+  const m = s.locator('.ayrinti textarea').first();
+  await m.fill('DENEME notu: senaryo denemesi.');
+  await s.locator('.ayrinti').getByRole('button', { name: /Not ekle|Ekle|Kaydet/ }).first().click();
+  await s.locator('.ayrinti').getByText('DENEME notu').waitFor({ timeout: 4000 });
+});
+await adim('Yardım: Nasıl yapılır? açılır, Bana göster doğru sayfaya gider', async () => {
+  await git('/');
+  await s.getByRole('button', { name: 'Nasıl yapılır?' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByRole('button', { name: /Ekip ve personel tanımlamak/ }).click();
+  await foto('12-yardim');
+  await d.getByRole('button', { name: 'Bana göster' }).click();
+  await s.waitForURL(/ekipler\?sekme=personel/);
+});
+await adim('Komut paleti: köy ara ve haritada aç', async () => {
+  await s.keyboard.press('Control+k');
+  await s.keyboard.type('Akçaağıl');
+  await s.waitForTimeout(800);
+  await s.getByRole('option', { name: /Akçaağıl/ }).first().click();
+  await s.waitForURL(/harita/);
+});
+await adim('İzleyici: düzenleme düğmeleri görünmez', async () => {
+  await rol('İzleyici'); await git('/ekipler');
+  if (await s.getByRole('button', { name: 'Ekip ekle' }).count()) throw new Error('İzleyici ekip ekleyebiliyor');
+  await git('/');
+  if (await s.getByRole('button', { name: /Arıza bildir/ }).count()) throw new Error('İzleyici arıza açabiliyor');
+});
+await adim('Bütün sayfalar hatasız açılır', async () => {
+  await rol('Müdür');
+  for (const y of ['/', '/harita', '/isler', '/isler?gorunum=liste', '/envanter', '/bakim', '/telemetri', '/ambar', '/ambar?gorunum=hareket', '/araclar', '/ekipler', '/raporlar', '/yonetim/denetim', '/yonetim/cop', '/yonetim/koyler', '/yonetim/veri', '/yonetim/hakkinda']) { await git(y); }
+});
+await adim('Denetim izinde senaryo kayıtları var', async () => {
+  await git('/yonetim/denetim');
+  await s.getByText('DENEME Ekip 1').first().waitFor({ timeout: 4000 });
+});
+console.log(`\n${gecti}/${n} adım geçti`);
+if (kalan.length) console.log('Kalan:', kalan.join(' · '));
+await b.close();

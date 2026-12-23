@@ -23,6 +23,8 @@ export interface VeriKaynagi {
   arizaKaydet(a: Ariza): Promise<Sonuc<unknown>>;
   notEkle(tesisDbId: number, metin: string, yazan: string): Promise<Sonuc<unknown>>;
   copGeriAl(o: CopOge): Promise<Sonuc<unknown>>;
+  /** ekip/personel listesini değiştirir; f hata metni döndürürse hiçbir şey yazılmaz */
+  kurumDegistir<T>(anahtar: 'ekip' | 'personel', f: (eski: T[]) => T[] | string, denetim: { ne: string; detay: string; kapsam: string }): Promise<Sonuc<T[]>>;
 }
 
 export const canliKaynak: VeriKaynagi = {
@@ -34,7 +36,12 @@ export const canliKaynak: VeriKaynagi = {
     if (!a.dbId && !a.no) { const n = await S.numaraAl('ariza'); if (!n.ok) return n; a = { ...a, no: String(n.data) }; }
     return S.arizaKaydet(a);
   }, notEkle: (id, m) => S.notEkle(id, m),
-  copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId))
+  copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId)),
+  async kurumDegistir(anahtar, f, d) {
+    const r = await S.kurumListeDegistir(anahtar, f);
+    if (r.ok) void S.denetimEkle(d.ne, d.detay, d.kapsam); // iz kaydı: başarısızlığı işi bozmasın
+    return r;
+  }
 };
 
 // ── deneme kipi: bellekte + localStorage'da tutulur, sunucuya gitmez
@@ -83,6 +90,14 @@ export const denemeKaynak: VeriKaynagi = {
     await bekle(300);
     const v = await veri(); v.notlar.unshift({ id: Date.now(), tesisDbId, metin, yazan, yazildi: new Date().toISOString() }); sakla();
     return { ok: true, data: null };
+  },
+  async kurumDegistir(anahtar, f, d) {
+    await bekle(350); const v = await veri();
+    const yeni = f((v.kurum[anahtar] || []) as never[]);
+    if (typeof yeni === 'string') return { ok: false, err: yeni };
+    (v.kurum as unknown as Record<string, unknown>)[anahtar] = yeni;
+    v.denetim.unshift({ id: Date.now(), olusma: new Date().toISOString(), kim: 'Deneme kullanıcısı', sinif: 'ayar', ne: d.ne, detay: d.detay, kapsam: d.kapsam, nereden: 'Yeni arayüz' } as never);
+    sakla(); return { ok: true, data: yeni };
   },
   async copGeriAl(o) { await bekle(300); const v = await veri(); v.cop = v.cop.filter(x => !(x.dbId === o.dbId && x.tur === o.tur)); sakla(); return { ok: true, data: null }; }
 };

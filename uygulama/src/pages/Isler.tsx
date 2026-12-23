@@ -31,21 +31,23 @@ export default function Isler() {
   const [bana, setBana] = useParam('bana');
   const [kapali, setKapali] = useParam('kapali');
   const [sec, setSec] = useParam('sec');
-  const [yeni, setYeni] = useState(false);
+  const [yeniP, setYeniP] = useParam('yeni');
+  const [yeni, setYeni_] = useState(yeniP === '1');
+  const setYeni = (v: boolean) => { setYeni_(v); if (!v && yeniP) setYeniP(''); };
   const A = ariza.data || [];
   const tesisKod = useMemo(() => new Map((tesis.data || []).map(t => [t.dbId, t])), [tesis.data]);
   const liste = useMemo(() => {
     const n = norm(q.trim());
     return A.filter(f => (kapali || gorunum === 'pano' || acikMi(f)) && (!as || asama(f) === as) && (!ekip || f.ekip === ekip) && (!ilce || f.ilce === ilce) && (!onc || f.oncelik === onc)
       && (!bana || (kullanici?.ekip && f.ekip === kullanici.ekip))
-      && (!n || norm(f.no).includes(n) || norm(f.tur).includes(n) || norm(f.koy).includes(n) || norm(f.tesisKod).includes(n) || norm(f.ekip).includes(n)));
+      && (!n || norm(f.no).includes(n) || norm(f.tur).includes(n) || norm(f.koy).includes(n) || norm(f.tesisKod).includes(n) || norm(f.ekip).includes(n) || norm(f.aciklama).includes(n) || norm(f.acan).includes(n) || norm(f.ilce).includes(n)));
   }, [A, q, as, ekip, ilce, onc, bana, kapali, gorunum, kullanici]);
   const secili = sec ? A.find(f => f.id === sec) : null;
   const ekipler = (kurum.data?.ekip || []).map(e => e.ad);
   const sutunlar: Sutun<Ariza>[] = [
     { id: 'no', ad: 'No', deger: f => f.no, hucre: f => <span style={{ fontWeight: 600 }} className="mono">{f.no}</span> },
     { id: 'tur', ad: 'Arıza', deger: f => f.tur, hucre: f => { const t = tesisKod.get(f.tesisDbId!); return <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>{t && <TurIsaret tur={t.tur} />}{f.tur}</span>; } },
-    { id: 'yer', ad: 'Yer', deger: f => yer(f), hucre: f => yer(f), ikincil: true },
+    { id: 'yer', ad: 'Yer', deger: f => yer(f), hucre: f => <>{yer(f)}{f.tesisKod && <small className="mono" style={{ display: 'block', color: 'var(--fg-3)', fontSize: 11 }}>{f.tesisKod}</small>}</>, ikincil: true },
     { id: 'durum', ad: 'Durum', deger: f => IS_ASAMA.findIndex(a => a.id === asama(f)), hucre: f => <Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet> },
     { id: 'onc', ad: 'Öncelik', deger: f => ONCELIK[f.oncelik]?.sira, hucre: f => <Rozet noktasiz ton={ONCELIK[f.oncelik]?.ton}>{f.oncelik}</Rozet> },
     { id: 'ekip', ad: 'Ekip', deger: f => f.ekip, hucre: f => f.ekip || <span style={{ color: 'var(--fg-4)' }}>Atanmadı</span> },
@@ -59,7 +61,7 @@ export default function Isler() {
   ];
   return (
     <Sayfa baslik="İşler" say={gorunum === 'pano' || gorunum === 'liste' ? liste.filter(acikMi).length : undefined} altBaslik={gorunum === 'pano' ? 'Talepten kapanışa bütün arızalar, aşama aşama' : undefined}
-      eylem={yetki('arizaAc') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni arıza</Dugme> : undefined}
+      eylem={yetki('arizaAc') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Arıza bildir</Dugme> : undefined}
       arac={<>
         <Bolumlu etiket="Görünüm" deger={gorunum as Gorunum} degis={v => { setGorunum(v); }} secenek={telefon ? gorunumler.map(g => ({ ...g, ad: g.ad.split(' ')[0] })) : gorunumler} />
         {(gorunum === 'pano' || gorunum === 'liste') && <>

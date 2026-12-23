@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Search, PanelLeftClose, PanelLeftOpen, Moon, Sun, MonitorSmartphone, LogOut, CloudOff, RefreshCw, CheckCircle2, Eye, MoreHorizontal, FlaskConical, ExternalLink } from 'lucide-react';
+import { Search, PanelLeftClose, PanelLeftOpen, Moon, Sun, MonitorSmartphone, LogOut, CloudOff, RefreshCw, CheckCircle2, Eye, MoreHorizontal, FlaskConical, ExternalLink, UserCog, CircleHelp } from 'lucide-react';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { SAYFALAR, TELEFON_ANA, type Sayfa } from './menu';
 import { Logo } from './Logo';
@@ -12,6 +12,7 @@ import { AcilirMenu } from '@/ui/katman';
 import { IkonDugme, sinif } from '@/ui/temel';
 import { basHarfler } from '@/lib/bicim';
 import { KomutPaleti } from './KomutPaleti';
+import { YardimPenceresi } from './Yardim';
 import { Pencere } from '@/ui/katman';
 import { kipOku, yazmaAcik } from '@/lib/kip';
 
@@ -31,8 +32,8 @@ function EsitlemeGostergesi() {
   const cevrimici = useCevrimici();
   const yukleniyor = useIsFetching();
   const qc = useQueryClient();
-  const { kip } = useOturum();
-  if (kip === 'deneme') return <span className="esitleme-gosterge esitleme-gosterge--uyari" title="Örnek veri; sunucuya hiçbir şey gitmez"><FlaskConical aria-hidden /><span>Deneme kipi</span></span>;
+  const { kip, kullanici } = useOturum();
+  if (kip === 'deneme') return <span className="esitleme-gosterge esitleme-gosterge--uyari" title="Örnek veri; sunucuya hiçbir şey gitmez"><FlaskConical aria-hidden /><span>Deneme · {ROL_AD[kullanici?.rol as keyof typeof ROL_AD] || ''}</span></span>;
   if (!cevrimici) return <span className="esitleme-gosterge esitleme-gosterge--tehlike" role="status"><CloudOff aria-hidden /><span>İnternet yok</span></span>;
   return (
     <button className={sinif('esitleme-gosterge', !yukleniyor && 'esitleme-gosterge--ok')} onClick={() => qc.invalidateQueries()} title="Verileri şimdi yenile">
@@ -46,8 +47,10 @@ export function Kabuk({ children }: { children: ReactNode }) {
   const [dar, setDar] = useState(() => localStorage.getItem('ks2-menu-dar') === '1');
   const [palet, setPalet] = useState(false);
   const [daha, setDaha] = useState(false);
+  const [yardim, setYardim] = useState(false);
+  useEffect(() => { const f = () => setYardim(true); addEventListener('ks2-yardim', f); return () => removeEventListener('ks2-yardim', f); }, []);
   const sayfalar = useGorunurSayfalar();
-  const { kullanici, cikisYap, kip } = useOturum();
+  const { kullanici, cikisYap, kip, denemeyeGir } = useOturum();
   const { tema, setTema } = useTema();
   const yer = useLocation();
   const git = useNavigate();
@@ -77,6 +80,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
       { ad: (tema === 'acik' ? '✓ ' : '') + 'Açık tema', ikon: <Sun />, tik: () => setTema('acik') },
       { ad: (tema === 'koyu' ? '✓ ' : '') + 'Koyu tema', ikon: <Moon />, tik: () => setTema('koyu') },
       { ad: (tema === 'sistem' ? '✓ ' : '') + 'Cihaza göre', ikon: <MonitorSmartphone />, tik: () => setTema('sistem') },
+      ...(kip === 'deneme' ? [{ baslik: 'Deneme: başka gözle bak' }, ...(['operator', 'sef', 'mudur', 'muhendis', 'yonetici', 'izleyici'] as const).map(r => ({ ad: (kullanici?.rol === r ? '✓ ' : '') + ROL_AD[r], ikon: <UserCog />, tik: () => denemeyeGir(r) }))] : []),
       'ayrac',
       { ad: 'Eski ekranı aç', ikon: <ExternalLink />, tik: () => { location.href = '/'; } },
       { ad: kip === 'deneme' ? 'Deneme kipinden çık' : 'Çıkış yap', ikon: <LogOut />, tik: () => cikisYap(), tehlike: true }
@@ -114,6 +118,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
         {!yazmaAcik() && kip === 'canli' && <span className="esitleme-gosterge esitleme-gosterge--uyari masaustu-yalniz" title="Önizleme: değişiklikler kaydedilmez"><Eye aria-hidden /><span>Önizleme · salt okunur</span></span>}
         <EsitlemeGostergesi />
         <IkonDugme etiket="Ara" className="telefon-yalniz" onClick={() => setPalet(true)}><Search /></IkonDugme>
+        <IkonDugme etiket="Nasıl yapılır?" title="Nasıl yapılır?" onClick={() => setYardim(true)}><CircleHelp /></IkonDugme>
         {kullaniciMenusu}
       </header>
 
@@ -139,6 +144,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
         {kipOku() === 'canli' && !yazmaAcik() && <p style={{ marginTop: 'var(--s-4)', fontSize: 'var(--fs-xs)', color: 'var(--fg-3)', display: 'flex', gap: 6, alignItems: 'center' }}><Eye size={14} />Önizleme salt okunur: değişiklikler kaydedilmez.</p>}
       </Pencere>
       <KomutPaleti acik={palet} kapat={() => setPalet(false)} sayfalar={sayfalar} />
+      <YardimPenceresi acik={yardim} kapat={() => setYardim(false)} />
     </div>
   );
 }

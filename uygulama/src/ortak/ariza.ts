@@ -26,3 +26,12 @@ export function slaDurum(f: Ariza): { gecikti: boolean; kalanGun: number | null 
   return { gecikti: g > f.ek.slaGun, kalanGun: f.ek.slaGun - g };
 }
 export const yer = (f: Ariza) => [f.koy || f.tesisKoy, f.ilce].filter(Boolean).join(' · ');
+
+// Sıradaki adım: kim, ne yapacak? Hiç bilmeyen kişi işin kimde olduğunu buradan anlar.
+export const SIRADAKI: Partial<Record<ArizaDurum, string>> = {
+  acik: 'Operatör bir ekip atayacak.', yeniden: 'Operatör bir ekip atayacak.',
+  atandi: 'Ekip sahaya çıkınca “Sahaya çıkıldı” diyecek.', sahada: 'Ekip işi bitirince “İş bitti, onaya gönder” diyecek.',
+  bekleme: 'Ekip yeniden başlayınca “Çalışmaya devam” diyecek.', bilgi: 'Ekip bilgi gelince “Çalışmaya devam” diyecek.', yonlendirildi: 'Ekip çalışmaya devam edecek.',
+  kontrol: 'Operatör işi kontrol edip ön onay verecek.', mudur_onayi: 'Müdür son onayı verip kaydı kapatacak.',
+  cozuldu: 'İş bitti ve kapandı.', iptal: 'Kayıt iptal edildi.'
+};

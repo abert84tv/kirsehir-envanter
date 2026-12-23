@@ -32,8 +32,8 @@ export interface Denetim { id: number; sinif: string; ne: string; detay: string;
 export interface CopOge { tur: 'tesis' | 'foto'; dbId: number; kod: string; tip: string; ilce: string; koy: string; silindi: string; silen: string; kalanGun: number }
 export interface Basvuru { id: number; takip: string; ad: string; sifat: string; ilce: string; koy: string; konu: string; aciklama: string; durum: string; sonuc: string; olusma: string }
 export interface Talep { id: string; no: string; ad: string; koy: string; ilce: string; konu: string; durum: string; kanal: string; aciklama: string; arizaNo?: string; tarih?: string }
-export interface Ekip { ad: string; tel?: string; vardiya?: string; bolgeler?: string[]; uyeIdler?: string[]; sefId?: string; not?: string }
-export interface Personel { id: string; ad: string; meslek?: string; durum?: string; tel?: string; kullanici?: string }
+export interface Ekip { ad: string; tel?: string; sefTel?: string; vardiya?: string; bolgeler?: string[]; uyeIdler?: string[]; sefId?: string; not?: string; yetkinlik?: string[] }
+export interface Personel { id: string; ad: string; meslek?: string; durum?: string; tel?: string; kullanici?: string; not?: string; donus?: string; araclar?: string[]; gunler?: unknown[] }
 export interface Arac { id: string; ad: string; tur?: string; plaka?: string; yil?: string | number; sayac?: string | number; muayene?: string }
 export interface Malzeme { kod?: string; ad: string; kat?: string; birim: string; fiyat?: number; esik?: number; pasif?: boolean }
 export interface StokSatiri { malzeme: string; birim: string; miktar: number; kritik?: number; kategori?: string }

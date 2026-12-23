@@ -161,6 +161,27 @@ export function arizaKaydet(f: Ariza) {
   });
 }
 export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { ...tk(), p_tesis_id: tesisDbId, p_metin: metin });
+// Ekip/personel gibi liste kayıtları: sunucudaki güncel listeyi okur, değişikliği onun üstüne uygular,
+// sürümüyle yazar. Bu arada başkası yazdıysa (çakışma) yeniden okuyup değişikliği bir kez daha uygular;
+// böylece iki kişinin eklediği kayıtlar birbirini silmez.
+export async function kurumListeDegistir<T>(anahtar: 'ekip' | 'personel', f: (eski: T[]) => T[] | string): Promise<Sonuc<T[]>> {
+  if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: değişiklik kaydedilmedi.' };
+  for (let d = 0; d < 3; d++) {
+    const h = await cagir<Record<string, { veri?: unknown; surum?: number } | unknown>>('veri_hepsi_surumlu', tk());
+    if (!h.ok) return h;
+    const x = (h.data || {})[anahtar] as { veri?: unknown; surum?: number } | unknown;
+    const kutu = x && typeof x === 'object' && 'veri' in (x as object) ? (x as { veri?: unknown; surum?: number }) : { veri: x, surum: null };
+    const eski = (Array.isArray(kutu.veri) ? kutu.veri : []) as T[];
+    const yeni = f(eski);
+    if (typeof yeni === 'string') return { ok: false, err: yeni };
+    const r = await yaz<{ ok?: boolean; cakisma?: boolean }>('veri_yaz_surumlu', { ...tk(), p_anahtar: anahtar, p_veri: yeni, p_surum: kutu.surum ?? null });
+    if (!r.ok) return r;
+    if (r.data?.ok) return { ok: true, data: yeni };
+    if (!r.data?.cakisma) return { ok: false, err: 'Sunucu kaydı kabul etmedi.' };
+  }
+  return { ok: false, err: 'Bu liste şu an başkası tarafından da değiştiriliyor. Birazdan yeniden deneyin.' };
+}
+export const denetimEkle = (ne: string, detay: string, kapsam: string) => yaz('denetim_ekle', { ...tk(), p_sinif: 'ayar', p_ne: ne, p_detay: detay || null, p_kapsam: kapsam || null, p_nereden: 'Yeni arayüz', p_cevrimdisi: false });
 export const numaraAl = (tur: string) => yaz<string>('numara_al', { ...tk(), p_tur: tur });
 export const tesisSil = (dbId: number) => yaz('tesis_sil', { ...tk(), p_id: dbId });
 export const tesisGeriAl = (dbId: number) => yaz('tesis_geri_al', { ...tk(), p_id: dbId });

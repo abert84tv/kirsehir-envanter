@@ -21,3 +21,11 @@ export function csvIndir(ad: string, basliklar: string[], satirlar: (string | nu
   a.href = URL.createObjectURL(new Blob([metin], { type: 'text/csv;charset=utf-8' }));
   a.download = ad; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+// Sıradaki tesis kodu (eski programdaki kodSira ile aynı): türün en büyük numarasının bir fazlası.
+export function siradakiKod(tur: TesisTuru, tesisler: { kod: string }[]): string {
+  const on = `KS-${TUR[tur].on}-`;
+  let enb = 0;
+  for (const t of tesisler) { const k = String(t.kod || '').toUpperCase(); if (k.startsWith(on)) { const m = k.slice(on.length).match(/^(\d{1,6})$/); if (m) enb = Math.max(enb, +m[1]); } }
+  return on + String(enb + 1).padStart(4, '0');
+}

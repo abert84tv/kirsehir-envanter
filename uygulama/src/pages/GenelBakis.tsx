@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Clock, Wrench, CheckCircle2, Database, Package, Truck, CalendarClock, ChevronRight, Plus, ShieldAlert, Activity } from 'lucide-react';
+import { AlertTriangle, Clock, Wrench, CheckCircle2, Database, Package, Truck, CalendarClock, ChevronRight, Plus, ShieldAlert, Activity, LifeBuoy } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
@@ -22,6 +22,7 @@ export default function GenelBakis() {
   const { kullanici, yetki } = useOturum();
   const git = useNavigate();
   const [yeniAriza, setYeniAriza] = useState(false);
+  const [hosgeldinKapali, setHosgeldinKapali] = useState(() => localStorage.getItem('ks2-hosgeldin') === '1');
   const tesis = useVeri('tesisler');
   const ariza = useVeri('arizalar');
   const kurum = useVeri('kurum');
@@ -64,6 +65,18 @@ export default function GenelBakis() {
     <Sayfa baslik={`${selam()}, ${(kullanici?.ad || '').split(' ')[0]}`} altBaslik={`${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${ROL_AD[kullanici!.rol]}${benim.length ? ` · ekibinize ${benim.length} açık iş düşüyor` : ''}`}
       eylem={yetki('arizaAc') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeniAriza(true)}>Arıza bildir</Dugme> : undefined} dolgulu>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-5)' }}>
+        {!hosgeldinKapali && (
+          <section className="hosgeldin" aria-label="Hoş geldiniz">
+            <span className="rehber__ikon" aria-hidden><LifeBuoy /></span>
+            <div style={{ flex: 1 }}>
+              <h2>Programı ilk kez mi kullanıyorsunuz?</h2>
+              <p>Soldaki menüde her işin bir sayfası var. Ne yapacağınızı bilmediğiniz her an sağ üstteki <b>?</b> düğmesine basın; adım adım anlatır.</p>
+              <div className="hosgeldin__eylem">
+                <Dugme tur="ana" boy="kucuk" ikon={<LifeBuoy />} onClick={() => dispatchEvent(new Event('ks2-yardim'))}>Nasıl yapılır?</Dugme>
+                <Dugme boy="kucuk" tur="sade" onClick={() => { localStorage.setItem('ks2-hosgeldin', '1'); setHosgeldinKapali(true); }}>Bir daha gösterme</Dugme>
+              </div>
+            </div>
+          </section>)}
         <div className="izgara izgara--4">
           {kpi.map((k, i) => (
             <button key={k.ad} className="kart kart--tik gosterge" onClick={() => git(k.git)} style={{ textAlign: 'left', animation: `yukselBelir var(--d-slow) var(--ease) ${i * 50}ms both` }}>

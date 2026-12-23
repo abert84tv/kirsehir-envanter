@@ -1,7 +1,7 @@
 // Arıza ayrıntısı: iş akışı düğmeleri (rol ve duruma göre), bilgi, yer, geçmiş.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, MapPin, Navigation, Clock, Users, CheckCircle2 } from 'lucide-react';
+import { Pencil, MapPin, Navigation, Clock, Users, CheckCircle2, ArrowRightCircle } from 'lucide-react';
 import type { Ariza } from '@/lib/tipler';
 import { ARIZA_DURUM, ARIZA_GRUP, IS_ASAMA, ONCELIK, TUR } from '@/lib/sabitler';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
@@ -12,7 +12,7 @@ import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
 import { useOturum } from '@/data/oturum';
 import { useKayitBildir } from '@/ortak/kaydet';
-import { GECISLER, asama, slaDurum, yer, type Gecis } from '@/ortak/ariza';
+import { SIRADAKI, GECISLER, asama, slaDurum, yer, type Gecis } from '@/ortak/ariza';
 import { goreli, koordinat, sayi, tarih } from '@/lib/bicim';
 import { ArizaFormu } from './ArizaFormu';
 import { AlertTriangle } from 'lucide-react';
@@ -57,6 +57,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
         <ol className="asama-cizgisi" aria-label="İş aşaması">
           {IS_ASAMA.map((a, i) => <li key={a.id} data-durum={f.durum === 'iptal' ? 'iptal' : i < asamaNo ? 'gecti' : i === asamaNo ? 'simdi' : 'gelecek'}><span className="nokta">{i < asamaNo ? <CheckCircle2 size={14} /> : i + 1}</span><span>{a.ad}</span></li>)}
         </ol>
+        {SIRADAKI[f.durum] && <p className="siradaki" role="status"><ArrowRightCircle size={16} aria-hidden /><span><b>{gecisler.some(g => g.ana) ? 'Sıra sizde: ' : 'Sıradaki adım: '}</b>{gecisler.some(g => g.ana) ? `yukarıdaki “${gecisler.find(g => g.ana)!.ad}” düğmesine basın.` : SIRADAKI[f.durum]}</span></p>}
         {f.aciklama && <p className="alinti">{f.aciklama}</p>}
         <dl className="ozellik-liste">
           <dt>Grup</dt><dd>{ARIZA_GRUP[f.grup || '']?.ad || '—'}</dd>

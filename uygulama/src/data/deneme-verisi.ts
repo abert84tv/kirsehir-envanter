@@ -86,7 +86,7 @@ export function denemeVerisiUret() {
     { dbId: 5, kullaniciAd: 'yonetici', ad: 'Sistem Yöneticisi', rol: 'yonetici', unvan: '', tel: '', bolge: '', ekip: null, ilkGiris: false, aktif: true, sonGiris: gunOnce(5) },
     { dbId: 6, kullaniciAd: 'izleyici', ad: 'Zeynep Çelik', rol: 'izleyici', unvan: 'Raportör', tel: '', bolge: '', ekip: null, ilkGiris: false, aktif: false, sonGiris: gunOnce(40) }
   ];
-  const personel = ['Kemal Arslan', 'Murat Şahin', 'Emre Koç', 'Osman Kurt', 'Serkan Aydın', 'Hakan Öztürk', 'Burak Yıldız', 'Cem Polat', 'Fatih Ateş', 'İsmail Er'].map((ad, i) => ({ id: 'p' + (i + 1), ad, meslek: sec(['Elektrikçi', 'Tesisatçı', 'Şoför', 'Usta']), durum: r() < .15 ? 'izinli' : 'görevde' }));
+  const personel = ['Kemal Arslan', 'Murat Şahin', 'Emre Koç', 'Osman Kurt', 'Serkan Aydın', 'Hakan Öztürk', 'Burak Yıldız', 'Cem Polat', 'Fatih Ateş', 'İsmail Er'].map((ad, i) => ({ id: 'p' + (i + 1), ad, meslek: sec(['Elektrik teknisyeni', 'Su tesisatçısı', 'Şoför', 'Makine teknisyeni']), durum: r() < .15 ? 'izin' : 'aktif', tel: '0555 000 00 ' + String(10 + i) }));
   const kurum: KurumVeri = {
     ekip: ekipler.map((ad, i) => ({ ad, vardiya: 'Gündüz', bolgeler: [ILCE[i] || 'Merkez'], uyeIdler: personel.slice(i * 2, i * 2 + 3).map(p => p.id), sefId: personel[i * 2].id })),
     personel,

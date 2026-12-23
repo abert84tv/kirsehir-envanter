@@ -121,6 +121,7 @@ export const YETKI: Record<string, { ad: string; roller: Rol[] }> = {
   stokSiparis: { ad: 'Stok: malzeme isteği açma', roller: ['operator'] },
   stokSiparisOnay: { ad: 'Stok: malzeme isteğini onaylama', roller: ['yonetici', 'mudur'] },
   sil: { ad: 'Kayıt silme / arşivleme', roller: ['yonetici', 'mudur'] },
+  ekipYonet: { ad: 'Ekip ve personel tanımlama', roller: ['yonetici', 'mudur', 'muhendis'] },
   admin: { ad: 'Kullanıcı, rol ve cihaz yönetimi', roller: ['yonetici'] }
 };
 export const ISTISNA_DISI = ['sil', 'admin', 'gor'];
@@ -132,3 +133,10 @@ export const ROL_SAYFA: Partial<Record<Rol, Record<string, SayfaYetki>>> = {
   operator: { aktarim: 'yok', yerlesim: 'yok' },
   izleyici: { ambar: 'yok', talep: 'yok', gunluk: 'yok', bakim: 'yok', ariza: 'yok', arac: 'gor', ozet: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok' }
 };
+
+// ── Ekip ve personel (eski programla aynı değerler)
+export const ATANMADI = 'Atanmadı';
+export const VARDIYALAR = ['Gündüz', 'Vardiyalı', 'Nöbet', 'İzinli'];
+export const PERSONEL_DURUM: Record<string, string> = { aktif: 'Görevde', izin: 'İzinli', rapor: 'Raporlu', gorevli: 'Başka görevde', ayrildi: 'Ayrıldı' };
+export const PERSONEL_YOK = ['izin', 'rapor', 'gorevli', 'ayrildi'];
+export const MESLEKLER = ['Elektrik teknisyeni', 'Makine teknisyeni', 'Su tesisatçısı', 'Sondaj operatörü', 'Kaynakçı', 'İş makinesi operatörü', 'Şoför', 'Mühendis', 'Tekniker', 'Düz işçi'];

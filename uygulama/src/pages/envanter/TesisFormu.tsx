@@ -5,8 +5,8 @@ import { Pencere } from '@/ui/katman';
 import { Alan, Dugme, Giris, Metin, Secim, Serit } from '@/ui/temel';
 import { ALANLAR, TESIS_DURUM, TESIS_TURLERI, TUR, type TesisDurum, type TesisTuru } from '@/lib/sabitler';
 import type { Tesis } from '@/lib/tipler';
-import { ILCELER, doluMu } from '@/ortak/tesis';
-import { useYaz } from '@/data/sorgular';
+import { siradakiKod, ILCELER, doluMu } from '@/ortak/tesis';
+import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
 
@@ -19,6 +19,8 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu' }: { aci
   const [hata, setHata] = useState('');
   const kb = useKayitBildir();
   const yaz = useYaz((x: Tesis) => kaynak().tesisKaydet(x), ['tesisler']);
+  const tumu = useVeri('tesisler', { enabled: acik && !tesis });
+  const onerilenKod = !tesis ? siradakiKod(t.tur, tumu.data || []) : t.kod;
   useEffect(() => { if (acik) { setT(tesis || bosTesis(varsayilanTur)); setHata(''); setAcikGrup({}); } }, [acik, tesis, varsayilanTur]);
   const yeni = !tesis;
   const gruplar = ALANLAR[t.tur] || [];
@@ -33,9 +35,11 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu' }: { aci
   };
   const kaydet = async () => {
     if (!t.ilce) return setHata('İlçe seçin.');
+    if (!t.koy.trim()) return setHata('Köy ya da yerleşim adını yazın.');
     if (t.lat != null && (t.lat < 38.5 || t.lat > 40 || (t.lon ?? 0) < 33 || (t.lon ?? 0) > 35.2)) return setHata('Konum Kırşehir sınırlarının dışında görünüyor. Enlem/boylamı kontrol edin.');
     setHata('');
-    try { await yaz.mutateAsync(t); kb.basari(yeni ? 'Yeni tesis kaydedildi.' : `${t.kod} kaydedildi.`); kapat(); }
+    const kayit = yeni && !t.kod ? { ...t, kod: onerilenKod, koy: t.koy.trim() } : t;
+    try { await yaz.mutateAsync(kayit); kb.basari(yeni ? `${kayit.kod} kaydedildi. Listede ve haritada görünüyor.` : `${t.kod} kaydedildi.`); kapat(); }
     catch (e) { kb.hata(e); }
   };
   return (
@@ -48,8 +52,9 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu' }: { aci
             {yeni && <Alan etiket="Tür">{id => <Secim id={id} value={t.tur} onChange={e => setT(x => ({ ...x, tur: e.target.value as TesisTuru, d: {} }))}>{TESIS_TURLERI.map(k => <option key={k} value={k}>{TUR[k].tam}</option>)}</Secim>}</Alan>}
             <Alan etiket="Durum">{id => <Secim id={id} value={t.durum} onChange={e => setT(x => ({ ...x, durum: e.target.value as TesisDurum }))}>{Object.entries(TESIS_DURUM).map(([k, v]) => <option key={k} value={k}>{v.ad}</option>)}</Secim>}</Alan>
             <Alan etiket="İlçe">{id => <Secim id={id} value={t.ilce} onChange={e => setT(x => ({ ...x, ilce: e.target.value }))}>{ILCELER.map(i => <option key={i}>{i}</option>)}</Secim>}</Alan>
-            <Alan etiket="Köy / yerleşim">{id => <Giris id={id} value={t.koy} onChange={e => setT(x => ({ ...x, koy: e.target.value }))} />}</Alan>
+            <Alan etiket="Köy / yerleşim">{id => <Giris id={id} value={t.koy} onChange={e => { setT(x => ({ ...x, koy: e.target.value })); setHata(''); }} aria-invalid={!!hata && !t.koy.trim()} />}</Alan>
           </div>
+          {yeni && <p className="alan__ipucu" style={{ marginTop: 'var(--s-2)' }}>Kod kendiliğinden verilir: <b className="mono">{onerilenKod}</b></p>}
         </section>
         <section className="form-bolum">
           <h3>Konum</h3>

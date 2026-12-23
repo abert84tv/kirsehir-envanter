@@ -63,7 +63,7 @@ export function BosDurum({ ikon, baslik, aciklama, eylem }: { ikon: ReactNode; b
 }
 
 // ── form alanları
-export function Alan({ etiket, birim, ipucu, hata, children, id }: { etiket: string; birim?: string; ipucu?: ReactNode; hata?: string; children: (id: string) => ReactNode; id?: string }) {
+export function Alan({ etiket, birim, ipucu, hata, children, id }: { etiket: ReactNode; birim?: string; ipucu?: ReactNode; hata?: string; children: (id: string) => ReactNode; id?: string }) {
   const oto = useId(); const k = id || oto;
   return (
     <div className="alan">

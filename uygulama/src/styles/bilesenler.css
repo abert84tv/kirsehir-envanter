@@ -363,3 +363,44 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
   .sayfa-baslik__eylem { display: none; } .sayfa-baslik { display: block !important; } .icerik { display: block !important; }
   .kart { break-inside: avoid; box-shadow: none; }
 }
+/* çoklu seçim listesi (ekip üyeleri) */
+.secim-liste { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-md); max-height: 280px; overflow-y: auto; margin-top: var(--s-2); }
+.secim-liste__oge { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border); }
+.secim-liste__oge:last-child { border-bottom: 0; }
+.secim-liste__oge[data-secili] { background: var(--accent-soft); }
+.secim-liste__oge label { flex: 1; display: flex; align-items: center; gap: var(--s-3); cursor: pointer; min-height: 40px; }
+.secim-liste__oge input { width: 18px; height: 18px; accent-color: var(--accent); }
+.secim-liste__oge span:last-child { display: flex; flex-direction: column; }
+.secim-liste__oge b { font-weight: var(--fw-medium); font-size: var(--fs-sm); }
+.secim-liste__oge small { color: var(--fg-3); font-size: var(--fs-xs); }
+/* yönlendirmeli formlar: numaralı adım, büyük seçim karoları, çip ızgarası */
+.adim-no { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--accent); color: var(--fg-on-accent); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.secim-karolar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.secim-karo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: var(--s-3) var(--s-2); border: 1.5px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--fg); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-align: center; line-height: 1.25; transition: border-color var(--d-fast), background var(--d-fast), transform var(--d-fast); }
+.secim-karo svg { width: 22px; height: 22px; color: var(--tc, var(--accent)); }
+.secim-karo:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.secim-karo:active { transform: scale(.98); }
+.secim-karo[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.cip-izgara { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+@media (max-width: 899px) { .secim-karo { min-height: 68px; } }
+.siradaki { display: flex; gap: 8px; align-items: flex-start; padding: var(--s-3); border-radius: var(--r-md); background: var(--accent-soft); color: var(--fg); font-size: var(--fs-sm); line-height: 1.45; }
+.siradaki svg { color: var(--accent-fg); flex: none; margin-top: 2px; }
+.rehber-liste { display: flex; flex-direction: column; gap: var(--s-2); }
+.rehber { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.rehber[data-acik] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.rehber__baslik { width: 100%; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 0; background: none; text-align: left; min-height: 56px; color: var(--fg); }
+.rehber__baslik > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+.rehber__baslik b { font-weight: var(--fw-medium); }
+.rehber__baslik small { color: var(--fg-3); font-size: var(--fs-xs); }
+.rehber__baslik .ok { width: 18px; height: 18px; color: var(--fg-3); transition: transform var(--d-fast); }
+.rehber[data-acik] .rehber__baslik .ok { transform: rotate(180deg); }
+.rehber__ikon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-fg); }
+.rehber__ikon svg { width: 18px; height: 18px; }
+.rehber__govde { padding: 0 var(--s-4) var(--s-4) calc(36px + var(--s-3) * 2); display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
+.rehber__govde ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); color: var(--fg-2); line-height: 1.5; }
+.rehber__ipucu { font-size: var(--fs-xs); color: var(--fg-3); }
+@media (max-width: 899px) { .rehber__govde { padding-left: var(--s-4); } }
+.hosgeldin { display: flex; gap: var(--s-4); align-items: flex-start; padding: var(--s-4) var(--s-5); border-radius: var(--r-lg); background: linear-gradient(135deg, var(--accent-soft), var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); }
+.hosgeldin h2 { font-size: var(--fs-md); margin-bottom: 4px; }
+.hosgeldin p { color: var(--fg-2); font-size: var(--fs-sm); }
+.hosgeldin__eylem { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-3); }

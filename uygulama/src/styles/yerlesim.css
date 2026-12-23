@@ -101,8 +101,10 @@
   .sayfa-baslik { padding: var(--s-4) var(--s-4) var(--s-3); align-items: center; }
   .sayfa-baslik h1 { font-size: var(--fs-xl); }
   .konum-yolu { display: none; }
-  .sayfa-baslik__eylem .btn span { display: none; }
+  /* telefonda ana düğme yazısıyla kalır (yeni başlayan ne yapacağını görsün); ikincil düğmeler simgeye iner ama ekran okuyucu adını duyar */
+  .sayfa-baslik__eylem .btn:not(.btn--ana) > span:not(.yukleniyor) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sayfa-baslik__eylem .btn { padding: 0 var(--s-3); }
+  .personel-ipucu { display: none; }
 }
 
 .arac-cubugu { display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-6) var(--s-3); flex-wrap: wrap; }

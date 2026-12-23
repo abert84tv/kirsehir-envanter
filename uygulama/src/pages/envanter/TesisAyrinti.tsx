@@ -17,6 +17,7 @@ import { goreli, koordinat, sayi, tarih } from '@/lib/bicim';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { useBildir } from '@/ui/katman';
 import { yer } from '@/ortak/ariza';
+import { useParam } from '@/ortak/param';
 import { TesisFormu } from './TesisFormu';
 import { ArizaFormu } from '../isler/ArizaFormu';
 
@@ -24,7 +25,8 @@ type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'foto' | 'gecmis';
 const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok') : tip === 'tarih' ? tarih(String(v)) : String(v));
 
 export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => void }) {
-  const [sekme, setSekme] = useState<Sekme>('bilgi');
+  const [sekmeP, setSekmeP] = useParam('sekme', 'bilgi');
+  const sekme = sekmeP as Sekme; const setSekme = (v: Sekme) => setSekmeP(v);
   const [bosGoster, setBosGoster] = useState(false);
   const [duzenle, setDuzenle] = useState(false);
   const [arizaAc, setArizaAc] = useState(false);

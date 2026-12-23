@@ -18,7 +18,8 @@ export default function Giris() {
   const [deneme, setDeneme] = useState(false);
   const gonder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ad.trim() || !sifre) { setHata('Kullanıcı adı ve şifrenizi yazın.'); return; }
+    if (!ad.trim()) { setHata('Kullanıcı adınızı yazın.'); return; }
+    if (!sifre) { setHata('Şifrenizi yazın.'); return; }
     setBekle(true); setHata('');
     const h = await girisYap(ad, sifre, hatirla);
     setBekle(false);
@@ -32,10 +33,10 @@ export default function Giris() {
           <div><h1 style={{ fontSize: 'var(--fs-xl)' }}>Kırşehir Envanter</h1><p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Su ve elektrik tesisleri · arıza ve bakım</p></div>
         </div>
         <form onSubmit={gonder} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }} noValidate>
-          <Alan etiket="Kullanıcı adı">{id => <Kutu id={id} value={ad} onChange={e => setAd(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={!ad} />}</Alan>
+          <Alan etiket="Kullanıcı adı">{id => <Kutu id={id} value={ad} onChange={e => setAd(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={!ad} aria-invalid={!!hata && !ad.trim()} />}</Alan>
           <Alan etiket="Şifre">{id => (
             <div style={{ position: 'relative' }}>
-              <Kutu id={id} type={goster ? 'text' : 'password'} value={sifre} onChange={e => setSifre(e.target.value)} autoComplete="current-password" autoFocus={!!ad} aria-invalid={!!hata} style={{ paddingRight: 44 }} />
+              <Kutu id={id} type={goster ? 'text' : 'password'} value={sifre} onChange={e => setSifre(e.target.value)} autoComplete="current-password" autoFocus={!!ad} aria-invalid={!!hata && !!ad.trim()} style={{ paddingRight: 44 }} />
               <IkonDugme etiket={goster ? 'Şifreyi gizle' : 'Şifreyi göster'} kucuk onClick={() => setGoster(!goster)} style={{ position: 'absolute', right: 5, top: '50%', transform: 'translateY(-50%)' }}>{goster ? <EyeOff /> : <Eye />}</IkonDugme>
             </div>)}
           </Alan>

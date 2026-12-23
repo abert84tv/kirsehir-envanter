@@ -64,6 +64,10 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
   const secRef = useRef(sec); secRef.current = sec;
   const sonSinir = useRef<L.LatLngBounds | null>(null);
   const ucusYapildi = useRef<string | null>(null);
+  /** Programın ortaladığı nokta (köy ya da seçili tesis); kullanıcı haritayı kaydırana kadar ortada tutulur */
+  const merkezTut = useRef<L.LatLng | null>(null);
+  /** Süren uçuşun hedef yakınlığı (uçarken boyut değişirse uçuş yeni boyutla yeniden başlar) */
+  const ucus = useRef<number | null>(null);
   const sonKume = useRef('');
   const { koyu } = useTema();
 
@@ -81,9 +85,15 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     harita.current = m;
     // Kullanıcı haritayı oynatana kadar boyut değişince kayıtlara yeniden sığdırılır
     let oynatti = false;
-    const dokundu = () => { oynatti = true; };
-    m.on('dragstart', dokundu); kap.current.addEventListener('wheel', dokundu, { passive: true }); kap.current.addEventListener('touchstart', dokundu, { passive: true });
-    const ro = new ResizeObserver(() => { m.invalidateSize(); if (sonSinir.current && !oynatti) m.fitBounds(sonSinir.current, { padding: [30, 30], maxZoom: 13, animate: false }); }); ro.observe(kap.current);
+    const dokundu = () => { oynatti = true; merkezTut.current = null; };
+    m.on('dragstart', dokundu); kap.current.addEventListener('wheel', dokundu, { passive: true }); kap.current.addEventListener('touchmove', dokundu, { passive: true });
+    // Boyut değişince (kart açılıp kapanınca, telefonda klavye kapanınca) seçilen köy / tesis görünen alanın tam ortasında kalır
+    const ro = new ResizeObserver(() => {
+      m.invalidateSize({ pan: false });
+      if (merkezTut.current && ucus.current) m.flyTo(merkezTut.current, ucus.current, { duration: .4 });
+      else if (merkezTut.current) m.setView(merkezTut.current, m.getZoom(), { animate: false });
+      else if (sonSinir.current && !oynatti) m.fitBounds(sonSinir.current, { padding: [30, 30], maxZoom: 13, animate: false });
+    }); ro.observe(kap.current);
     return () => { ro.disconnect(); m.remove(); harita.current = null; };
   }, [kucuk]);
 
@@ -139,7 +149,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       isaretler.current.get(secili)?.getElement()?.classList.add('ti--secili');
       // Adresle açılan seçili tesise, kayıtlar yüklenince bir kez gidilir
       const t = tesisler.find(x => x.id === secili);
-      if (t?.lat != null && ucusYapildi.current !== secili && harita.current && !kucuk) { ucusYapildi.current = secili; sonSinir.current = null; harita.current.setView([t.lat, t.lon!], Math.max(harita.current.getZoom(), 14), { animate: false }); }
+      if (t?.lat != null && ucusYapildi.current !== secili && harita.current && !kucuk) { ucusYapildi.current = secili; sonSinir.current = null; merkezTut.current = L.latLng(t.lat, t.lon!); harita.current.setView([t.lat, t.lon!], Math.max(harita.current.getZoom(), 14), { animate: false }); }
     }
   }, [tesisler, arizalar, hatlar, kucuk, sinirla]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -151,14 +161,20 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     }
     const t = secili ? tesisler.find(x => x.id === secili) : null;
     if (t) { ucusYapildi.current = secili!; sonSinir.current = null; } // seçilen tesise gidildikten sonra boyut değişince il geneline geri dönülmez
-    if (t?.lat != null && harita.current && !kucuk) harita.current.flyTo([t.lat, t.lon!], Math.max(harita.current.getZoom(), 14), { duration: .6 });
+    if (t?.lat != null && harita.current && !kucuk) {
+      // Kart açılınca harita daralır; önce boyut güncellenir, sonra tesis görünen alanın ortasına getirilir
+      merkezTut.current = L.latLng(t.lat, t.lon!);
+      const m = harita.current; requestAnimationFrame(() => { m.invalidateSize({ pan: false }); if (merkezTut.current) { ucus.current = Math.max(m.getZoom(), 14); m.flyTo(merkezTut.current, ucus.current, { duration: .6 }); m.once('moveend', () => { ucus.current = null; }); } });
+    }
   }, [secili]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const m = harita.current, k = katman.current; if (!m || !k || !odak) return;
     k.o.clearLayers();
     sonSinir.current = null;
-    m.setView([odak.lat, odak.lon], odak.z || 14, { animate: !kucuk });
+    merkezTut.current = L.latLng(odak.lat, odak.lon);
+    m.invalidateSize({ pan: false });
+    m.setView(merkezTut.current, odak.z || 14, { animate: false });
     if (odak.etiket) L.marker([odak.lat, odak.lon], { icon: L.divIcon({ className: 'odak-isaret', html: '<span></span>', iconSize: [26, 26] }), keyboard: false, zIndexOffset: 600 }).bindTooltip(kacis(odak.etiket), { permanent: true, direction: 'top', offset: [0, -14] }).addTo(k.o);
   }, [odak?.lat, odak?.lon, odak?.etiket]); // eslint-disable-line react-hooks/exhaustive-deps
 

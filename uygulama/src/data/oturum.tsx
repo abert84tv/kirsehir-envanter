@@ -6,7 +6,7 @@ import { kipOku, kipYaz, type Kip } from '@/lib/kip';
 import type { Kullanici } from '@/lib/tipler';
 import { ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
 import { istemci, onbellekTemizle, onbellekYukle } from './sorgular';
-import { denemeSifirla } from './kaynak';
+import { denemeTemizle } from './kaynak';
 
 const PROFIL_KEY = 'ks2-profil'; // yalnız ad/rol — internetsiz açılış için; şifre YOK
 const KULLANICI_KEY = 'ks2-son-kullanici';
@@ -68,7 +68,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     setKullanici(DENEME_KULLANICI(rol)); setDurum('acik');
   }, []);
   const cikisYap = useCallback(async () => {
-    if (kipOku() === 'deneme') { kipYaz('canli'); setKip('canli'); denemeSifirla(); }
+    if (kipOku() === 'deneme') { kipYaz('canli'); setKip('canli'); denemeTemizle(); }
     else { await S.cikis(); localStorage.removeItem(PROFIL_KEY); }
     await onbellekTemizle();
     setKullanici(null); setDurum('giris');

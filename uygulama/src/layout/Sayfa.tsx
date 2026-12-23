@@ -1,16 +1,19 @@
 // HER SAYFANIN İSKELETİ: konum yolu + başlık + ana eylem → araç çubuğu → içerik → (seçiliyse) ayrıntı paneli.
 // Kullanıcının istediği "Windows gibi mantığı belli tek düzen" bu bileşendir; hiçbir sayfa kendi düzenini kurmaz.
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ArrowLeft, X } from 'lucide-react';
-import { IkonDugme, sinif } from '@/ui/temel';
+import { ChevronRight, ArrowLeft, X, SlidersHorizontal } from 'lucide-react';
+import { Dugme, IkonDugme, sinif } from '@/ui/temel';
+import { Pencere } from '@/ui/katman';
 import { useEkran } from '@/ui/ekran';
 
 interface SayfaOz {
   baslik: string; yol?: { ad: string; to?: string }[]; say?: number | string; altBaslik?: ReactNode; eylem?: ReactNode;
-  arac?: ReactNode; ayrinti?: ReactNode; children: ReactNode; dolgulu?: boolean;
+  arac?: ReactNode; suzgecler?: ReactNode; suzgecSay?: number; ayrinti?: ReactNode; children: ReactNode; dolgulu?: boolean;
 }
-export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, ayrinti, children, dolgulu }: SayfaOz) {
+export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, suzgecler, suzgecSay = 0, ayrinti, children, dolgulu }: SayfaOz) {
+  const { telefon } = useEkran();
+  const [suzAcik, setSuzAcik] = useState(false);
   useEffect(() => { document.title = `${baslik} · Kırşehir Envanter`; }, [baslik]);
   return (
     <div className="sayfa">
@@ -27,7 +30,14 @@ export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, ayrinti, 
         </div>
         {eylem && <div className="sayfa-baslik__eylem">{eylem}</div>}
       </header>
-      {arac && <div className="arac-cubugu" role="toolbar" aria-label="Araçlar">{arac}</div>}
+      {(arac || suzgecler) && (
+        <div className="arac-cubugu" role="toolbar" aria-label="Araçlar">
+          {arac}
+          {suzgecler && (telefon
+            ? <Dugme boy="kucuk" ikon={<SlidersHorizontal />} onClick={() => setSuzAcik(true)} className="suzgec-dugme">{suzgecSay ? `Süzgeç · ${suzgecSay}` : 'Süzgeç'}</Dugme>
+            : <div className="arac-cubugu__sag">{suzgecler}</div>)}
+        </div>)}
+      {telefon && suzgecler && <Pencere acik={suzAcik} kapat={() => setSuzAcik(false)} baslik="Süzgeçler" alt={<Dugme tur="ana" tam onClick={() => setSuzAcik(false)}>Uygula</Dugme>}><div className="suzgec-pencere">{suzgecler}</div></Pencere>}
       <div className="sayfa-govde">
         <main id="icerik" className={sinif('icerik', dolgulu && 'icerik--dolgulu')} tabIndex={-1}>{children}</main>
         {ayrinti}

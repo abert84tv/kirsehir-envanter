@@ -2,7 +2,7 @@
 import * as S from '@/lib/sunucu';
 import type { Ariza, Basvuru, CopOge, Deneme, Denetim, Foto, Hat, IsEmri, KurumVeri, Kullanici, SahaNotu, Sonuc, TelemetriAlarm, TelemetriCihaz, Tesis } from '@/lib/tipler';
 import { kipOku } from '@/lib/kip';
-import { denemeVerisiUret, type DenemeVerisi } from './deneme-verisi';
+import type { DenemeVerisi } from './deneme-verisi';
 
 export interface VeriKaynagi {
   tesisler(): Promise<Sonuc<Tesis[]>>;
@@ -22,6 +22,7 @@ export interface VeriKaynagi {
   tesisKaydet(t: Tesis): Promise<Sonuc<unknown>>;
   arizaKaydet(a: Ariza): Promise<Sonuc<unknown>>;
   notEkle(tesisDbId: number, metin: string, yazan: string): Promise<Sonuc<unknown>>;
+  copGeriAl(o: CopOge): Promise<Sonuc<unknown>>;
 }
 
 export const canliKaynak: VeriKaynagi = {
@@ -32,32 +33,36 @@ export const canliKaynak: VeriKaynagi = {
   async arizaKaydet(a) {
     if (!a.dbId && !a.no) { const n = await S.numaraAl('ariza'); if (!n.ok) return n; a = { ...a, no: String(n.data) }; }
     return S.arizaKaydet(a);
-  }, notEkle: (id, m) => S.notEkle(id, m)
+  }, notEkle: (id, m) => S.notEkle(id, m),
+  copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId))
 };
 
 // ── deneme kipi: bellekte + localStorage'da tutulur, sunucuya gitmez
 const DENEME_KEY = 'ks2-deneme-veri';
 let dv: DenemeVerisi | null = null;
-function veri(): DenemeVerisi {
+// Örnek veri üreticisi (264 kuyu listesiyle) yalnız deneme kipinde indirilir; gerçek kullanıcı bu yükü hiç taşımaz.
+const uret = async () => (await import('./deneme-verisi')).denemeVerisiUret();
+async function veri(): Promise<DenemeVerisi> {
   if (dv) return dv;
   try { const s = localStorage.getItem(DENEME_KEY); if (s) dv = JSON.parse(s); } catch { /* bozuk */ }
-  if (!dv) dv = denemeVerisiUret();
+  if (!dv) dv = await uret();
   return dv!;
 }
 function sakla() { try { localStorage.setItem(DENEME_KEY, JSON.stringify(dv)); } catch { /* kota */ } }
-export function denemeSifirla() { dv = denemeVerisiUret(); sakla(); }
+export async function denemeSifirla() { dv = await uret(); sakla(); }
+export function denemeTemizle() { dv = null; try { localStorage.removeItem(DENEME_KEY); } catch { /* yok */ } }
 const bekle = (ms = 220) => new Promise(r => setTimeout(r, ms + Math.random() * 180));
-const ok = async <T,>(f: () => T): Promise<Sonuc<T>> => { await bekle(); return { ok: true, data: f() }; };
+const ok = async <T,>(f: (v: DenemeVerisi) => T): Promise<Sonuc<T>> => { await bekle(); return { ok: true, data: f(await veri()) }; };
 
 export const denemeKaynak: VeriKaynagi = {
-  tesisler: () => ok(() => veri().tesisler), arizalar: () => ok(() => veri().arizalar), isEmirleri: () => ok(() => veri().isEmirleri),
-  denemeler: () => ok(() => veri().denemeler), notlar: () => ok(() => veri().notlar), hatlar: () => ok(() => veri().hatlar),
-  kurum: () => ok(() => veri().kurum), kullanicilar: () => ok(() => veri().kullanicilar), denetim: () => ok(() => veri().denetim),
-  cop: () => ok(() => veri().cop), basvurular: () => ok(() => veri().basvurular), telemetriCihaz: () => ok(() => veri().telemetriCihaz),
-  telemetriAlarm: () => ok(() => veri().telemetriAlarm), fotolar: () => ok(() => []),
+  tesisler: () => ok(v => v.tesisler), arizalar: () => ok(v => v.arizalar), isEmirleri: () => ok(v => v.isEmirleri),
+  denemeler: () => ok(v => v.denemeler), notlar: () => ok(v => v.notlar), hatlar: () => ok(v => v.hatlar),
+  kurum: () => ok(v => v.kurum), kullanicilar: () => ok(v => v.kullanicilar), denetim: () => ok(v => v.denetim),
+  cop: () => ok(v => v.cop), basvurular: () => ok(v => v.basvurular), telemetriCihaz: () => ok(v => v.telemetriCihaz),
+  telemetriAlarm: () => ok(v => v.telemetriAlarm), fotolar: () => ok(() => []),
   async tesisKaydet(t) {
     await bekle(400);
-    const v = veri(); const i = v.tesisler.findIndex(x => x.id === t.id);
+    const v = await veri(); const i = v.tesisler.findIndex(x => x.id === t.id);
     if (i >= 0) {
       if (t.surum != null && v.tesisler[i].surum !== t.surum) return { ok: false, err: 'Bu kaydı siz açtıktan sonra başkası değiştirdi.' };
       v.tesisler[i] = { ...t, surum: (t.surum || 0) + 1, guncellendi: new Date().toISOString(), guncelleyen: 'Deneme kullanıcısı' };
@@ -69,16 +74,17 @@ export const denemeKaynak: VeriKaynagi = {
   },
   async arizaKaydet(a) {
     await bekle(400);
-    const v = veri(); const i = v.arizalar.findIndex(x => x.id === a.id);
+    const v = await veri(); const i = v.arizalar.findIndex(x => x.id === a.id);
     if (i >= 0) v.arizalar[i] = { ...a };
     else { const dbId = Math.max(0, ...v.arizalar.map(x => x.dbId || 0)) + 1; v.arizalar.unshift({ ...a, id: 'f' + dbId, dbId, no: a.no || `ARZ-2026-${String(dbId).padStart(4, '0')}`, acildi: new Date().toISOString() }); }
     sakla(); return { ok: true, data: null };
   },
   async notEkle(tesisDbId, metin, yazan) {
     await bekle(300);
-    const v = veri(); v.notlar.unshift({ id: Date.now(), tesisDbId, metin, yazan, yazildi: new Date().toISOString() }); sakla();
+    const v = await veri(); v.notlar.unshift({ id: Date.now(), tesisDbId, metin, yazan, yazildi: new Date().toISOString() }); sakla();
     return { ok: true, data: null };
-  }
+  },
+  async copGeriAl(o) { await bekle(300); const v = await veri(); v.cop = v.cop.filter(x => !(x.dbId === o.dbId && x.tur === o.tur)); sakla(); return { ok: true, data: null }; }
 };
 
 export const kaynak = (): VeriKaynagi => (kipOku() === 'deneme' ? denemeKaynak : canliKaynak);

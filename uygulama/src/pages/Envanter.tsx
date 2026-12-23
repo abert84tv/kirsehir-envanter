@@ -60,12 +60,13 @@ export default function Envanter() {
           <Cip basili={!tur} degis={() => setTur('')} say={tum.length}>Tümü</Cip>
           {TESIS_TURLERI.filter(k => turSay[k]).map(k => <Cip key={k} basili={tur === k} degis={() => setTur(tur === k ? '' : k)} say={turSay[k]}>{TUR[k].cogul}</Cip>)}
         </div>
-        <div className="arac-cubugu__sag">
+      </>}
+      suzgecSay={[ilce, durum, eksik].filter(Boolean).length}
+      suzgecler={<>
           <Secim value={ilce} onChange={e => setIlce(e.target.value)} aria-label="İlçe" style={{ width: 'auto', height: 32 }}><option value="">Bütün ilçeler</option>{ILCELER.map(i => <option key={i}>{i}</option>)}</Secim>
           <Secim value={durum} onChange={e => setDurum(e.target.value)} aria-label="Durum" style={{ width: 'auto', height: 32 }}><option value="">Her durum</option>{Object.entries(TESIS_DURUM).map(([k, v]) => <option key={k} value={k}>{v.ad}</option>)}</Secim>
           <Cip basili={!!eksik} degis={() => setEksik(eksik ? '' : '1')} ikon={<SlidersHorizontal />}>Bilgisi eksik</Cip>
           <Dugme boy="kucuk" ikon={<Download />} onClick={disaAktar} disabled={!liste.length}>CSV</Dugme>
-        </div>
       </>}
       ayrinti={secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} /> : null}>
       {error && !data && <div style={{ padding: '0 var(--s-6) var(--s-4)' }}><Serit ton="tehlike">Tesisler yüklenemedi: {error.message}</Serit></div>}

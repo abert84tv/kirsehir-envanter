@@ -49,7 +49,7 @@ export function denemeVerisiUret() {
   for (let i = 1; i <= 34; i++) {
     const t = sec(tesisler.filter(x => x.tur !== 'baca' && x.tur !== 'vana'));
     const grup = TESIS_GRUP[t.tur];
-    const durum = sec(durumlar); const g = Math.floor(r() * 45);
+    const durum = sec(durumlar); const kapali0 = durum === 'cozuldu' || durum === 'iptal'; const g = kapali0 ? Math.floor(r() * 60) : Math.floor(r() * 9);
     const kapali = durum === 'cozuldu' || durum === 'iptal';
     arizalar.push({
       id: 'f' + i, dbId: i, no: `ARZ-2026-${String(i).padStart(4, '0')}`, tesisDbId: t.dbId, tesisKod: t.kod, ilce: t.ilce, tur: sec(ARIZA_GRUP[grup].turler.slice(0, -1)),
@@ -57,7 +57,7 @@ export function denemeVerisiUret() {
       ekip: durum === 'acik' ? '' : sec(ekipler), aciklama: sec(['Muhtar telefonla bildirdi.', 'Köyde su yok, pompa çalışmıyor görünüyor.', 'Sabah kontrolünde fark edildi.', 'Vatandaş başvurusu.', '']),
       malzeme: [], maliyet: kapali ? Math.round(500 + r() * 8000) : null, acan: sec(['Operatör Ayşe', 'Operatör Mehmet']), acildi: gunOnce(g, 8 + Math.floor(r() * 9)),
       kapatan: kapali ? 'Müdür Hasan' : null, kapandi: kapali ? gunOnce(Math.max(0, g - 1 - Math.floor(r() * 5))) : null, yazilabilir: true,
-      ek: { slaGun: sec([1, 2, 3, 7]), planli: null, beklemeNeden: durum === 'bekleme' ? 'Malzeme bekleniyor' : '', anaId: null }
+      ek: { slaGun: sec([2, 3, 5, 7, 10]), planli: null, beklemeNeden: durum === 'bekleme' ? 'Malzeme bekleniyor' : '', anaId: null }
     });
   }
   for (const f of arizalar) if (f.durum !== 'cozuldu' && f.durum !== 'iptal') { const t = tesisler.find(x => x.dbId === f.tesisDbId); if (t && r() < .5) t.durum = 'ariza'; }
@@ -93,12 +93,16 @@ export function denemeVerisiUret() {
     talep: Array.from({ length: 9 }, (_, i) => ({ id: 'tl' + (i + 1), no: `TLP-2026-${String(i + 1).padStart(4, '0')}`, ad: sec(['Muhtar', 'Vatandaş']), koy: enYakinKoy(sec(KUYULAR).lat, sec(KUYULAR).lon), ilce: sec(ILCE), konu: sec(['Su kesintisi', 'Basınç düşük', 'Bulanık su', 'Vana kaçağı', 'Çeşme arızası']), durum: sec(['yeni', 'yeni', 'arizaya', 'kapandi']), kanal: sec(['Telefon', 'Dilekçe', 'Web formu']), aciklama: '', tarih: gunOnce(Math.floor(r() * 20)) })),
     arac: { list: [['34 KR 101', 'Kamyonet'], ['40 AB 220', 'Panelvan'], ['40 KS 330', 'Vinçli kamyon'], ['40 KS 441', 'Pikap'], ['40 AD 552', 'Binek'], ['40 KS 663', 'Kazıcı yükleyici']].map(([plaka, tur], i) => ({ id: 'a' + (i + 1), ad: tur, tur, plaka, yil: 2012 + i * 2, sayac: 40000 + Math.floor(r() * 150000), muayene: gunOnce(-Math.floor(r() * 300 - 30)).slice(0, 10) })), hareket: [] },
     ambar: {
-      stok: Object.fromEntries([['PE boru Ø110', 'm', 420, 100], ['PE boru Ø63', 'm', 85, 100], ['Küresel vana 2"', 'adet', 14, 5], ['Kontaktör 32A', 'adet', 6, 4], ['Termik röle 25-32A', 'adet', 3, 4], ['Kablo 4x16 NYY', 'm', 260, 50], ['Sigorta 63A', 'adet', 22, 10], ['Klor tableti', 'kg', 40, 25], ['Manşon Ø110', 'adet', 9, 10], ['Çekvalf 3"', 'adet', 4, 2], ['Dalgıç kablo 4x10', 'm', 120, 60], ['Frekans sürücü 15kW', 'adet', 1, 1]].map(([ad, birim, miktar, kritik]) => [ad, { birim, miktar, kritik }])),
-      zimmet: {}, hareket: Array.from({ length: 18 }, (_, i) => ({ id: 'h' + i, tur: sec(['giris', 'cikis', 'sarf']), malzeme: sec(['PE boru Ø110', 'Küresel vana 2"', 'Kontaktör 32A', 'Kablo 4x16 NYY', 'Klor tableti']), adet: 1 + Math.floor(r() * 20), birim: 'adet', ekip: sec(ekipler), kim: 'Operatör Ayşe', damga: gunOnce(Math.floor(r() * 40)) }))
+      stok: {
+        'Merkez ambar': { 'Dalgıç motor': 2, 'Kolon borusu Ø75 (6 m)': 18, 'Kolon borusu Ø90 (6 m)': 3, 'Motor kablosu 4×6 mm²': 240, 'Motor kablosu 4×10 mm²': 35, 'Termik röle': 6, 'Kontaktör': 1, 'Pano sigortası': 40, 'Çekvalf': 5, 'Küresel vana Ø75': 12, 'Klor tableti (10 kg)': 1, 'Şamandıra': 7 },
+        'Kaman ambarı': { 'Kolon borusu Ø75 (6 m)': 6, 'Termik röle': 2, 'Pano sigortası': 15, 'Klor tableti (10 kg)': 4 },
+        'Mucur ambarı': { 'Motor kablosu 4×6 mm²': 80, 'Kontaktör': 3, 'Çekvalf': 1 }
+      },
+      zimmet: { 'Merkez Ekibi': { 'Termik röle': 2, 'Pano sigortası': 6 }, 'Kaman Ekibi': { 'Kolon borusu Ø75 (6 m)': 4 } }, hareket: Array.from({ length: 18 }, (_, i) => ({ id: 'h' + i, tur: sec(['giris', 'zimmet', 'sarf', 'iade']), ambar: 'Merkez ambar', malzeme: sec(['Kolon borusu Ø75 (6 m)', 'Küresel vana Ø75', 'Kontaktör', 'Motor kablosu 4×6 mm²', 'Klor tableti (10 kg)', 'Termik röle']), adet: 1 + Math.floor(r() * 20), birim: 'adet', ekip: sec(ekipler), kim: 'Operatör Ayşe', damga: gunOnce(Math.floor(r() * 40)) }))
     },
     modul: { ariza: true, ambar: true, arac: true, bakim: true, talep: true, telemetri: true }
   };
-  const telemetriCihaz: TelemetriCihaz[] = tesisler.filter(t => t.tur === 'depo').slice(0, 6).map((t, i) => ({ id: i + 1, kod: `TLM-${i + 1}`, ad: `${t.koy} deposu seviye`, tesisDbId: t.dbId, tesisKod: t.kod, ilce: t.ilce, koy: t.koy, tur: 'Seviye', aktif: true, sonGorulme: gunOnce(i === 4 ? 2 : 0), degerler: { seviye: Math.round(20 + r() * 75), klor: +(r() * .8).toFixed(2) }, acikAlarm: i === 2 ? 1 : 0 }));
+  const telemetriCihaz: TelemetriCihaz[] = tesisler.filter(t => t.tur === 'depo').slice(0, 6).map((t, i) => ({ id: i + 1, kod: `TLM-${i + 1}`, ad: `${t.koy} deposu seviye`, tesisDbId: t.dbId, tesisKod: t.kod, ilce: t.ilce, koy: t.koy, tur: 'Seviye', aktif: true, sonGorulme: gunOnce(i === 4 ? 2 : 0), degerler: { seviye: i === 2 ? 12 : Math.round(25 + r() * 70), klor: +(r() * .8).toFixed(2) }, acikAlarm: i === 2 ? 1 : 0 }));
   const telemetriAlarm: TelemetriAlarm[] = [{ id: 1, cihazAd: telemetriCihaz[2]?.ad || '', tesisKod: telemetriCihaz[2]?.tesisKod || null, kanal: 'seviye', deger: 12, esik: 20, op: '<', onem: 'yuksek', mesaj: 'Depo seviyesi düşük', acildi: gunOnce(0, 7), kapandi: null }];
   const denetim: Denetim[] = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, sinif: sec(['kayit', 'oturum', 'ariza', 'veri']), ne: sec(['Kayıt güncellendi', 'Giriş yapıldı', 'Arıza açıldı', 'Fotoğraf eklendi', 'Arıza kapatıldı']), detay: '', kapsam: sec(tesisler).kod, kim: sec(kullanicilar).ad, rol: '', nereden: sec(['Telefon', 'Bilgisayar']), olusma: gunOnce(Math.floor(i / 3)) }));
   const basvurular: Basvuru[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, takip: 'B' + (1000 + i), ad: 'Vatandaş', sifat: sec(['Muhtar', 'Vatandaş']), ilce: sec(ILCE), koy: koyler[Math.floor(r() * koyler.length)][0], konu: sec(['Su gelmiyor', 'Bulanık su', 'Boru patlağı']), aciklama: '', durum: sec(['yeni', 'incelendi']), sonuc: '', olusma: gunOnce(i) }));

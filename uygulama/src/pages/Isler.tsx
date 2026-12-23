@@ -1,2 +1,172 @@
+import { useMemo, useState } from 'react';
+import { Plus, KanbanSquare, List, ClipboardCheck, Inbox, Download, AlertTriangle, Clock } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
-export default function Isler() { return <Sayfa baslik="Isler"><p style={{ padding: 24 }}>Hazırlanıyor</p></Sayfa>; }
+import { VeriTablosu, type Sutun } from '@/ui/tablo';
+import { AramaKutusu, Bolumlu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, TurIsaret } from '@/ui/temel';
+import { useVeri } from '@/data/sorgular';
+import { useOturum } from '@/data/oturum';
+import { ARIZA_DURUM, IS_ASAMA, ONCELIK, type Oncelik } from '@/lib/sabitler';
+import type { Ariza, IsEmri, Talep, Basvuru } from '@/lib/tipler';
+import { goreli, norm, tarih } from '@/lib/bicim';
+import { asama, slaDurum, yer, acikMi } from '@/ortak/ariza';
+import { useParam } from '@/ortak/param';
+import { ILCELER, csvIndir } from '@/ortak/tesis';
+import { useEkran } from '@/ui/ekran';
+import { ArizaAyrinti } from './isler/ArizaAyrinti';
+import { ArizaFormu } from './isler/ArizaFormu';
+
+type Gorunum = 'pano' | 'liste' | 'isemri' | 'talep';
+export default function Isler() {
+  const { kullanici, yetki, sayfa } = useOturum();
+  const { telefon } = useEkran();
+  const ariza = useVeri('arizalar');
+  const tesis = useVeri('tesisler');
+  const kurum = useVeri('kurum');
+  const [gorunum, setGorunum] = useParam('gorunum', 'pano');
+  const [q, setQ] = useParam('q');
+  const [as, setAs] = useParam('asama');
+  const [ekip, setEkip] = useParam('ekip');
+  const [ilce, setIlce] = useParam('ilce');
+  const [onc, setOnc] = useParam('oncelik');
+  const [bana, setBana] = useParam('bana');
+  const [kapali, setKapali] = useParam('kapali');
+  const [sec, setSec] = useParam('sec');
+  const [yeni, setYeni] = useState(false);
+  const A = ariza.data || [];
+  const tesisKod = useMemo(() => new Map((tesis.data || []).map(t => [t.dbId, t])), [tesis.data]);
+  const liste = useMemo(() => {
+    const n = norm(q.trim());
+    return A.filter(f => (kapali || gorunum === 'pano' || acikMi(f)) && (!as || asama(f) === as) && (!ekip || f.ekip === ekip) && (!ilce || f.ilce === ilce) && (!onc || f.oncelik === onc)
+      && (!bana || (kullanici?.ekip && f.ekip === kullanici.ekip))
+      && (!n || norm(f.no).includes(n) || norm(f.tur).includes(n) || norm(f.koy).includes(n) || norm(f.tesisKod).includes(n) || norm(f.ekip).includes(n)));
+  }, [A, q, as, ekip, ilce, onc, bana, kapali, gorunum, kullanici]);
+  const secili = sec ? A.find(f => f.id === sec) : null;
+  const ekipler = (kurum.data?.ekip || []).map(e => e.ad);
+  const sutunlar: Sutun<Ariza>[] = [
+    { id: 'no', ad: 'No', deger: f => f.no, hucre: f => <span style={{ fontWeight: 600 }} className="mono">{f.no}</span> },
+    { id: 'tur', ad: 'Arıza', deger: f => f.tur, hucre: f => { const t = tesisKod.get(f.tesisDbId!); return <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center' }}>{t && <TurIsaret tur={t.tur} />}{f.tur}</span>; } },
+    { id: 'yer', ad: 'Yer', deger: f => yer(f), hucre: f => yer(f), ikincil: true },
+    { id: 'durum', ad: 'Durum', deger: f => IS_ASAMA.findIndex(a => a.id === asama(f)), hucre: f => <Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet> },
+    { id: 'onc', ad: 'Öncelik', deger: f => ONCELIK[f.oncelik]?.sira, hucre: f => <Rozet noktasiz ton={ONCELIK[f.oncelik]?.ton}>{f.oncelik}</Rozet> },
+    { id: 'ekip', ad: 'Ekip', deger: f => f.ekip, hucre: f => f.ekip || <span style={{ color: 'var(--fg-4)' }}>Atanmadı</span> },
+    { id: 'acildi', ad: 'Açıldı', deger: f => f.acildi || '', hucre: f => <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{slaDurum(f).gecikti && <Clock size={14} color="var(--danger)" aria-label="Hedef süre aşıldı" />}{goreli(f.acildi)}</span>, ikincil: true }
+  ];
+  const suzgecSay = [ekip, ilce, onc, kapali].filter(Boolean).length;
+  const gorunumler = [
+    { id: 'pano' as const, ad: 'Pano', ikon: <KanbanSquare /> }, { id: 'liste' as const, ad: 'Arızalar', ikon: <List /> },
+    { id: 'isemri' as const, ad: 'İş emirleri', ikon: <ClipboardCheck /> },
+    ...(sayfa('talep') !== 'yok' ? [{ id: 'talep' as const, ad: 'Talepler', ikon: <Inbox /> }] : [])
+  ];
+  return (
+    <Sayfa baslik="İşler" say={gorunum === 'pano' || gorunum === 'liste' ? liste.filter(acikMi).length : undefined} altBaslik={gorunum === 'pano' ? 'Talepten kapanışa bütün arızalar, aşama aşama' : undefined}
+      eylem={yetki('arizaAc') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni arıza</Dugme> : undefined}
+      arac={<>
+        <Bolumlu etiket="Görünüm" deger={gorunum as Gorunum} degis={v => { setGorunum(v); }} secenek={telefon ? gorunumler.map(g => ({ ...g, ad: g.ad.split(' ')[0] })) : gorunumler} />
+        {(gorunum === 'pano' || gorunum === 'liste') && <>
+          <AramaKutusu className="arac-cubugu__arama" deger={q} degis={setQ} yer="No, köy, tür veya ekip ara" kisayol />
+          <div className="arac-cubugu__cipler">
+            {kullanici?.ekip && <Cip basili={!!bana} degis={() => setBana(bana ? '' : '1')}>Bana atanan</Cip>}
+            {gorunum === 'liste' && IS_ASAMA.filter(a => a.id !== 'bitti').map(a => <Cip key={a.id} basili={as === a.id} degis={() => setAs(as === a.id ? '' : a.id)} say={A.filter(f => acikMi(f) && asama(f) === a.id).length}>{a.ad}</Cip>)}
+          </div>
+        </>}
+      </>}
+      suzgecSay={suzgecSay}
+      suzgecler={gorunum === 'pano' || gorunum === 'liste' ? <>
+        <Secim value={ekip} onChange={e => setEkip(e.target.value)} aria-label="Ekip" style={{ width: 'auto', height: 32 }}><option value="">Bütün ekipler</option>{ekipler.map(e => <option key={e}>{e}</option>)}</Secim>
+        <Secim value={ilce} onChange={e => setIlce(e.target.value)} aria-label="İlçe" style={{ width: 'auto', height: 32 }}><option value="">Bütün ilçeler</option>{ILCELER.map(i => <option key={i}>{i}</option>)}</Secim>
+        <Secim value={onc} onChange={e => setOnc(e.target.value)} aria-label="Öncelik" style={{ width: 'auto', height: 32 }}><option value="">Her öncelik</option>{(Object.keys(ONCELIK) as Oncelik[]).map(o => <option key={o}>{o}</option>)}</Secim>
+        {gorunum === 'liste' && <Cip basili={!!kapali} degis={() => setKapali(kapali ? '' : '1')}>Kapananlar da</Cip>}
+        {gorunum === 'liste' && <Dugme boy="kucuk" ikon={<Download />} onClick={() => csvIndir('arizalar.csv', ['No', 'Arıza', 'Durum', 'Öncelik', 'İlçe', 'Köy', 'Ekip', 'Açıldı', 'Kapandı'], liste.map(f => [f.no, f.tur, ARIZA_DURUM[f.durum].ad, f.oncelik, f.ilce, f.koy, f.ekip, tarih(f.acildi, true), tarih(f.kapandi, true)]))}>CSV</Dugme>}
+      </> : undefined}
+      ayrinti={secili ? <ArizaAyrinti key={secili.id} ariza={secili} kapat={() => setSec('')} /> : null}>
+      {ariza.isLoading ? <div className="icerik-kart"><ListeIskeleti /></div>
+        : gorunum === 'pano' ? <Pano liste={liste} sec={sec} setSec={setSec} tesisKod={tesisKod} />
+        : gorunum === 'liste' ? (
+          <div className="icerik-kart">
+            <VeriTablosu etiket="Arıza listesi" satirlar={liste} sutunlar={sutunlar} anahtar={f => f.id} secili={sec} sec={f => setSec(f.id)} varsayilanSira={{ id: 'acildi', yon: -1 }}
+              kart={f => { const t = tesisKod.get(f.tesisDbId!); return { sol: t ? <TurIsaret tur={t.tur} /> : <span className="tur-isaret" style={{ ['--tc' as string]: 'var(--danger)' }}><AlertTriangle /></span>, ust: f.tur, alt: `${f.no} · ${yer(f)} · ${goreli(f.acildi)}`, sag: <Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet> }; }}
+              bos={<BosDurum ikon={<ClipboardCheck />} baslik="Bu süzgeçle arıza yok" aciklama="Açık arıza kalmadıysa harika. Kapananları görmek için “Kapananlar da” süzgecini açın." />} />
+          </div>)
+        : gorunum === 'isemri' ? <IsEmirleri />
+        : <Talepler />}
+      <ArizaFormu acik={yeni} kapat={() => setYeni(false)} />
+    </Sayfa>
+  );
+}
+
+function Pano({ liste, sec, setSec, tesisKod }: { liste: Ariza[]; sec: string; setSec: (s: string) => void; tesisKod: Map<number | null, { tur: import('@/lib/sabitler').TesisTuru }> }) {
+  const renk: Record<string, string> = { tehlike: 'var(--danger)', vurgu: 'var(--accent)', uyari: 'var(--warn)', bilgi: 'var(--info)', ok: 'var(--ok)' };
+  return (
+    <div className="pano" role="list" aria-label="İş panosu">
+      {IS_ASAMA.map(a => {
+        let isler = liste.filter(f => asama(f) === a.id).sort((x, y) => (ONCELIK[x.oncelik]?.sira ?? 9) - (ONCELIK[y.oncelik]?.sira ?? 9) || String(y.acildi).localeCompare(String(x.acildi)));
+        const toplam = isler.length;
+        if (a.id === 'bitti') isler = isler.sort((x, y) => String(y.kapandi).localeCompare(String(x.kapandi))).slice(0, 15);
+        return (
+          <section key={a.id} className="pano-sutun" role="listitem" aria-label={`${a.ad}: ${toplam}`}>
+            <div className="pano-sutun__ust"><span className="renk" style={{ background: renk[a.ton] }} />{a.ad}<span className="say">{toplam}</span>{a.id === 'bitti' && toplam > 15 && <span style={{ marginLeft: 'auto', fontWeight: 400, fontSize: 11, color: 'var(--fg-3)' }}>son 15</span>}</div>
+            <div className="pano-sutun__liste">
+              {isler.map((f, i) => { const t = tesisKod.get(f.tesisDbId); const sla = slaDurum(f); return (
+                <button key={f.id} className="pano-kart" aria-selected={sec === f.id} onClick={() => setSec(f.id)} style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}>
+                  <span className="pano-kart__ust">{t && <TurIsaret tur={t.tur} />}<span className="mono">{f.no}</span>{f.oncelik !== 'Normal' && <span style={{ marginLeft: 'auto' }}><Rozet noktasiz ton={ONCELIK[f.oncelik]?.ton}>{f.oncelik}</Rozet></span>}</span>
+                  <span className="pano-kart__baslik">{f.tur}</span>
+                  <span className="pano-kart__alt"><span>{yer(f)}</span>{f.ekip && <><span>·</span><span>{f.ekip}</span></>}</span>
+                  <span className="pano-kart__alt">{sla.gecikti ? <Rozet ton="tehlike">{-sla.kalanGun!} gün gecikti</Rozet> : <span>{goreli(f.durum === 'cozuldu' || f.durum === 'iptal' ? f.kapandi : f.acildi)}</span>}{f.durum !== 'acik' && a.id !== 'bitti' && ARIZA_DURUM[f.durum].ad !== a.ad && <Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet>}</span>
+                </button>); })}
+              {!isler.length && <p className="pano-bos">Bu aşamada iş yok</p>}
+            </div>
+          </section>);
+      })}
+    </div>
+  );
+}
+
+function IsEmirleri() {
+  const ie = useVeri('isEmirleri');
+  const [q, setQ] = useState('');
+  const n = norm(q);
+  const liste = (ie.data || []).filter(x => !n || norm(x.no).includes(n) || norm(x.koy).includes(n) || norm(x.ekip).includes(n) || norm(x.tesisKod).includes(n));
+  const sutunlar: Sutun<IsEmri>[] = [
+    { id: 'no', ad: 'No', deger: x => x.no, hucre: x => <span className="mono" style={{ fontWeight: 600 }}>{x.no}</span> },
+    { id: 'tur', ad: 'İş', deger: x => x.tur, hucre: x => x.aciklama || x.tur },
+    { id: 'tesis', ad: 'Tesis', deger: x => x.tesisKod || '', hucre: x => x.tesisKod || '—', ikincil: true },
+    { id: 'yer', ad: 'Yer', deger: x => x.koy, hucre: x => [x.koy, x.ilce].filter(Boolean).join(' · ') },
+    { id: 'ekip', ad: 'Ekip', deger: x => x.ekip, hucre: x => x.ekip || '—' },
+    { id: 'durum', ad: 'Durum', deger: x => x.durum, hucre: x => <Rozet ton={x.kapandi ? 'ok' : 'vurgu'}>{x.kapandi ? 'Kapandı' : 'Açık'}</Rozet> },
+    { id: 'acildi', ad: 'Açıldı', deger: x => x.acildi || '', hucre: x => goreli(x.acildi), ikincil: true }
+  ];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <div style={{ padding: '0 var(--s-6) var(--s-3)' }} className="arac-ic"><AramaKutusu deger={q} degis={setQ} yer="İş emri ara" className="arac-cubugu__arama" /></div>
+      <div className="icerik-kart">
+        {ie.isLoading ? <ListeIskeleti /> : <VeriTablosu etiket="İş emirleri" satirlar={liste} sutunlar={sutunlar} anahtar={x => x.id} varsayilanSira={{ id: 'acildi', yon: -1 }}
+          kart={x => ({ ust: x.aciklama || x.tur, alt: `${x.no} · ${x.koy || x.ilce} · ${x.ekip || 'ekip yok'}`, sag: <Rozet ton={x.kapandi ? 'ok' : 'vurgu'}>{x.kapandi ? 'Kapandı' : 'Açık'}</Rozet> })}
+          bos={<BosDurum ikon={<ClipboardCheck />} baslik="İş emri yok" aciklama="Arızaya ekip atandığında açılan iş emirleri burada listelenir." />} />}
+      </div>
+    </div>
+  );
+}
+
+function Talepler() {
+  const kurum = useVeri('kurum');
+  const bas = useVeri('basvurular');
+  const talepler: Talep[] = kurum.data?.talep || [];
+  const basvurular: Basvuru[] = bas.data || [];
+  const durumAd: Record<string, [string, 'tehlike' | 'vurgu' | 'ok' | 'notr']> = { yeni: ['Yeni', 'tehlike'], arizaya: ['Arızaya çevrildi', 'vurgu'], kapandi: ['Kapandı', 'ok'], incelendi: ['İncelendi', 'vurgu'] };
+  return (
+    <div className="icerik--dolgulu" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-5)', overflow: 'auto' }}>
+      <section className="kart">
+        <div className="kart__ust"><h2 className="kart__baslik">Vatandaş başvuruları</h2><Rozet ton="tehlike">{basvurular.filter(b => b.durum === 'yeni').length} yeni</Rozet></div>
+        <div className="kart__govde">{basvurular.length ? <div className="liste-sade">{basvurular.map(b => (
+          <div key={b.id} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{b.konu}</b><small>{b.koy} · {b.ilce} · {b.sifat} · {goreli(b.olusma)} · takip {b.takip}</small></span><Rozet ton={(durumAd[b.durum] || ['', 'notr'])[1]}>{(durumAd[b.durum] || [b.durum])[0]}</Rozet></div>))}</div>
+          : <BosDurum ikon={<Inbox />} baslik="Başvuru yok" aciklama="Web formundan ve Telegram'dan gelen başvurular burada görünür." />}</div>
+      </section>
+      <section className="kart">
+        <div className="kart__ust"><h2 className="kart__baslik">Talepler</h2><span style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Telefon, dilekçe ve muhtar talepleri</span></div>
+        <div className="kart__govde">{talepler.length ? <div className="liste-sade">{talepler.map(t => (
+          <div key={t.id} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{t.konu}</b><small>{t.no} · {t.koy} · {t.ilce} · {t.kanal}{t.tarih ? ' · ' + goreli(t.tarih) : ''}</small></span><Rozet ton={(durumAd[t.durum] || ['', 'notr'])[1]}>{(durumAd[t.durum] || [t.durum])[0]}</Rozet></div>))}</div>
+          : <BosDurum ikon={<Inbox />} baslik="Talep yok" />}</div>
+      </section>
+    </div>
+  );
+}

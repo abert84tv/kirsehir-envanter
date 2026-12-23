@@ -71,7 +71,7 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
           ...(yolTarifi ? [{ ad: 'Yol tarifi al', ikon: <Navigation />, tik: () => window.open(yolTarifi, '_blank', 'noopener') }] : []),
           { ad: 'Kodu kopyala', ikon: <Copy />, tik: () => { navigator.clipboard?.writeText(t.kod); bildir({ ton: 'ok', metin: 'Kod kopyalandı.' }); } },
           { ad: 'Paylaş', ikon: <Send />, tik: () => { const u = `${location.origin}/yeni/envanter?sec=${t.id}`; (navigator.share ? navigator.share({ title: t.kod, url: u }) : navigator.clipboard?.writeText(u))?.catch?.(() => {}); } },
-          { ad: 'Kartı yazdır', ikon: <Printer />, tik: () => window.print() }
+          { ad: 'Kartı yazdır', ikon: <Printer />, tik: () => { document.body.classList.add('kart-yazdir'); window.print(); setTimeout(() => document.body.classList.remove('kart-yazdir'), 500); } }
         ]} />
       </>}
       sekmeler={<Sekmeler etiket="Tesis bölümleri" sekmeler={sekmeler} secili={sekme} degis={setSekme} />}>

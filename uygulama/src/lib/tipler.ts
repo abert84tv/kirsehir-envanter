@@ -35,13 +35,15 @@ export interface Talep { id: string; no: string; ad: string; koy: string; ilce: 
 export interface Ekip { ad: string; tel?: string; vardiya?: string; bolgeler?: string[]; uyeIdler?: string[]; sefId?: string; not?: string }
 export interface Personel { id: string; ad: string; meslek?: string; durum?: string; tel?: string; kullanici?: string }
 export interface Arac { id: string; ad: string; tur?: string; plaka?: string; yil?: string | number; sayac?: string | number; muayene?: string }
+export interface Malzeme { kod?: string; ad: string; kat?: string; birim: string; fiyat?: number; esik?: number; pasif?: boolean }
 export interface StokSatiri { malzeme: string; birim: string; miktar: number; kritik?: number; kategori?: string }
-export interface AmbarHareket { id: string; tur: string; malzeme: string; adet: number; birim: string; ekip?: string; kim?: string; damga?: string; not?: string }
+export interface AmbarHareket { id: string; tur: string; malzeme: string; adet: number; birim: string; ekip?: string; ambar?: string; kim?: string; damga?: string; not?: string }
 export interface TelemetriCihaz { id: number; kod: string; ad: string; tesisDbId: number | null; tesisKod: string | null; ilce: string; koy: string; tur: string; aktif: boolean; sonGorulme: string | null; degerler: Record<string, number>; acikAlarm: number }
 export interface TelemetriAlarm { id: number; cihazAd: string; tesisKod: string | null; kanal: string; deger: number; esik: number; op: string; onem: string; mesaj: string; acildi: string; kapandi: string | null }
 
 export interface KurumVeri {
   ekip: Ekip[]; personel: Personel[]; talep: Talep[]; arac: { list: Arac[]; hareket: unknown[] };
-  ambar: { stok: unknown; zimmet: unknown; hareket: AmbarHareket[] }; modul: Record<string, boolean>;
+  ambar: { stok: Record<string, Record<string, number>>; zimmet: Record<string, Record<string, number>>; hareket: AmbarHareket[] }; modul: Record<string, boolean>;
+  malzeme?: Malzeme[];
 }
 export type Sonuc<T> = { ok: true; data: T } | { ok: false; err: string; cevrimdisi?: boolean; salt?: boolean };

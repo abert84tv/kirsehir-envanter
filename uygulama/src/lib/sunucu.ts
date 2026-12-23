@@ -141,7 +141,7 @@ export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
   const al = (k: string) => (v[k] && typeof v[k] === 'object' && 'veri' in v[k] ? v[k].veri : v[k]);
   return { ok: true, data: {
     ekip: al('ekip') || [], personel: al('personel') || [], talep: al('talep') || [],
-    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}
+    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}, malzeme: al('malzeme') || undefined
   } };
 }
 

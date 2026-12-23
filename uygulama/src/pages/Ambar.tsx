@@ -1,2 +1,85 @@
-import { Sayfa } from '@/layout/Sayfa';
-export default function Ambar() { return <Sayfa baslik="Ambar"><p style={{ padding: 24 }}>Hazırlanıyor</p></Sayfa>; }
+import { useMemo } from 'react';
+import { Package, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Sayfa, AyrintiPanel, Bolum } from '@/layout/Sayfa';
+import { VeriTablosu, type Sutun } from '@/ui/tablo';
+import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Bolumlu } from '@/ui/temel';
+import { useVeri } from '@/data/sorgular';
+import { stokOzeti, MALZEME_KAT, HAREKET_AD, type StokOzet } from '@/ortak/ambar';
+import { useParam } from '@/ortak/param';
+import { goreli, norm, sayi, tarih } from '@/lib/bicim';
+import { csvIndir } from '@/ortak/tesis';
+import type { AmbarHareket } from '@/lib/tipler';
+
+export default function Ambar() {
+  const kurum = useVeri('kurum');
+  const [gorunum, setGorunum] = useParam('gorunum', 'stok');
+  const [q, setQ] = useParam('q');
+  const [kat, setKat] = useParam('kat');
+  const [kritik, setKritik] = useParam('kritik');
+  const [amb, setAmb] = useParam('ambar');
+  const [sec, setSec] = useParam('sec');
+  const stok = useMemo(() => stokOzeti(kurum.data), [kurum.data]);
+  const ambarlar = useMemo(() => [...new Set(stok.flatMap(s => Object.keys(s.ambarlar)))], [stok]);
+  const liste = stok.filter(s => (!kat || s.kat === kat) && (!kritik || s.kritik) && (!amb || s.ambarlar[amb]) && (!q || norm(s.ad).includes(norm(q))));
+  const hareket: AmbarHareket[] = (kurum.data?.ambar?.hareket || []).slice().sort((a, b) => String(b.damga).localeCompare(String(a.damga)));
+  const secili = sec ? stok.find(s => s.ad === sec) : null;
+  const deger = stok.reduce((a, s) => a + s.toplam * s.fiyat, 0);
+  const sutunlar: Sutun<StokOzet>[] = [
+    { id: 'ad', ad: 'Malzeme', deger: s => s.ad, hucre: s => <span style={{ fontWeight: 550 }}>{s.ad}</span> },
+    { id: 'kat', ad: 'Kategori', deger: s => s.kat, hucre: s => MALZEME_KAT[s.kat] || s.kat, ikincil: true },
+    { id: 'top', ad: 'Ambarda', deger: s => s.toplam, hucre: s => <span className="sayi" style={{ fontWeight: 600, color: s.kritik ? 'var(--danger-fg)' : undefined }}>{sayi(s.toplam)} {s.birim}</span>, sag: true },
+    { id: 'zim', ad: 'Ekiplerde', deger: s => s.zimmette, hucre: s => s.zimmette ? `${sayi(s.zimmette)} ${s.birim}` : '—', sag: true, ikincil: true },
+    { id: 'esik', ad: 'Kritik eşik', deger: s => s.esik, hucre: s => `${s.esik} ${s.birim}`, sag: true, ikincil: true },
+    { id: 'durum', ad: 'Durum', deger: s => (s.kritik ? 0 : 1), hucre: s => s.kritik ? <Rozet ton="tehlike">Kritik</Rozet> : <Rozet ton="ok">Yeterli</Rozet> }
+  ];
+  return (
+    <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : hareket.length} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
+      arac={<>
+        <Bolumlu etiket="Görünüm" deger={gorunum} degis={setGorunum} secenek={[{ id: 'stok', ad: 'Stok', ikon: <Package /> }, { id: 'hareket', ad: 'Hareketler', ikon: <ArrowDownLeft /> }]} />
+        {gorunum === 'stok' && <>
+          <AramaKutusu className="arac-cubugu__arama" deger={q} degis={setQ} yer="Malzeme ara" />
+          <div className="arac-cubugu__cipler">
+            <Cip basili={!!kritik} degis={() => setKritik(kritik ? '' : '1')} ikon={<AlertTriangle />} say={stok.filter(s => s.kritik).length}>Kritik</Cip>
+            {Object.entries(MALZEME_KAT).filter(([k]) => stok.some(s => s.kat === k)).map(([k, ad]) => <Cip key={k} basili={kat === k} degis={() => setKat(kat === k ? '' : k)}>{ad}</Cip>)}
+          </div>
+        </>}
+      </>}
+      suzgecSay={amb ? 1 : 0}
+      suzgecler={gorunum === 'stok' ? <>
+        <Secim value={amb} onChange={e => setAmb(e.target.value)} aria-label="Ambar" style={{ width: 'auto', height: 32 }}><option value="">Bütün ambarlar</option>{ambarlar.map(a => <option key={a}>{a}</option>)}</Secim>
+        <Dugme boy="kucuk" ikon={<Download />} onClick={() => csvIndir('stok.csv', ['Malzeme', 'Kategori', 'Ambarda', 'Birim', 'Ekiplerde', 'Kritik eşik'], liste.map(s => [s.ad, MALZEME_KAT[s.kat], s.toplam, s.birim, s.zimmette, s.esik]))}>CSV</Dugme>
+      </> : undefined}
+      ayrinti={secili ? (
+        <AyrintiPanel etiket={`${secili.ad} stok ayrıntısı`} kapat={() => setSec('')} ikon={<span className="tur-isaret tur-isaret--buyuk" style={{ ['--tc' as string]: secili.kritik ? 'var(--danger)' : 'var(--accent)' }}><Package /></span>}
+          baslik={secili.ad} alt={MALZEME_KAT[secili.kat]} rozetler={secili.kritik ? <Rozet ton="tehlike">Kritik seviyede</Rozet> : <Rozet ton="ok">Yeterli</Rozet>}>
+          <div className="ozet-kutular">
+            <div className="ozet-kutu"><span>Ambarda</span><b className="sayi">{sayi(secili.toplam)} {secili.birim}</b></div>
+            <div className="ozet-kutu"><span>Ekiplerde</span><b className="sayi">{sayi(secili.zimmette)} {secili.birim}</b></div>
+            <div className="ozet-kutu"><span>Kritik eşik</span><b className="sayi">{secili.esik} {secili.birim}</b></div>
+            <div className="ozet-kutu"><span>Birim fiyat</span><b className="sayi">{sayi(secili.fiyat)} ₺</b></div>
+          </div>
+          <Bolum baslik="Ambarlara göre"><dl className="ozellik-liste">{Object.entries(secili.ambarlar).map(([a, n]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd className="sayi">{n} {secili.birim}</dd></div>)}{!Object.keys(secili.ambarlar).length && <><dt>Ambar</dt><dd className="bos">Stok yok</dd></>}</dl></Bolum>
+          <Bolum baslik="Son hareketler">{hareket.filter(h => h.malzeme === secili.ad).length ? <ol className="zaman-cizgisi">{hareket.filter(h => h.malzeme === secili.ad).slice(0, 12).map(h => <li key={h.id}><b>{HAREKET_AD[h.tur] || h.tur} · {h.adet} {secili.birim}</b><span>{goreli(h.damga)}</span><p>{[h.ekip, h.kim].filter(Boolean).join(' · ')}</p></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hareket yok.</p>}</Bolum>
+        </AyrintiPanel>) : null}>
+      <div className="icerik-kart">
+        {kurum.isLoading ? <ListeIskeleti /> : gorunum === 'stok' ? (
+          <VeriTablosu etiket="Stok listesi" satirlar={liste} sutunlar={sutunlar} anahtar={s => s.ad} secili={sec} sec={s => setSec(s.ad)} varsayilanSira={{ id: 'durum', yon: 1 }}
+            kart={s => ({ sol: <span className="tur-isaret" style={{ ['--tc' as string]: s.kritik ? 'var(--danger)' : 'var(--accent)' }}><Package /></span>, ust: s.ad, alt: `${sayi(s.toplam)} ${s.birim} ambarda${s.zimmette ? ` · ${s.zimmette} ekiplerde` : ''}`, sag: s.kritik ? <Rozet ton="tehlike">Kritik</Rozet> : undefined })}
+            bos={<BosDurum ikon={<Package />} baslik="Malzeme bulunamadı" />} />
+        ) : (
+          <VeriTablosu etiket="Ambar hareketleri" satirlar={hareket} anahtar={h => h.id} varsayilanSira={{ id: 'z', yon: -1 }}
+            sutunlar={[
+              { id: 'z', ad: 'Tarih', deger: h => h.damga || '', hucre: h => tarih(h.damga, true), ikincil: true },
+              { id: 'tur', ad: 'Hareket', deger: h => h.tur, hucre: h => <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{['giris', 'iade'].includes(h.tur) ? <ArrowDownLeft size={15} color="var(--ok)" /> : <ArrowUpRight size={15} color="var(--warn)" />}{HAREKET_AD[h.tur] || h.tur}</span> },
+              { id: 'm', ad: 'Malzeme', deger: h => h.malzeme, hucre: h => h.malzeme },
+              { id: 'a', ad: 'Miktar', deger: h => h.adet, hucre: h => <span className="sayi">{h.adet}</span>, sag: true },
+              { id: 'e', ad: 'Ekip / ambar', deger: h => h.ekip || h.ambar || '', hucre: h => h.ekip || h.ambar || '—', ikincil: true },
+              { id: 'k', ad: 'Kim', deger: h => h.kim || '', hucre: h => h.kim || '—', ikincil: true }
+            ]}
+            kart={h => ({ sol: <span className="tur-isaret" style={{ ['--tc' as string]: ['giris', 'iade'].includes(h.tur) ? 'var(--ok)' : 'var(--warn)' }}>{['giris', 'iade'].includes(h.tur) ? <ArrowDownLeft /> : <ArrowUpRight />}</span>, ust: `${h.malzeme} · ${h.adet}`, alt: `${HAREKET_AD[h.tur] || h.tur} · ${h.ekip || h.ambar || ''} · ${goreli(h.damga)}` })}
+            bos={<BosDurum ikon={<ArrowDownLeft />} baslik="Hareket yok" />} />
+        )}
+      </div>
+    </Sayfa>
+  );
+}

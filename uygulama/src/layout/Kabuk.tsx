@@ -108,8 +108,8 @@ export function Kabuk({ children }: { children: ReactNode }) {
       </nav>
 
       <header className="ust-cubuk">
-        <div className="ust-cubuk__marka-tel"><Logo boy={28} /><span>{(SAYFALAR.find(aktifMi) || SAYFALAR[0]).ad}</span></div>
-        <button className="ust-cubuk__arama" onClick={() => setPalet(true)}><Search aria-hidden /><span>Tesis, köy, arıza veya sayfa ara…</span><span className="kbd">Ctrl</span><span className="kbd">K</span></button>
+        <div className="ust-cubuk__marka-tel"><Logo boy={28} /><span>Kırşehir Envanter</span></div>
+        <button className="ust-cubuk__arama" onClick={() => setPalet(true)}><Search aria-hidden /><span className="yer">Tesis, köy, arıza veya sayfa ara…</span><span className="kbd">Ctrl</span><span className="kbd">K</span></button>
         <div className="ust-cubuk__bosluk" />
         {!yazmaAcik() && kip === 'canli' && <span className="esitleme-gosterge esitleme-gosterge--uyari masaustu-yalniz" title="Önizleme: değişiklikler kaydedilmez"><Eye aria-hidden /><span>Önizleme · salt okunur</span></span>}
         <EsitlemeGostergesi />

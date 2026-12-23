@@ -8,11 +8,13 @@ import { useVeri } from '@/data/sorgular';
 import { norm } from '@/lib/bicim';
 import { ARIZA_DURUM, TUR } from '@/lib/sabitler';
 import { TurIsaret } from '@/ui/temel';
-import { YERLESIM } from '@kok/koyler.js';
 
 type Sonuc = { id: string; grup: string; ad: string; alt?: string; ikon: React.ReactNode; git: string };
 export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: () => void; sayfalar: Sayfa[] }) {
   const [q, setQ] = useState('');
+  // Köy listesi (1043 nokta) palet ilk açıldığında indirilir.
+  const [yerlesim, setYerlesim] = useState<typeof import('@kok/koyler.js').YERLESIM>([]);
+  useEffect(() => { if (acik && !yerlesim.length) import('@kok/koyler.js').then(m => setYerlesim(m.YERLESIM)); }, [acik, yerlesim.length]);
   const [i, setI] = useState(0);
   const git = useNavigate();
   const tesis = useVeri('tesisler', { enabled: acik });
@@ -35,13 +37,13 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
         if (norm(f.no).includes(n) || norm(f.koy).includes(n) || norm(f.tur).includes(n) || norm(f.tesisKod).includes(n)) { out.push({ id: f.id, grup: 'Arızalar', ad: `${f.no} · ${f.tur}`, alt: `${ARIZA_DURUM[f.durum]?.ad} · ${f.koy || f.ilce}`, ikon: <AlertTriangle size={18} />, git: `/isler?gorunum=liste&sec=${f.id}` }); k++; }
       }
       k = 0;
-      for (const y of YERLESIM) {
+      for (const y of yerlesim) {
         if (k >= 6) break;
         if (y[3] === 'YKOY' && norm(y[0]).startsWith(n)) { out.push({ id: 'y' + y[0] + y[1], grup: 'Köyler', ad: y[0], alt: 'Haritada göster', ikon: <MapPin size={18} />, git: `/harita?lat=${y[1]}&lon=${y[2]}&ad=${encodeURIComponent(y[0])}` }); k++; }
       }
     }
     return out;
-  }, [q, sayfalar, tesis.data, ariza.data]);
+  }, [q, sayfalar, tesis.data, ariza.data, yerlesim]);
   useEffect(() => setI(0), [q]);
   useEffect(() => { listeRef.current?.querySelector<HTMLElement>(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }, [i]);
   if (!acik) return null;

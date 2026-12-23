@@ -25,6 +25,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
   const katman = useRef<{ t: L.LayerGroup; a: L.LayerGroup; h: L.LayerGroup; o: L.LayerGroup } | null>(null);
   const isaretler = useRef(new Map<string, L.CircleMarker>());
   const secRef = useRef(sec); secRef.current = sec;
+  const sonSinir = useRef<L.LatLngBounds | null>(null);
   const { koyu } = useTema();
 
   useEffect(() => {
@@ -33,7 +34,11 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     m.attributionControl.setPrefix('');
     katman.current = { h: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m) };
     harita.current = m;
-    const ro = new ResizeObserver(() => m.invalidateSize()); ro.observe(kap.current);
+    // Kullanıcı haritayı oynatana kadar boyut değişince kayıtlara yeniden sığdırılır
+    let oynatti = false;
+    const dokundu = () => { oynatti = true; };
+    m.on('dragstart', dokundu); kap.current.addEventListener('wheel', dokundu, { passive: true }); kap.current.addEventListener('touchstart', dokundu, { passive: true });
+    const ro = new ResizeObserver(() => { m.invalidateSize(); if (sonSinir.current && !oynatti) m.fitBounds(sonSinir.current, { padding: [30, 30], maxZoom: 13, animate: false }); }); ro.observe(kap.current);
     return () => { ro.disconnect(); m.remove(); harita.current = null; };
   }, [kucuk]);
 
@@ -65,9 +70,9 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     }
     k.h.clearLayers();
     for (const h of hatlar) if (h.noktalar.length > 1) L.polyline(h.noktalar, { color: HAT_TURU[h.tur]?.renk || '#1366d6', weight: 3, opacity: .8, dashArray: h.tur === 'og' ? '6 6' : undefined }).bindTooltip(kacis(HAT_TURU[h.tur]?.ad || h.tur)).addTo(k.h);
-    if (sinirla && !odak && tesisler.length > 1 && !kucuk) {
+    if (sinirla && !odak && tesisler.length > 0 && !kucuk) {
       const b = L.latLngBounds(tesisler.filter(t => t.lat != null).map(t => [t.lat!, t.lon!] as [number, number]));
-      if (b.isValid()) harita.current?.fitBounds(b, { padding: [30, 30], maxZoom: 13 });
+      if (b.isValid()) { sonSinir.current = b; harita.current?.fitBounds(b, { padding: [30, 30], maxZoom: 13, animate: false }); }
     }
   }, [tesisler, arizalar, hatlar, kucuk, sinirla]); // eslint-disable-line react-hooks/exhaustive-deps
 

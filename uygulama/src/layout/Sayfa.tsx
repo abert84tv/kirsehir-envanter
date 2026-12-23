@@ -1,0 +1,70 @@
+// HER SAYFANIN İSKELETİ: konum yolu + başlık + ana eylem → araç çubuğu → içerik → (seçiliyse) ayrıntı paneli.
+// Kullanıcının istediği "Windows gibi mantığı belli tek düzen" bu bileşendir; hiçbir sayfa kendi düzenini kurmaz.
+import { useEffect, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, ArrowLeft, X } from 'lucide-react';
+import { IkonDugme, sinif } from '@/ui/temel';
+import { useEkran } from '@/ui/ekran';
+
+interface SayfaOz {
+  baslik: string; yol?: { ad: string; to?: string }[]; say?: number | string; altBaslik?: ReactNode; eylem?: ReactNode;
+  arac?: ReactNode; ayrinti?: ReactNode; children: ReactNode; dolgulu?: boolean;
+}
+export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, ayrinti, children, dolgulu }: SayfaOz) {
+  useEffect(() => { document.title = `${baslik} · Kırşehir Envanter`; }, [baslik]);
+  return (
+    <div className="sayfa">
+      <header className="sayfa-baslik">
+        <div className="sayfa-baslik__sol">
+          {yol.length > 0 && (
+            <nav className="konum-yolu" aria-label="Konum">
+              {yol.map((y, i) => <span key={i} style={{ display: 'contents' }}>{y.to ? <Link to={y.to}>{y.ad}</Link> : <span>{y.ad}</span>}<ChevronRight aria-hidden /></span>)}
+              <span aria-current="page">{baslik}</span>
+            </nav>
+          )}
+          <h1>{baslik}{say != null && <span className="say">{say}</span>}</h1>
+          {altBaslik && <p className="sayfa-baslik__alt">{altBaslik}</p>}
+        </div>
+        {eylem && <div className="sayfa-baslik__eylem">{eylem}</div>}
+      </header>
+      {arac && <div className="arac-cubugu" role="toolbar" aria-label="Araçlar">{arac}</div>}
+      <div className="sayfa-govde">
+        <main id="icerik" className={sinif('icerik', dolgulu && 'icerik--dolgulu')} tabIndex={-1}>{children}</main>
+        {ayrinti}
+      </div>
+    </div>
+  );
+}
+
+interface AyrintiOz { baslik: ReactNode; alt?: ReactNode; ikon?: ReactNode; rozetler?: ReactNode; eylemler?: ReactNode; sekmeler?: ReactNode; kapat: () => void; children: ReactNode; etiket: string }
+export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, kapat, children, etiket }: AyrintiOz) {
+  const { telefon } = useEkran();
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.pencere, .acilir')) kapat(); };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, [kapat]);
+  useEffect(() => {
+    if (!telefon) return;
+    // Telefonda geri tuşu paneli kapatır (sayfadan çıkmaz)
+    history.pushState({ ayrinti: 1 }, '');
+    const geri = () => kapat();
+    addEventListener('popstate', geri);
+    return () => { removeEventListener('popstate', geri); if (history.state?.ayrinti) history.back(); };
+  }, [telefon, kapat]);
+  return (
+    <aside className="ayrinti" aria-label={etiket}>
+      <div className="ayrinti__ust">
+        {telefon && <IkonDugme etiket="Geri" onClick={kapat}><ArrowLeft /></IkonDugme>}
+        {ikon}
+        <div className="ayrinti__baslik"><h2>{baslik}</h2>{alt && <div className="alt">{alt}</div>}{rozetler && <div className="ayrinti__rozetler">{rozetler}</div>}</div>
+        {!telefon && <IkonDugme etiket="Kapat (Esc)" onClick={kapat}><X /></IkonDugme>}
+      </div>
+      {eylemler && <div className="ayrinti__eylemler">{eylemler}</div>}
+      {sekmeler}
+      <div className="ayrinti__govde">{children}</div>
+    </aside>
+  );
+}
+export function Bolum({ baslik, say, children, sag }: { baslik: string; say?: number; children: ReactNode; sag?: ReactNode }) {
+  return <section className="ayrinti__bolum"><h3>{baslik}{say != null && <span className="say">{say}</span>}{sag && <span style={{ marginLeft: 'auto' }}>{sag}</span>}</h3>{children}</section>;
+}

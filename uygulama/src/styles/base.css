@@ -1,0 +1,44 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body, #kok { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font); font-size: var(--fs-md); line-height: var(--lh); font-weight: var(--fw-normal);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01', 'tnum' 0;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: var(--fs-2xl); font-weight: var(--fw-bold); letter-spacing: -.02em; line-height: var(--lh-tight); }
+h2 { font-size: var(--fs-xl); font-weight: var(--fw-semi); letter-spacing: -.015em; line-height: var(--lh-tight); }
+h3 { font-size: var(--fs-lg); font-weight: var(--fw-semi); letter-spacing: -.01em; }
+a { color: var(--accent-fg); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+::selection { background: var(--accent-soft); }
+img { max-width: 100%; display: block; }
+.sayi { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: .92em; }
+.gizli-erisim {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.atla-baglanti { position: absolute; left: var(--s-3); top: -60px; z-index: 1000; background: var(--accent); color: var(--fg-on-accent); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); transition: top var(--d); }
+.atla-baglanti:focus { top: var(--s-3); }
+/* İnce kaydırma çubukları */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+
+@keyframes belir { from { opacity: 0; } to { opacity: 1; } }
+@keyframes yukselBelir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sagdanGel { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes alttanGel { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes olcekBelir { from { opacity: 0; transform: scale(.97) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes parilti { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes don { to { transform: rotate(360deg); } }
+@keyframes nabizBir { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }

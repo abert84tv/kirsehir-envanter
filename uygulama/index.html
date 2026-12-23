@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="Kırşehir su ve elektrik tesisleri envanteri, arıza ve bakım takibi" />
+  <link rel="icon" href="/yeni/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/yeni/manifest.webmanifest" />
+  <title>Kırşehir Envanter</title>
+  <script>
+    // Tema ilk boyamadan önce: beyaz yanıp sönme olmasın
+    (function () { try { var t = localStorage.getItem('ks2-tema') || 'sistem'; var k = t === 'koyu' || (t === 'sistem' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = k ? 'dark' : 'light'; } catch (e) {} })();
+  </script>
+  <style>
+    #acilis { position: fixed; inset: 0; display: grid; place-items: center; background: #f4f6f9; }
+    [data-theme=dark] #acilis { background: #0b1018; }
+    #acilis div { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #2f86f6, #0d9488); animation: n 1.2s ease-in-out infinite; }
+    @keyframes n { 50% { transform: scale(.9); opacity: .7; } }
+  </style>
+</head>
+<body>
+  <div id="kok"><div id="acilis" aria-label="Yükleniyor"><div></div></div></div>
+  <noscript>Bu program JavaScript gerektirir.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

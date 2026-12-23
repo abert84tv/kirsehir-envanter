@@ -1,0 +1,167 @@
+// Sunucu katmanı — eski programın supabase-baglanti.js'iyle aynı RPC'leri çağırır (veritabanı değişmez).
+// Fark: her çağrıda zaman aşımı var, ağ hatası ile sunucu hatası ayrılır, salt okunur kip yazmayı sunucuya göndermeden durdurur.
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Ariza, Basvuru, CopOge, Denetim, Deneme, Foto, Hat, IsEmri, KurumVeri, Kullanici, SahaNotu, Sonuc, TelemetriAlarm, TelemetriCihaz, Tesis } from './tipler';
+import type { ArizaDurum, Oncelik, Rol, TesisDurum, TesisTuru } from './sabitler';
+import { yazmaAcik } from './kip';
+
+export const SUNUCU_URL = 'https://lcnsganomudmxigaqmgd.supabase.co';
+const ANON = 'sb_publishable_U2WQsXUNkYAQ2aQ-f6npRA_Uhz8Yktc';
+const TOKEN_KEY = 'ks-oturum'; // eski programla aynı anahtar: iki sürüm aynı oturumu paylaşır
+const BUCKET = 'fotograflar';
+const ZAMAN_ASIMI = 15000;
+
+let istemci: SupabaseClient | null = null;
+function sb(): SupabaseClient {
+  if (!istemci) istemci = createClient(SUNUCU_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+  return istemci;
+}
+export function tokenOku(): string | null { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
+export function tokenYaz(t: string | null) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* depolama kapalı */ } }
+
+function temizle(msg?: string): string {
+  if (!msg) return 'Bilinmeyen hata.';
+  const m = String(msg).replace(/^.*?(?:ERROR|error):\s*/i, '');
+  if (/duplicate key.*kullanici_ad/i.test(m)) return 'Bu kullanıcı adı başkasında var.';
+  return m;
+}
+
+export async function cagir<T = unknown>(ad: string, arg: Record<string, unknown> = {}): Promise<Sonuc<T>> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, cevrimdisi: true, err: 'İnternet bağlantısı yok.' };
+  const kontrol = new AbortController();
+  const zaman = setTimeout(() => kontrol.abort(), ZAMAN_ASIMI);
+  try {
+    const { data, error } = await sb().rpc(ad, arg).abortSignal(kontrol.signal);
+    if (error) {
+      const ag = /fetch|network|abort|failed to fetch|load failed/i.test(error.message || '');
+      return { ok: false, cevrimdisi: ag, err: ag ? 'Sunucuya ulaşılamadı.' : temizle(error.message) };
+    }
+    return { ok: true, data: data as T };
+  } catch (e) {
+    const asim = (e as Error)?.name === 'AbortError';
+    return { ok: false, cevrimdisi: true, err: asim ? 'Sunucu zamanında yanıt vermedi.' : 'Bağlantı kesildi.' };
+  } finally { clearTimeout(zaman); }
+}
+// Yazan her çağrı buradan geçer: önizlemede (salt okunur) sunucuya hiç gitmez.
+async function yaz<T = unknown>(ad: string, arg: Record<string, unknown>): Promise<Sonuc<T>> {
+  if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: değişiklik kaydedilmedi.' };
+  return cagir<T>(ad, arg);
+}
+const tk = () => ({ p_token: tokenOku() });
+const tek = <T,>(r: unknown): T | null => (Array.isArray(r) ? (r[0] as T) ?? null : (r as T));
+
+// ── dönüştürücüler (veritabanı satırı → program biçimi)
+type Satir = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export function kullaniciSuret(r: Satir): Kullanici {
+  return { dbId: r.id, kullaniciAd: r.kullanici_ad, ad: r.ad, rol: r.rol as Rol, unvan: r.unvan || '', tel: r.tel || '', bolge: r.bolge || '', ekip: r.ekip || null, ilkGiris: !!r.ilk_giris, aktif: r.aktif !== false, eklendi: r.eklendi ?? null, sonGiris: r.son_giris ?? null };
+}
+export function tesisSuret(r: Satir): Tesis {
+  const v = r.veri || {};
+  return {
+    id: 't' + r.id, dbId: r.id, surum: r.surum ?? null, tur: r.tur as TesisTuru, kod: r.kod, durum: (r.durum || 'aktif') as TesisDurum,
+    ilce: r.ilce || '', koy: r.koy || '', lat: r.lat, lon: r.lon, konumYaklasik: !!r.konum_yaklasik, kaynak: r.kaynak || '',
+    yil: r.yapim_yili ? String(r.yapim_yili) : '', barkod: r.barkod || '', foto: v.photos || 0, d: v.d || {},
+    yazilabilir: r.yazilabilir !== false, olusturan: r.olusturan, olusturuldu: r.olusturuldu, guncelleyen: r.guncelleyen, guncellendi: r.guncellendi
+  };
+}
+export function arizaSuret(r: Satir): Ariza {
+  return {
+    id: 'f' + r.id, dbId: r.id, no: r.no, tesisDbId: r.tesis_id ?? null, tesisKod: r.tesis_kod ?? null, ilce: r.ilce || '', tur: r.tur || '',
+    grup: r.grup || null, koy: r.koy || null, tesisKoy: r.tesis_koy || null,
+    nokta: r.lat != null && r.lon != null ? { lat: r.lat, lon: r.lon } : null,
+    oncelik: (r.oncelik || 'Normal') as Oncelik, durum: (r.durum || 'acik') as ArizaDurum, ekip: r.ekip || '', aciklama: r.aciklama || '',
+    malzeme: Array.isArray(r.malzeme) ? r.malzeme : [], maliyet: r.maliyet ?? null, acan: r.acan || '', acildi: r.acildi || null,
+    kapatan: r.kapatan || null, kapandi: r.kapandi || null, yazilabilir: r.yazilabilir !== false
+  };
+}
+export function isEmriSuret(r: Satir): IsEmri {
+  return {
+    id: 'i' + r.id, dbId: r.id, no: r.no, talepId: r.talep_id, arizaDbId: r.ariza_id, tesisDbId: r.tesis_id, tesisKod: r.tesis_kod,
+    ilce: r.ilce || '', koy: r.koy || '', tur: r.tur || '', altSistem: r.alt_sistem, oncelik: r.oncelik || 'Normal', aciklama: r.aciklama || '',
+    ekip: r.ekip || '', araclar: r.araclar || [], durum: r.durum || '', acan: r.acan || '', acildi: r.acildi, kapatan: r.kapatan, kapandi: r.kapandi, surum: r.surum
+  };
+}
+export const fotoAdres = (anahtar: string) => `${SUNUCU_URL}/storage/v1/object/public/${BUCKET}/${anahtar}`;
+
+// ── oturum
+export async function giris(ad: string, sifre: string, cihaz: string): Promise<Sonuc<Kullanici>> {
+  if (!ad || !sifre) return { ok: false, err: 'Kullanıcı adı ve şifre gerekli.' };
+  const r = await cagir('giris', { p_ad: ad, p_sifre: sifre, p_cihaz: cihaz });
+  if (!r.ok) return r;
+  const k = tek<Satir>(r.data);
+  if (!k) return { ok: false, err: 'Kullanıcı adı veya şifre hatalı.' };
+  tokenYaz(k.token);
+  return { ok: true, data: kullaniciSuret(k) };
+}
+export async function oturumAc(): Promise<Sonuc<Kullanici>> {
+  if (!tokenOku()) return { ok: false, err: 'Kayıtlı oturum yok.' };
+  const r = await cagir('oturum_ac', tk());
+  if (!r.ok) return r;
+  const k = tek<Satir>(r.data);
+  if (!k) { tokenYaz(null); return { ok: false, err: 'Oturumun süresi dolmuş.' }; }
+  return { ok: true, data: kullaniciSuret(k) };
+}
+export async function cikis() { if (tokenOku()) await cagir('cikis', tk()); tokenYaz(null); }
+export const sifreDegistir = (yeni: string) => cagir('sifre_degistir', { ...tk(), p_yeni: yeni }); // kendi şifresi: salt kipte de serbest (kayıt değil, hesap işlemi)
+
+// ── listeler
+const liste = async <T,>(ad: string, f: (r: Satir) => T, ek: Record<string, unknown> = {}): Promise<Sonuc<T[]>> => {
+  const r = await cagir<Satir[]>(ad, { ...tk(), ...ek });
+  return r.ok ? { ok: true, data: (r.data || []).map(f) } : r;
+};
+export const tesisListesi = () => liste('tesis_listesi', tesisSuret);
+export async function arizaListesi(): Promise<Sonuc<Ariza[]>> {
+  const [a, e] = await Promise.all([liste('ariza_listesi', arizaSuret), cagir<Satir[]>('ariza_ek_listesi', tk())]);
+  if (!a.ok) return a;
+  const ek = new Map((e.ok ? e.data || [] : []).map(x => [x.ariza_id, { slaGun: x.sla_gun ?? null, planli: x.planli_zaman ?? null, beklemeNeden: x.bekleme_neden || '', anaId: x.ana_ariza_id ?? null }]));
+  return { ok: true, data: a.data.map(x => ({ ...x, ek: ek.get(x.dbId) || null })) };
+}
+export const isEmriListesi = () => liste('is_emri_listesi', isEmriSuret);
+export const denemeListesi = () => liste<Deneme>('deneme_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, tarih: r.tarih, statik: r.statik, dinamik: r.dinamik, debi: r.debi, ozgulDebi: r.ozgul_debi, sure: r.sure_saat, not: r.not_metni || '', giren: r.giren || '' }));
+export const notListesi = () => liste<SahaNotu>('not_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, metin: r.metin, yazan: r.yazan, yazildi: r.yazildi }));
+export const hatListesi = () => liste<Hat>('hat_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, tur: r.tur, noktalar: Array.isArray(r.noktalar) ? r.noktalar.map((p: any) => Array.isArray(p) ? [p[0], p[1]] : [p.lat, p.lon]) : [], aciklama: r.aciklama || '', grup: r.grup || null }));
+export const fotoListesi = (tesisDbId: number) => liste<Foto>('foto_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, arizaDbId: r.ariza_id, adres: r.adres, aciklama: r.aciklama || '', yukleyen: r.yukleyen || '', yuklendi: r.yuklendi, url: fotoAdres(r.adres) }), { p_tesis_id: tesisDbId });
+export const arizaFotoListesi = (arizaDbId: number) => liste<Foto>('ariza_foto_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, arizaDbId: r.ariza_id, adres: r.adres, aciklama: r.aciklama || '', yukleyen: r.yukleyen || '', yuklendi: r.yuklendi, url: fotoAdres(r.adres) }), { p_ariza_id: arizaDbId });
+export const kullaniciListesi = () => liste('kullanici_listesi', kullaniciSuret);
+export const denetimListesi = (limit = 500) => liste<Denetim>('denetim_listesi', r => ({ id: r.id, sinif: r.sinif, ne: r.ne, detay: r.detay || '', kapsam: r.kapsam || '', kim: r.kim || '', rol: r.rol || '', nereden: r.nereden || '', olusma: r.olusma }), { p_limit: limit });
+export async function copListesi(): Promise<Sonuc<CopOge[]>> {
+  const [k, f] = await Promise.all([cagir<Satir[]>('cop_listesi', tk()), cagir<Satir[]>('foto_cop_listesi', tk())]);
+  if (!k.ok) return k;
+  const out: CopOge[] = (k.data || []).map(r => ({ tur: 'tesis', dbId: r.id, kod: r.kod, tip: r.tur, ilce: r.ilce, koy: r.koy || '', silindi: r.silindi, silen: r.silen, kalanGun: r.kalan_gun }));
+  if (f.ok) for (const r of f.data || []) out.push({ tur: 'foto', dbId: r.id, kod: r.kod || '—', tip: r.tur || 'foto', ilce: r.ilce, koy: r.koy || '', silindi: r.silindi, silen: r.silen, kalanGun: r.kalan_gun });
+  return { ok: true, data: out.sort((a, b) => String(b.silindi).localeCompare(String(a.silindi))) };
+}
+export const basvuruListesi = () => liste<Basvuru>('basvuru_listesi', r => ({ id: r.id, takip: r.takip, ad: r.ad, sifat: r.sifat || '', ilce: r.ilce || '', koy: r.koy || '', konu: r.konu || '', aciklama: r.aciklama || '', durum: r.durum || 'yeni', sonuc: r.sonuc || '', olusma: r.olusma }));
+export const telemetriCihazListesi = () => liste<TelemetriCihaz>('telemetri_cihaz_listesi', r => ({ id: r.id, kod: r.kod, ad: r.ad, tesisDbId: r.tesis_id, tesisKod: r.tesis_kod, ilce: r.ilce || '', koy: r.koy || '', tur: r.tur || '', aktif: r.aktif !== false, sonGorulme: r.son_gorulme, degerler: r.degerler || {}, acikAlarm: r.acik_alarm || 0 }));
+export const telemetriAlarmListesi = (gun = 30) => liste<TelemetriAlarm>('telemetri_alarm_listesi', r => ({ id: r.id, cihazAd: r.cihaz_ad, tesisKod: r.tesis_kod, kanal: r.kanal, deger: r.deger, esik: r.esik, op: r.op, onem: r.onem, mesaj: r.mesaj || '', acildi: r.acildi, kapandi: r.kapandi }), { p_gun: gun });
+export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
+  const r = await cagir<Record<string, any>>('veri_hepsi', tk());
+  if (!r.ok) return r;
+  const v = r.data || {};
+  const al = (k: string) => (v[k] && typeof v[k] === 'object' && 'veri' in v[k] ? v[k].veri : v[k]);
+  return { ok: true, data: {
+    ekip: al('ekip') || [], personel: al('personel') || [], talep: al('talep') || [],
+    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}
+  } };
+}
+
+// ── yazanlar (hepsi yaz() kapısından geçer)
+export function tesisKaydet(a: Tesis) {
+  return yaz<number>('tesis_kaydet', {
+    ...tk(), p_id: a.dbId, p_kod: a.kod, p_tur: a.tur, p_durum: a.durum, p_ilce: a.ilce, p_koy: a.koy || null,
+    p_lat: a.lat, p_lon: a.lon, p_yapim_yili: a.yil ? parseInt(a.yil, 10) || null : null, p_barkod: a.barkod || null, p_direk_barkod: null,
+    p_veri: { d: a.d || {}, photos: a.foto || 0 }, p_surum: a.surum
+  });
+}
+export function arizaKaydet(f: Ariza) {
+  return yaz<number>('ariza_kaydet', {
+    ...tk(), p_id: f.dbId, p_no: f.no, p_tesis_id: f.tesisDbId, p_tur: f.tur, p_oncelik: f.oncelik, p_durum: f.durum,
+    p_ekip: f.ekip || null, p_aciklama: f.aciklama || null, p_malzeme: f.malzeme || [], p_maliyet: f.maliyet, p_grup: f.grup,
+    p_koy: f.koy, p_ilce: f.ilce, p_lat: f.nokta?.lat ?? null, p_lon: f.nokta?.lon ?? null, p_konum_dogruluk: null
+  });
+}
+export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { ...tk(), p_tesis_id: tesisDbId, p_metin: metin });
+export const numaraAl = (tur: string) => yaz<string>('numara_al', { ...tk(), p_tur: tur });
+export const tesisSil = (dbId: number) => yaz('tesis_sil', { ...tk(), p_id: dbId });
+export const tesisGeriAl = (dbId: number) => yaz('tesis_geri_al', { ...tk(), p_id: dbId });
+export const fotoGeriAl = (id: number) => yaz('foto_geri_al', { ...tk(), p_id: id });

@@ -1,0 +1,69 @@
+// Sorgu katmanı: TanStack Query + IndexedDB önbelleği (internetsiz açılış için).
+// Eski programın "her 30 saniyede her şeyi yeniden çek" davranışı yerine: veri 1 dk taze sayılır,
+// sekme görünürken 2 dk'da bir ve pencereye dönünce yenilenir; ekranlar yalnız kendi verisini ister.
+import { QueryClient, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { get, set, keys, del } from 'idb-keyval';
+import { kaynak, type VeriKaynagi } from './kaynak';
+import { kipOku } from '@/lib/kip';
+import type { Sonuc } from '@/lib/tipler';
+
+export class VeriHatasi extends Error {
+  constructor(msg: string, public cevrimdisi = false, public salt = false) { super(msg); }
+}
+export const istemci = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000, gcTime: 30 * 60_000, retry: (n, e) => n < 1 && !(e instanceof VeriHatasi && !e.cevrimdisi),
+      refetchOnWindowFocus: true, refetchInterval: () => (document.visibilityState === 'visible' ? 120_000 : false), networkMode: 'always'
+    }
+  }
+});
+
+const ONEK = 'ks2:';
+const anahtar = (ad: string) => `${ONEK}${kipOku()}:${ad}`;
+export async function onbellekYukle() {
+  try {
+    const hepsi = (await keys()).filter(k => typeof k === 'string' && k.startsWith(ONEK + kipOku() + ':')) as string[];
+    await Promise.all(hepsi.map(async k => {
+      const v = await get(k);
+      if (v && v.veri !== undefined) istemci.setQueryData([kipOku(), k.split(':').slice(2).join(':')], v.veri, { updatedAt: v.zaman || 0 });
+    }));
+  } catch { /* IndexedDB yok (gizli sekme) */ }
+}
+export async function onbellekTemizle() {
+  try { for (const k of await keys()) if (typeof k === 'string' && k.startsWith(ONEK)) await del(k); } catch { /* yok */ }
+  istemci.clear();
+}
+
+type Liste = { [K in keyof VeriKaynagi]: VeriKaynagi[K] extends () => Promise<Sonuc<unknown>> ? K : never }[keyof VeriKaynagi];
+export function useVeri<K extends Liste>(ad: K, secenek: { enabled?: boolean } = {}) {
+  type T = VeriKaynagi[K] extends () => Promise<Sonuc<infer U>> ? U : never;
+  return useQuery<T, VeriHatasi>({
+    queryKey: [kipOku(), ad],
+    enabled: secenek.enabled !== false,
+    queryFn: async () => {
+      const r = await (kaynak()[ad] as () => Promise<Sonuc<T>>)();
+      if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi);
+      set(anahtar(ad), { veri: r.data, zaman: Date.now() }).catch(() => {});
+      return r.data;
+    }
+  });
+}
+export function useFotolar(tesisDbId: number | null | undefined) {
+  return useQuery({
+    queryKey: [kipOku(), 'foto', tesisDbId], enabled: !!tesisDbId, staleTime: 5 * 60_000,
+    queryFn: async () => { const r = await kaynak().fotolar(tesisDbId!); if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi); return r.data; }
+  });
+}
+// Yazma: hata olursa ekranda "yazıldı" DENMEZ; çağıran sonuç nesnesine göre bildirir.
+export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: A) => {
+      const r = await fn(a);
+      if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt);
+      return r.data;
+    },
+    onSuccess: () => { for (const k of yenile) qc.invalidateQueries({ queryKey: [kipOku(), k] }); }
+  });
+}

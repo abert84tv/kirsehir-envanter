@@ -1,0 +1,20 @@
+// Bilgi mimarisi — menünün tek kaynağı. Her sayfanın bir grubu, simgesi ve sayfa-yetkisi kimliği vardır
+// (yetki kimlikleri eski programın sayfa kimlikleriyle aynıdır; kullanıcı kayıtlarındaki yetkiler değişmez).
+import { LayoutDashboard, Map, Database, ClipboardList, CalendarClock, Package, Truck, Users, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
+
+export interface Sayfa { yol: string; ad: string; kisa?: string; ikon: LucideIcon; grup: string; yetki: string; modul?: string; aciklama: string }
+export const SAYFALAR: Sayfa[] = [
+  { yol: '/', ad: 'Genel bakış', kisa: 'Özet', ikon: LayoutDashboard, grup: 'Çalışma', yetki: 'harita', aciklama: 'Bugün dikkat isteyen işler ve göstergeler' },
+  { yol: '/harita', ad: 'Harita', ikon: Map, grup: 'Çalışma', yetki: 'harita', aciklama: 'Bütün tesisler, arızalar ve hatlar haritada' },
+  { yol: '/isler', ad: 'İşler', ikon: ClipboardList, grup: 'Çalışma', yetki: 'ariza', modul: 'ariza', aciklama: 'İş panosu, arızalar, iş emirleri ve talepler' },
+  { yol: '/envanter', ad: 'Envanter', ikon: Database, grup: 'Varlıklar', yetki: 'envanter', aciklama: 'Kuyu, depo, AG panosu, GES, baca ve vanalar' },
+  { yol: '/bakim', ad: 'Bakım', ikon: CalendarClock, grup: 'Varlıklar', yetki: 'bakim', modul: 'bakim', aciklama: 'Periyodik bakım takvimi' },
+  { yol: '/telemetri', ad: 'Telemetri', ikon: Activity, grup: 'Varlıklar', yetki: 'ozet', modul: 'telemetri', aciklama: 'Cihazlar, son ölçümler ve alarmlar' },
+  { yol: '/ambar', ad: 'Ambar', ikon: Package, grup: 'Kaynaklar', yetki: 'ambar', modul: 'ambar', aciklama: 'Stok, hareketler ve kritik malzemeler' },
+  { yol: '/araclar', ad: 'Araçlar', ikon: Truck, grup: 'Kaynaklar', yetki: 'arac', modul: 'arac', aciklama: 'Araç ve ekipman, muayene tarihleri' },
+  { yol: '/ekipler', ad: 'Ekipler', ikon: Users, grup: 'Kaynaklar', yetki: 'arac', aciklama: 'Ekipler, personel ve iş yükü' },
+  { yol: '/raporlar', ad: 'Raporlar', ikon: BarChart3, grup: 'Çözümleme', yetki: 'ozet', aciklama: 'İlçe dağılımı, eksik bilgi, arıza göstergeleri' },
+  { yol: '/yonetim', ad: 'Yönetim', ikon: Settings, grup: 'Çözümleme', yetki: 'ayarlar', aciklama: 'Kullanıcılar, köyler, denetim izi, çöp kutusu, görünüm' }
+];
+// Telefon alt menüsü: dört ana sayfa + "Daha fazla"
+export const TELEFON_ANA = ['/', '/isler', '/envanter', '/harita'];

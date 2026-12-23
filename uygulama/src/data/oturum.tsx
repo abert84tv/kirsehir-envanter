@@ -1,0 +1,92 @@
+// Oturum: giriş, çıkış, internetsiz açılış, kip (canlı/deneme), yetki denetimi.
+// Şifre hiçbir yere yazılmaz. Oturum sunucunun verdiği anahtarla sürer (eski programla ortak).
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import * as S from '@/lib/sunucu';
+import { kipOku, kipYaz, type Kip } from '@/lib/kip';
+import type { Kullanici } from '@/lib/tipler';
+import { ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
+import { istemci, onbellekTemizle, onbellekYukle } from './sorgular';
+import { denemeSifirla } from './kaynak';
+
+const PROFIL_KEY = 'ks2-profil'; // yalnız ad/rol — internetsiz açılış için; şifre YOK
+const KULLANICI_KEY = 'ks2-son-kullanici';
+type Durum = 'yukleniyor' | 'giris' | 'acik';
+interface OturumDeger {
+  durum: Durum; kullanici: Kullanici | null; kip: Kip; cevrimdisiAcildi: boolean; sonKullanici: string;
+  girisYap(ad: string, sifre: string, hatirla: boolean): Promise<string | null>;
+  denemeyeGir(rol?: Rol): Promise<void>;
+  cikisYap(): Promise<void>;
+  yetki(k: keyof typeof YETKI | string): boolean;
+  sayfa(id: string): SayfaYetki;
+}
+const Bag = createContext<OturumDeger | null>(null);
+export const useOturum = () => { const v = useContext(Bag); if (!v) throw new Error('Oturum yok'); return v; };
+
+const DENEME_KULLANICI = (rol: Rol): Kullanici => ({ dbId: 0, kullaniciAd: 'deneme', ad: 'Deneme Kullanıcısı', rol, unvan: 'Deneme kipi', tel: '', bolge: '', ekip: rol === 'sef' ? 'Merkez Ekibi' : null, ilkGiris: false });
+
+export function OturumSaglayici({ children }: { children: ReactNode }) {
+  const [durum, setDurum] = useState<Durum>('yukleniyor');
+  const [kullanici, setKullanici] = useState<Kullanici | null>(null);
+  const [kip, setKip] = useState<Kip>(kipOku());
+  const [cevrimdisiAcildi, setCevrimdisi] = useState(false);
+  const sonKullanici = (() => { try { return localStorage.getItem(KULLANICI_KEY) || ''; } catch { return ''; } })();
+
+  useEffect(() => {
+    let iptal = false;
+    (async () => {
+      await onbellekYukle();
+      if (kipOku() === 'deneme') {
+        const rol = (localStorage.getItem('ks2-deneme-rol') as Rol) || 'mudur';
+        if (!iptal) { setKullanici(DENEME_KULLANICI(rol)); setDurum('acik'); }
+        return;
+      }
+      if (!S.tokenOku()) { if (!iptal) setDurum('giris'); return; }
+      const r = await Promise.race([S.oturumAc(), new Promise<{ ok: false; cevrimdisi: true; err: string }>(res => setTimeout(() => res({ ok: false, cevrimdisi: true, err: '' }), 7000))]);
+      if (iptal) return;
+      if (r.ok) { setKullanici(r.data); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); setDurum('acik'); return; }
+      if (r.cevrimdisi) {
+        try { const p = JSON.parse(localStorage.getItem(PROFIL_KEY) || 'null'); if (p) { setKullanici(p); setCevrimdisi(true); setDurum('acik'); return; } } catch { /* bozuk */ }
+      }
+      setDurum('giris');
+    })();
+    return () => { iptal = true; };
+  }, []);
+
+  const girisYap = useCallback(async (ad: string, sifre: string, hatirla: boolean) => {
+    const cihaz = matchMedia('(max-width: 899px)').matches ? 'Telefon (yeni arayüz)' : 'Bilgisayar (yeni arayüz)';
+    const r = await S.giris(ad.trim().toLowerCase(), sifre, cihaz);
+    if (!r.ok) return r.cevrimdisi ? 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.' : r.err;
+    if (r.data.ilkGiris) return 'İlk girişte şifrenizi değiştirmeniz gerekiyor. Bunu şimdilik eski ekrandan yapın.';
+    try { hatirla ? localStorage.setItem(KULLANICI_KEY, r.data.kullaniciAd) : localStorage.removeItem(KULLANICI_KEY); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); } catch { /* yok */ }
+    kipYaz('canli'); setKip('canli');
+    setKullanici(r.data); setCevrimdisi(false); setDurum('acik');
+    return null;
+  }, []);
+  const denemeyeGir = useCallback(async (rol: Rol = 'mudur') => {
+    kipYaz('deneme'); setKip('deneme'); localStorage.setItem('ks2-deneme-rol', rol);
+    istemci.clear(); await onbellekYukle();
+    setKullanici(DENEME_KULLANICI(rol)); setDurum('acik');
+  }, []);
+  const cikisYap = useCallback(async () => {
+    if (kipOku() === 'deneme') { kipYaz('canli'); setKip('canli'); denemeSifirla(); }
+    else { await S.cikis(); localStorage.removeItem(PROFIL_KEY); }
+    await onbellekTemizle();
+    setKullanici(null); setDurum('giris');
+  }, []);
+  const yetki = useCallback((k: string) => {
+    const u = kullanici; if (!u) return false;
+    const rolVar = (YETKI[k]?.roller || []).includes(u.rol);
+    if (ISTISNA_DISI.includes(k)) return rolVar;
+    const ist = u.istisna?.[k];
+    if (u.rol === 'yonetici') return rolVar || ist === true;
+    return ist == null ? rolVar : !!ist;
+  }, [kullanici]);
+  const sayfa = useCallback((id: string): SayfaYetki => {
+    const u = kullanici; if (!u) return 'yok';
+    const kisi = u.sayfalar?.[id] as SayfaYetki | undefined;
+    return kisi || ROL_SAYFA[u.rol]?.[id] || 'tam';
+  }, [kullanici]);
+  const deger = useMemo(() => ({ durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, denemeyeGir, cikisYap, yetki, sayfa }),
+    [durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, denemeyeGir, cikisYap, yetki, sayfa]);
+  return <Bag.Provider value={deger}>{children}</Bag.Provider>;
+}

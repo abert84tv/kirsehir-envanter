@@ -115,6 +115,7 @@ self.addEventListener('fetch', e => {
   if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { e.respondWith(ikincil(r)); return; }
   if (u.origin !== self.location.origin) return;
   if (u.pathname === '/sw.js') return;
+  if (u.pathname.startsWith('/yeni/')) return; // yeni arayüzün kendi hizmet çalışanı var
   // sayfalar ve yazılım dosyaları: önce ağ (3 sn), olmazsa cihazdaki kopya
   e.respondWith(agOnce(r, r.mode === 'navigate' ? 3000 : 4000).catch(() => Response.error()));
 });

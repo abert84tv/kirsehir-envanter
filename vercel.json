@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node build.js",
+  "buildCommand": "node build.js && npm --prefix uygulama ci --no-audit --no-fund && npm --prefix uygulama run build",
   "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
@@ -23,6 +23,10 @@
     {
       "source": "/bildirim",
       "destination": "/bildirim.html"
+    },
+    {
+      "source": "/yeni/:yol*",
+      "destination": "/yeni/index.html"
     }
   ],
   "headers": [
@@ -52,6 +56,28 @@
         {
           "key": "X-Frame-Options",
           "value": "SAMEORIGIN"
+        }
+      ]
+    },
+    {
+      "source": "/yeni/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/yeni/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/yeni/"
         }
       ]
     }

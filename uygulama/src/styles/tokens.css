@@ -1,0 +1,102 @@
+/* Kırşehir Envanter 2 — tasarım belirteçleri (tek kaynak).
+   Renk, yazı, boşluk, köşe, gölge ve hareket değerleri YALNIZ buradan gelir. */
+:root {
+  color-scheme: light;
+  /* Yazı */
+  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 28px;
+  --lh-tight: 1.25; --lh: 1.5;
+  --fw-normal: 450; --fw-medium: 550; --fw-semi: 620; --fw-bold: 700;
+
+  /* Boşluk (4 px ızgara) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  /* Köşe */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-full: 999px;
+
+  /* Yüzeyler ve metin (açık tema) */
+  --bg: #f4f6f9;
+  --bg-sunken: #eceff4;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-hover: #f1f4f8;
+  --surface-active: #e8edf4;
+  --overlay: rgba(15, 23, 42, .42);
+  --border: #e2e7ee;
+  --border-strong: #cfd7e2;
+  --fg: #0f172a;
+  --fg-2: #475569;
+  --fg-3: #64748b;
+  --fg-4: #94a3b8;
+  --fg-on-accent: #ffffff;
+
+  /* Vurgu */
+  --accent: #1366d6;
+  --accent-hover: #0f57b8;
+  --accent-soft: #e7f0fd;
+  --accent-fg: #0b4fa8;
+  --focus: 0 0 0 3px rgba(19, 102, 214, .35);
+
+  /* Durum renkleri */
+  --ok: #15803d;      --ok-soft: #e6f6ec;      --ok-fg: #166534;
+  --warn: #c2620a;    --warn-soft: #fdf1e3;    --warn-fg: #9a4a06;
+  --danger: #d92d20;  --danger-soft: #fdecea;  --danger-fg: #b42318;
+  --info: #0e7490;    --info-soft: #e3f4f8;    --info-fg: #155e75;
+  --neutral-soft: #eef1f5; --neutral-fg: #475569;
+
+  /* Tesis türleri */
+  --t-kuyu: #1366d6; --t-depo: #0d9488; --t-ag: #d97706; --t-ges: #ca8a04; --t-baca: #7c3aed; --t-vana: #475569;
+
+  /* Gölge */
+  --sh-1: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 1px rgba(15, 23, 42, .04);
+  --sh-2: 0 4px 12px rgba(15, 23, 42, .08), 0 1px 3px rgba(15, 23, 42, .06);
+  --sh-3: 0 16px 40px rgba(15, 23, 42, .16), 0 4px 12px rgba(15, 23, 42, .08);
+
+  /* Hareket */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --d-fast: 120ms; --d: 200ms; --d-slow: 320ms;
+
+  /* Yerleşim */
+  --sidebar-w: 248px; --sidebar-w-dar: 64px; --topbar-h: 56px; --bottomnav-h: 64px;
+  --detail-w: 440px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1018;
+  --bg-sunken: #070b11;
+  --surface: #121924;
+  --surface-2: #161f2c;
+  --surface-hover: #1b2533;
+  --surface-active: #223042;
+  --overlay: rgba(0, 0, 0, .6);
+  --border: #222d3c;
+  --border-strong: #2f3d50;
+  --fg: #e6ebf2;
+  --fg-2: #aab6c6;
+  --fg-3: #8794a6;
+  --fg-4: #5e6b7d;
+  --accent: #4b8ff0;
+  --accent-hover: #6aa2f3;
+  --accent-soft: #14273f;
+  --accent-fg: #8db8f6;
+  --focus: 0 0 0 3px rgba(75, 143, 240, .45);
+  --ok: #34c06a;      --ok-soft: #0f2a1b;      --ok-fg: #6fd897;
+  --warn: #f0a142;    --warn-soft: #2e2010;    --warn-fg: #f5bd76;
+  --danger: #f26b5e;  --danger-soft: #34150f;  --danger-fg: #f79b91;
+  --info: #3cb5d0;    --info-soft: #0d2830;    --info-fg: #7fd0e2;
+  --neutral-soft: #1b2533; --neutral-fg: #aab6c6;
+  --t-kuyu: #4b8ff0; --t-depo: #2cc3b2; --t-ag: #f0a142; --t-ges: #e3c13f; --t-baca: #a78bfa; --t-vana: #94a3b8;
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
+  --sh-2: 0 6px 16px rgba(0, 0, 0, .45);
+  --sh-3: 0 20px 48px rgba(0, 0, 0, .6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --d-fast: 0ms; --d: 0ms; --d-slow: 0ms; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}

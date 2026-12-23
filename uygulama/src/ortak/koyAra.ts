@@ -1,4 +1,4 @@
-// Köy arama: resmî köy listesi (ilçesiyle) önce, konumu HGM yerleşim listesinden. Soru sormaz; konum yoksa haritaya değil listeye götürür.
+// Köy arama: yalnız Kırşehir ilinin resmî köy listesi (ilçesiyle) ve ilçe merkezleri, konumu HGM yerleşim listesinden. Soru sormaz; konum yoksa haritaya değil listeye götürür.
 import { norm } from '@/lib/bicim';
 type Yerlesim = [string, number, number, string, string?][];
 type Ilce = { name: string; lat: number; lon: number };
@@ -8,18 +8,17 @@ const uzak = (a: number, b: number, c: number, d: number) => Math.hypot(a - c, (
 export function koyIndeksi(Y: Yerlesim, ilceler: Ilce[], koyler: Record<string, string[]>, ilceAd: (id: string) => string): Koy[] {
   const adla = new Map<string, Yerlesim>();
   for (const y of Y) if (y[3] === 'YKOY' || y[3] === 'BCK') { const k = norm(y[0]); adla.set(k, [...(adla.get(k) || []), y]); }
-  const out: Koy[] = []; const kullanildi = new Set<Yerlesim[number]>();
+  const out: Koy[] = [];
   for (const [id, liste] of Object.entries(koyler)) {
     const ilce = ilceAd(id); const m = ilceler.find(d => d.name === ilce);
     for (const ad of liste) {
       const adaylar = (adla.get(norm(ad)) || []).filter(y => y[4] ? y[4] === ilce : !m || uzak(y[1], y[2], m.lat, m.lon) < 45);
       const y = adaylar.sort((a, b) => (m ? uzak(a[1], a[2], m.lat, m.lon) - uzak(b[1], b[2], m.lat, m.lon) : 0))[0];
-      if (y) kullanildi.add(y);
       out.push({ ad, ilce, lat: y ? y[1] : null, lon: y ? y[2] : null, resmi: true });
     }
   }
-  // İl dışındaki komşu yerleşimler de bulunabilsin (sonda, "çevre" diye)
-  for (const y of Y) if (y[3] === 'YKOY' && !kullanildi.has(y)) out.push({ ad: y[0], ilce: y[4] || '', lat: y[1], lon: y[2], resmi: false });
+  // Yalnız Kırşehir ili: resmî köy listesi ve ilçe merkezleri. İl dışındaki komşu yerleşimler aramada çıkmaz.
+  for (const m of ilceler) { const ad = m.name === 'Merkez' ? 'Kırşehir' : m.name; if (!out.some(k => norm(k.ad) === norm(ad))) out.push({ ad, ilce: m.name === 'Merkez' ? 'il merkezi' : 'ilçe merkezi', lat: m.lat, lon: m.lon, resmi: true }); }
   return out;
 }
 /** Baştan eşleşen önce, sonra içinde geçen; resmî köyler önce. */

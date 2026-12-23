@@ -9,6 +9,11 @@ describe('köy arama', () => {
     expect(koyAra(I, 'kar')[0]).toMatchObject({ ad: 'Karaova', resmi: true });
     expect(koyAra(I, 'ova').map(k => k.ad)).toContain('Karaova');
   });
+  it('yalnız Kırşehir ili: resmî listede olmayan il dışı yerleşim çıkmaz, ilçe merkezi çıkar', () => {
+    expect(koyAra(I, 'akkaya')).toEqual([]);
+    expect(I.every(k => k.resmi)).toBe(true);
+    expect(koyAra(I, 'kırş')[0]).toMatchObject({ ad: 'Kırşehir', ilce: 'il merkezi' });
+  });
   it('konumu olmayan köy listeye, olan haritaya götürür; soru sorulmaz', () => {
     expect(koyAdresi(I.find(k => k.ad === 'Tatarilyas')!)).toBe('/envanter?q=Tatarilyas');
     expect(koyAdresi(I.find(k => k.ad === 'Yağmurlu')!)).toMatch(/^\/harita\?lat=39\.2/);

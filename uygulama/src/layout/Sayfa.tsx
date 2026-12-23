@@ -2,7 +2,7 @@
 // Kullanıcının istediği "Windows gibi mantığı belli tek düzen" bu bileşendir; hiçbir sayfa kendi düzenini kurmaz.
 import { useRef, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ArrowLeft, X, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, ArrowLeft, X, SlidersHorizontal, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { Dugme, IkonDugme, sinif } from '@/ui/temel';
 import { Pencere } from '@/ui/katman';
 import { useEkran } from '@/ui/ekran';
@@ -10,13 +10,14 @@ import { useEkran } from '@/ui/ekran';
 interface SayfaOz {
   baslik: string; yol?: { ad: string; to?: string }[]; say?: number | string; altBaslik?: ReactNode; eylem?: ReactNode;
   arac?: ReactNode; suzgecler?: ReactNode; suzgecSay?: number; ayrinti?: ReactNode; children: ReactNode; dolgulu?: boolean;
+  /** Ayrıntı paneli içeriğin üstüne binmesin, yanında dursun (harita gibi her yeri önemli sayfalar) */ yanPanel?: boolean;
 }
-export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, suzgecler, suzgecSay = 0, ayrinti, children, dolgulu }: SayfaOz) {
+export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, suzgecler, suzgecSay = 0, ayrinti, children, dolgulu, yanPanel }: SayfaOz) {
   const { telefon } = useEkran();
   const [suzAcik, setSuzAcik] = useState(false);
   useEffect(() => { document.title = `${baslik} · Kırşehir Envanter`; }, [baslik]);
   return (
-    <div className="sayfa">
+    <div className="sayfa" data-yan-panel={yanPanel || undefined}>
       <header className="sayfa-baslik">
         <div className="sayfa-baslik__sol">
           {yol.length > 0 && (
@@ -49,6 +50,8 @@ export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, suzgecler
 interface AyrintiOz { baslik: ReactNode; alt?: ReactNode; ikon?: ReactNode; rozetler?: ReactNode; eylemler?: ReactNode; sekmeler?: ReactNode; kapat: () => void; children: ReactNode; etiket: string }
 export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, kapat, children, etiket }: AyrintiOz) {
   const { telefon } = useEkran();
+  // Bilgisayarda kart sağa gizlenebilir; kenardaki sekmeyle geri açılır (kayıt değişince yeniden görünür)
+  const [gizli, setGizli] = useState(false);
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.pencere, .acilir')) kapat(); };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
@@ -64,13 +67,17 @@ export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, 
     addEventListener('popstate', geri);
     return () => { removeEventListener('popstate', geri); if (history.state?.ayrinti) history.back(); };
   }, [telefon]);
+  if (gizli && !telefon) return (
+    <button type="button" className="ayrinti-sekme" onClick={() => setGizli(false)} aria-label={`${etiket}: kartı göster`} title="Kartı göster">
+      <PanelRightOpen aria-hidden /><span>{typeof baslik === 'string' ? baslik : 'Kartı göster'}</span>
+    </button>);
   return (
     <aside className="ayrinti" aria-label={etiket}>
       <div className="ayrinti__ust">
         {telefon && <IkonDugme etiket="Geri" onClick={kapat}><ArrowLeft /></IkonDugme>}
         {ikon}
         <div className="ayrinti__baslik"><h2>{baslik}</h2>{alt && <div className="alt">{alt}</div>}{rozetler && <div className="ayrinti__rozetler">{rozetler}</div>}</div>
-        {!telefon && <IkonDugme etiket="Kapat (Esc)" onClick={kapat}><X /></IkonDugme>}
+        {!telefon && <div className="ayrinti__dugmeler"><IkonDugme etiket="Kartı sağa gizle" onClick={() => setGizli(true)}><PanelRightClose /></IkonDugme><IkonDugme etiket="Kapat (Esc)" onClick={kapat}><X /></IkonDugme></div>}
       </div>
       {eylemler && <div className="ayrinti__eylemler">{eylemler}</div>}
       {sekmeler}

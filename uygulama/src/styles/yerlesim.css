@@ -135,9 +135,22 @@
   width: var(--detail-w); flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--surface);
   border-left: 1px solid var(--border); animation: sagdanGel var(--d-slow) var(--ease); position: relative;
 }
+/* Orta genişlikte (küçük dizüstü, telefonda masaüstü görünümü) kart içeriğin üstüne binmez, yanında durur; içerik daralır */
 @media (min-width: 900px) and (max-width: 1279px) {
-  .ayrinti { position: absolute; right: 0; top: 0; bottom: 0; z-index: 40; box-shadow: var(--sh-3); }
+  .ayrinti { width: min(380px, 42%); }
 }
+@media (min-width: 1280px) { .sayfa[data-yan-panel] .ayrinti { width: 400px; } }
+/* İçerikteki harita düğmeleri ve açıklama kutusu (Leaflet katmanları dahil) hiçbir zaman kartın üstüne çıkmasın */
+.icerik { isolation: isolate; }
+.ayrinti__dugmeler { display: flex; gap: 2px; flex: none; margin: -4px -6px 0 0; }
+.ayrinti-sekme {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px 6px; max-height: 260px; background: var(--surface); color: var(--fg-1); border: 1px solid var(--border); border-right: 0;
+  border-radius: var(--r-md) 0 0 var(--r-md); box-shadow: var(--sh-2); cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 600;
+}
+.ayrinti-sekme svg { width: 18px; height: 18px; flex: none; }
+.ayrinti-sekme span { writing-mode: vertical-rl; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-height: 200px; }
+.ayrinti-sekme:hover { background: var(--surface-2); }
 @media (max-width: 899px) {
   .ayrinti { position: fixed; inset: 0; width: auto; z-index: 700; border: 0; padding-top: var(--safe-t); padding-bottom: var(--safe-b); animation: sagdanGel var(--d) var(--ease); }
 }

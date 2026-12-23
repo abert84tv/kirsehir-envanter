@@ -37,7 +37,7 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
       const sayi = new Map<string, number>(); for (const t of tesis.data || []) { const k = norm(t.koy); sayi.set(k, (sayi.get(k) || 0) + 1); }
       for (const k of koyAra(koyler, q, 8)) {
         const ts = sayi.get(norm(k.ad)) || 0;
-        out.push({ id: 'y' + k.ad + k.ilce, grup: 'Köyler', ad: k.ad, alt: [k.ilce || (k.resmi ? '' : 'il dışı'), ts ? `${ts} tesis` : 'kayıtlı tesis yok', k.lat == null ? 'konum yok, listede açılır' : ''].filter(Boolean).join(' · '), ikon: <MapPin size={18} />, git: koyAdresi(k) });
+        out.push({ id: 'y' + k.ad + k.ilce, grup: 'Köyler', ad: k.ad, alt: [k.ilce, ts ? `${ts} tesis` : 'kayıtlı tesis yok', k.lat == null ? 'konum yok, listede açılır' : ''].filter(Boolean).join(' · '), ikon: <MapPin size={18} />, git: koyAdresi(k) });
       }
     }
     // Araçlar: eski programdaki ölçüm sekmeleri de aranınca bulunur

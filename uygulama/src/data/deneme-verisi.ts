@@ -73,9 +73,11 @@ export function denemeVerisiUret() {
     return { id: i * 3 + j + 1, tesisDbId: t.dbId!, tarih: gunOnce(30 + j * 120).slice(0, 10), statik: +st.toFixed(1), dinamik: +dn.toFixed(1), debi: +db.toFixed(1), ozgulDebi: +(db / (dn - st)).toFixed(2), sure: 24, not: '', giren: 'Mühendis Ali' };
   }));
   const notlar: SahaNotu[] = tesisler.slice(0, 30).map((t, i) => ({ id: i + 1, tesisDbId: t.dbId!, metin: sec(['Pano kapağı kilitli değil, kilit takıldı.', 'Çevre teli onarıldı.', 'Sayaç okundu.', 'Klor seviyesi kontrol edildi.']), yazan: sec(['Şef Kemal', 'Mühendis Ali']), yazildi: gunOnce(Math.floor(r() * 90)) }));
-  const hatlar: Hat[] = tesisler.filter(t => t.tur === 'depo').slice(0, 10).map((t, i) => {
-    const k = tesisler.find(x => x.tur === 'kuyu' && x.ilce === t.ilce) || tesisler[0];
-    return { id: i + 1, tesisDbId: t.dbId, tur: 'terfi', noktalar: [[k.lat!, k.lon!], [(k.lat! + t.lat!) / 2 + .002, (k.lon! + t.lon!) / 2], [t.lat!, t.lon!]], aciklama: 'Terfi hattı (örnek)', grup: null };
+  // Örnek terfi hatları; ilk dört depoda iki kuyudan gelen iki hat (Hat 1, Hat 2) vardır
+  let hatNo = 0;
+  const hatlar: Hat[] = tesisler.filter(t => t.tur === 'depo').slice(0, 10).flatMap((t, i) => {
+    const kuyular = tesisler.filter(x => x.tur === 'kuyu' && x.ilce === t.ilce && x.lat != null);
+    return kuyular.slice(0, i < 4 ? 2 : 1).map((k, j) => ({ id: ++hatNo, tesisDbId: t.dbId, tur: 'terfi', noktalar: [[k.lat!, k.lon!], [(k.lat! + t.lat!) / 2 + .002 * (j ? -1 : 1), (k.lon! + t.lon!) / 2], [t.lat!, t.lon!]] as [number, number][], aciklama: `Terfi hattı (örnek) · Ø${j ? 90 : 110} mm`, grup: i < 4 ? `Hat ${j + 1}` : null }));
   });
 
   const kullanicilar: Kullanici[] = [

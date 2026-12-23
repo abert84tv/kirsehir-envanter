@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencere } from '@/ui/katman';
 import { Alan, Cip, Dugme, Giris, Metin, Secim, Serit, TurIsaret, Bolumlu } from '@/ui/temel';
-import { Droplets, Container, Zap, Sun, Waves, CircleDot } from 'lucide-react';
+import { Droplets, Cylinder, Zap, Sun, Waves, CircleDot } from 'lucide-react';
 import type { TesisTuru } from '@/lib/sabitler';
 
 const GRUP_SIRA = ['kuyu', 'depo', 'elektrik', 'ges', 'su', 'kanal'];
-const GRUP_IKON: Record<string, typeof Droplets> = { kuyu: Droplets, depo: Container, elektrik: Zap, ges: Sun, su: Waves, kanal: CircleDot };
+const GRUP_IKON: Record<string, typeof Droplets> = { kuyu: Droplets, depo: Cylinder, elektrik: Zap, ges: Sun, su: Waves, kanal: CircleDot };
 const GRUP_RENK: Record<string, string> = { kuyu: 'kuyu', depo: 'depo', elektrik: 'ag', ges: 'ges', su: 'vana', kanal: 'baca' };
 // Seçili tesis bu arıza grubuna uyuyor mu? (şebeke gruplarına her tesis bağlanabilir)
 const tesisUyar = (tur: TesisTuru, grup: string) => { const g = ARIZA_GRUP[grup]; return !!g && (g.sebeke || g.tesis === tur); };

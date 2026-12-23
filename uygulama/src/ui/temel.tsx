@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Droplets, Container, Zap, Sun, CircleDot, Disc3, Search, X } from 'lucide-react';
+import { Droplets, Cylinder, Zap, Sun, CircleDot, Disc3, Search, X } from 'lucide-react';
 import type { TesisTuru, Ton } from '@/lib/sabitler';
 
 export function sinif(...s: (string | false | null | undefined)[]) { return s.filter(Boolean).join(' '); }
@@ -29,7 +29,7 @@ export function Rozet({ ton = 'notr', noktasiz, children }: { ton?: Ton; noktasi
   return <span className={sinif('rozet', tonSinif(ton), noktasiz && 'rozet--noktasiz')}>{children}</span>;
 }
 
-export const TUR_IKON: Record<TesisTuru, typeof Droplets> = { kuyu: Droplets, depo: Container, ag: Zap, ges: Sun, baca: CircleDot, vana: Disc3 };
+export const TUR_IKON: Record<TesisTuru, typeof Droplets> = { kuyu: Droplets, depo: Cylinder, ag: Zap, ges: Sun, baca: CircleDot, vana: Disc3 };
 export function TurIsaret({ tur, buyuk }: { tur: TesisTuru; buyuk?: boolean }) {
   const I = TUR_IKON[tur] || Droplets;
   return <span className={sinif('tur-isaret', buyuk && 'tur-isaret--buyuk')} style={{ ['--tc' as string]: `var(--t-${tur})` }} aria-hidden><I /></span>;

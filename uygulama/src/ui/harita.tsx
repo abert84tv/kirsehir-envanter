@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { AlertTriangle } from 'lucide-react';
 import { TUR_IKON } from './temel';
+import { hatGorunumleri, uzunluk, uzunlukYaz } from '@/ortak/hat';
 
 // Haritadaki simgeler, listedeki tür simgeleriyle aynıdır (kuyu damla, depo tank, AG şimşek, GES güneş, baca halka, vana disk).
 // Her tür bir kez çizilip metin olarak saklanır; yüzlerce işarette React çalışmaz.
@@ -21,13 +22,30 @@ const SVG: Record<string, string> = (() => {
 })();
 const simge = (ad: string, _B?: unknown) => SVG[ad] || '';
 
+// Her tür kendi biçiminde ve renginde: uzaktan da birbirine karışmasın (kuyu daire, depo kare, AG panosu dik dikdörtgen,
+// GES altıgen, baca baklava, vana sekizgen). Renkler programın tür renkleriyle aynıdır (tokens.css --t-*).
+export const TUR_RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#ea580c', ges: '#eab308', baca: '#7c3aed', vana: '#db2777' };
+const SEKIL: Record<TesisTuru, string> = {
+  kuyu: '<circle cx="14" cy="14" r="12"/>',
+  depo: '<rect x="2.5" y="2.5" width="23" height="23" rx="5"/>',
+  ag: '<rect x="5" y="1.5" width="18" height="25" rx="3"/>',
+  ges: '<polygon points="14,1.5 25,7.75 25,20.25 14,26.5 3,20.25 3,7.75"/>',
+  baca: '<polygon points="14,1 27,14 14,27 1,14"/>',
+  vana: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9"/>'
+};
+/** Haritadaki tesis simgesi (biçim + tür simgesi). Açıklama kutusunda da aynısı kullanılır. */
+export const simgeHtml = (tur: TesisTuru) =>
+  `<span class="ti__ic ti__ic--${tur}" style="--tc:${TUR_RENK[tur]}"><svg class="ti__sekil" viewBox="0 0 28 28" aria-hidden="true">${SEKIL[tur]}</svg>${simge(tur)}</span>`;
+
 export const MERKEZ: [number, number] = [39.2, 34.12];
 export type Zemin = 'sokak' | 'uydu';
 const ZEMIN: Record<Zemin, { url: string; atif: string; max: number }> = {
+  // max: karo sağlayıcının gerçekten görüntü verdiği en yakın düzey. Daha fazla yaklaşınca bu düzeyin görüntüsü büyütülür,
+  // harita boş kalmaz (uydu görüntüsü kırsalda 18'den sonra yok).
   sokak: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', atif: '© OpenStreetMap katkıcıları', max: 19 },
-  uydu: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', atif: 'Görüntü © Esri', max: 19 }
+  uydu: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', atif: 'Görüntü © Esri', max: 18 }
 };
-const RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#d97706', ges: '#ca8a04', baca: '#7c3aed', vana: '#475569' };
+export const EN_YAKIN = 20;
 const kacis = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 export interface HaritaOz {
@@ -51,7 +69,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
 
   useEffect(() => {
     if (!kap.current) return;
-    const m = L.map(kap.current, { zoomControl: !kucuk, attributionControl: true, preferCanvas: true, zoomSnap: .5 }).setView(MERKEZ, kucuk ? 13 : 9);
+    const m = L.map(kap.current, { zoomControl: !kucuk, attributionControl: true, preferCanvas: true, zoomSnap: .5, maxZoom: EN_YAKIN }).setView(MERKEZ, kucuk ? 13 : 9);
     m.attributionControl.setPrefix('');
     // Uzaktan bakınca simgeler küçük noktaya döner (il geneli okunur kalsın); yaklaşınca tür simgesi görünür
     const olcek = () => { const k = kap.current; if (!k) return; k.classList.toggle('harita-uzak', m.getZoom() < 11); k.dataset.yakinlik = String(m.getZoom()); };
@@ -73,7 +91,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const m = harita.current; if (!m) return;
     zeminK.current?.remove();
     const z = ZEMIN[zemin];
-    zeminK.current = L.tileLayer(z.url, { attribution: z.atif, maxZoom: z.max, className: koyu && zemin === 'sokak' ? 'karo-koyu' : '' }).addTo(m);
+    zeminK.current = L.tileLayer(z.url, { attribution: z.atif, maxZoom: EN_YAKIN, maxNativeZoom: z.max, className: koyu && zemin === 'sokak' ? 'karo-koyu' : '' }).addTo(m);
   }, [zemin, koyu]);
 
   useEffect(() => {
@@ -86,7 +104,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       if (t.lat == null || t.lon == null) continue;
       const ar = t.dbId != null ? arizaliTesis.get(t.dbId) || 0 : 0;
       const sinif = ['ti', `ti--${t.tur}`, t.durum === 'pasif' && 'ti--pasif', (ar || t.durum === 'ariza') && 'ti--ariza', t.konumYaklasik && 'ti--yaklasik', kucuk && 'ti--buyuk'].filter(Boolean).join(' ');
-      const mk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: sinif, html: `<span class="ti__ic" style="--tc:${RENK[t.tur]}">${simge(t.tur, TUR_IKON[t.tur])}</span>${ar ? `<b class="ti__rozet">${ar}</b>` : ''}`, iconSize: [26, 26], iconAnchor: [13, 13] }), keyboard: false, riseOnHover: true });
+      const mk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: sinif, html: `${simgeHtml(t.tur)}${ar ? `<b class="ti__rozet">${ar}</b>` : ''}`, iconSize: [28, 28], iconAnchor: [14, 14] }), keyboard: false, riseOnHover: true });
       mk.bindTooltip(`<b>${kacis(t.kod)}</b><br>${kacis(TUR[t.tur].ad)} · ${kacis(t.koy || t.ilce)}${ar ? `<br><span style="color:#d92d20">${ar} açık arıza</span>` : t.durum === 'pasif' ? '<br>Pasif' : ''}`, { direction: 'top', offset: [0, -12] });
       mk.on('click', () => secRef.current?.(t.id));
       mk.addTo(k.t); isaretler.current.set(t.id, mk);
@@ -102,7 +120,14 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
         .bindTooltip(`<b>${kacis(f.no)}</b><br>${kacis(f.tur)}`, { direction: 'top', offset: [0, -12] }).addTo(k.a);
     }
     k.h.clearLayers();
-    for (const h of hatlar) if (h.noktalar.length > 1) L.polyline(h.noktalar, { color: HAT_TURU[h.tur]?.renk || '#1366d6', weight: 3, opacity: .8, dashArray: h.tur === 'og' ? '6 6' : undefined }).bindTooltip(kacis(HAT_TURU[h.tur]?.ad || h.tur)).addTo(k.h);
+    // Her hat kendi grubunun renginde (Hat 1 mavi, Hat 2 kırmızı …); altında beyaz kenar, zeminde okunur kalsın
+    const gor = hatGorunumleri(hatlar);
+    for (const h of hatlar) if (h.noktalar.length > 1) {
+      const g = gor.get(h.id); const renk = g?.renk || HAT_TURU[h.tur]?.renk || '#1366d6';
+      L.polyline(h.noktalar, { color: '#fff', weight: 7, opacity: .7, interactive: false }).addTo(k.h);
+      L.polyline(h.noktalar, { color: renk, weight: 4, opacity: .95, dashArray: h.tur === 'og' ? '8 6' : undefined })
+        .bindTooltip(`<b>${kacis(g?.ad || HAT_TURU[h.tur]?.ad || h.tur)}</b>${g && g.ad !== g.tur ? ` · ${kacis(g.tur)}` : ''} · ${kacis(uzunlukYaz(uzunluk(h.noktalar)))}${h.aciklama ? `<br>${kacis(h.aciklama)}` : ''}`, { sticky: true }).addTo(k.h);
+    }
     // İl geneline sığdırma yalnız gösterilen tesis kümesi değişince yapılır (arıza listesi yenilenince harita zıplamasın)
     const kume = `${tesisler.length}:${tesisler[0]?.id}:${tesisler[tesisler.length - 1]?.id}`;
     if (sinirla && !odak && tesisler.length > 0 && !kucuk && kume !== sonKume.current && !(secili && tesisler.some(x => x.id === secili))) {

@@ -29,7 +29,9 @@ import { ArizaFormu } from '../isler/ArizaFormu';
 type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'foto' | 'gecmis';
 const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok') : tip === 'tarih' ? tarih(String(v)) : String(v));
 
-export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => void }) {
+/** kisa: haritada açılır; küçük harita gösterilmez, yalnız ilk bölümler görünür (kart haritayı kapatmasın) */
+export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: () => void; kisa?: boolean }) {
+  const [tumu, setTumu] = useState(!kisa);
   const [sekmeP, setSekmeP] = useParam('sekme', 'bilgi');
   const [fotoBekle, setFotoBekle] = useState(0);
   const qc = useQueryClient();
@@ -103,23 +105,26 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-xs)', color: 'var(--fg-3)', marginBottom: 6 }}><span>Bilgi doluluğu</span><span className="sayi">{dl.dolu}/{dl.toplam} alan</span></div>
           <div className="ilerleme"><span style={{ width: `${dl.oran * 100}%`, background: dl.oran > .7 ? 'var(--ok)' : dl.oran > .3 ? 'var(--warn)' : 'var(--danger)' }} /></div>
         </div>
-        {t.lat != null && <div className="mini-harita"><Harita kucuk tesisler={[t]} hatlar={hatlarim} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
+        {t.lat != null && !kisa && <div className="mini-harita"><Harita kucuk tesisler={[t]} hatlar={hatlarim} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
         {(hatlarim.length > 0 || (yetki('create') && t.dbId)) && <div className="satir-bilgi"><Route size={15} aria-hidden /><span>{hatlarim.length ? `${hatlarim.length} hat çizili` : 'Bu tesise bağlı hat çizilmemiş'}</span>{yetki('create') && t.dbId && <Dugme boy="kucuk" onClick={() => setHatAc(true)}>{hatlarim.length ? 'Hatları düzenle' : 'Hat çiz'}</Dugme>}</div>}
         <dl className="ozellik-liste">
           <dt>Koordinat</dt><dd className="mono">{koordinat(t.lat, t.lon)}</dd>
           <dt>Kaynak</dt><dd>{t.kaynak || '—'}</dd>
           {t.barkod && <><dt>Barkod</dt><dd className="mono">{t.barkod}</dd></>}
         </dl>
-        {ALANLAR[t.tur].map(([g, alanlar]) => {
+        {(() => { let sayac = 0; return ALANLAR[t.tur].map(([g, alanlar]) => {
           const gorunen = alanlar.filter(([k]) => bosGoster || doluMu(alanDegeri(t, k)));
           if (!gorunen.length) return null;
+          if (!tumu && ++sayac > 2) return null;
           return (
             <Bolum key={g} baslik={g} say={alanlar.filter(([k]) => doluMu(alanDegeri(t, k))).length}>
               <dl className="ozellik-liste">{gorunen.map(([k, ad, birim, tip]) => { const v = alanDegeri(t, k); return (
                 <div key={k} style={{ display: 'contents' }}><dt>{ad}</dt><dd className={doluMu(v) ? undefined : 'bos'}>{doluMu(v) ? `${deger(v, tip)}${birim ? ' ' + birim : ''}` : 'Girilmemiş'}</dd></div>); })}</dl>
             </Bolum>);
-        })}
-        <Dugme tur="sade" boy="kucuk" ikon={bosGoster ? <EyeOff /> : <Eye />} onClick={() => setBosGoster(!bosGoster)}>{bosGoster ? 'Boş alanları gizle' : `Boş alanları da göster (${dl.toplam - dl.dolu})`}</Dugme>
+        }); })()}
+        {tumu
+          ? <Dugme tur="sade" boy="kucuk" ikon={bosGoster ? <EyeOff /> : <Eye />} onClick={() => setBosGoster(!bosGoster)}>{bosGoster ? 'Boş alanları gizle' : `Boş alanları da göster (${dl.toplam - dl.dolu})`}</Dugme>
+          : <Dugme tur="sade" boy="kucuk" ikon={<Eye />} onClick={() => setTumu(true)}>Tüm bilgileri göster</Dugme>}
       </>}
 
       {sekme === 'ariza' && (benimAriza.length ? (

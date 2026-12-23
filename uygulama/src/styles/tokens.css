@@ -46,7 +46,7 @@
   --neutral-soft: #eef1f5; --neutral-fg: #475569;
 
   /* Tesis türleri */
-  --t-kuyu: #1366d6; --t-depo: #0d9488; --t-ag: #d97706; --t-ges: #ca8a04; --t-baca: #7c3aed; --t-vana: #475569;
+  --t-kuyu: #1366d6; --t-depo: #0d9488; --t-ag: #ea580c; --t-ges: #ca8a04; --t-baca: #7c3aed; --t-vana: #db2777;
 
   /* Gölge */
   --sh-1: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 1px rgba(15, 23, 42, .04);
@@ -90,7 +90,7 @@
   --danger: #f26b5e;  --danger-soft: #34150f;  --danger-fg: #f79b91;
   --info: #3cb5d0;    --info-soft: #0d2830;    --info-fg: #7fd0e2;
   --neutral-soft: #1b2533; --neutral-fg: #aab6c6;
-  --t-kuyu: #4b8ff0; --t-depo: #2cc3b2; --t-ag: #f0a142; --t-ges: #e3c13f; --t-baca: #a78bfa; --t-vana: #94a3b8;
+  --t-kuyu: #4b8ff0; --t-depo: #2cc3b2; --t-ag: #fb8a4c; --t-ges: #e3c13f; --t-baca: #a78bfa; --t-vana: #f472b6;
   --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
   --sh-2: 0 6px 16px rgba(0, 0, 0, .45);
   --sh-3: 0 20px 48px rgba(0, 0, 0, .6);

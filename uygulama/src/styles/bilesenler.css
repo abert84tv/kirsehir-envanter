@@ -264,20 +264,30 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .ariza-isaret svg { width: 14px; height: 14px; }
 /* Tesis simgeleri: tür rengi zemin, beyaz tür simgesi */
 .ti { background: none; border: 0; }
-.ti__ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tc); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform var(--d) var(--ease), width var(--d), height var(--d); }
-.ti__ic svg { width: 14px; height: 14px; }
-.ti--vana .ti__ic, .ti--baca .ti__ic { border-radius: 7px; }
-.ti--pasif .ti__ic { opacity: .5; filter: grayscale(.6); }
-.ti--yaklasik .ti__ic { border-style: dashed; }
-.ti--ariza .ti__ic { box-shadow: 0 0 0 3px var(--danger), 0 1px 4px rgba(0,0,0,.35); }
-.ti__rozet { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--danger); color: #fff; font: 700 10px/16px var(--font, sans-serif); text-align: center; border: 1.5px solid #fff; }
+/* Tesis simgesi: türüne göre biçim (daire, kare, dikdörtgen, altıgen, baklava, sekizgen) + renk + tür simgesi */
+.ti__ic { position: relative; display: grid; place-items: center; width: 28px; height: 28px; color: #fff; transition: transform var(--d) var(--ease); filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.ti__sekil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ti__sekil > * { fill: var(--tc); stroke: #fff; stroke-width: 2.2; stroke-linejoin: round; }
+.ti__ic > svg:not(.ti__sekil) { position: relative; width: 14px; height: 14px; }
+.ti__ic--ges { color: #3f2a03; }
+.ti__ic--baca > svg:not(.ti__sekil), .ti__ic--vana > svg:not(.ti__sekil) { width: 13px; height: 13px; }
+.ti--pasif .ti__ic { opacity: .55; filter: grayscale(.7) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.ti--yaklasik .ti__sekil > * { stroke-dasharray: 3 2.5; stroke: #0f172a; }
+/* Açık arıza: her biçimin çevresinde kırmızı halka */
+.ti--ariza .ti__ic::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
+.ti__rozet { position: absolute; top: -8px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--danger); color: #fff; font: 700 10px/16px var(--font, sans-serif); text-align: center; border: 1.5px solid #fff; }
 .ti--secili { z-index: 1000 !important; }
-.ti--secili .ti__ic { transform: scale(1.35); box-shadow: 0 0 0 3px #0f172a, 0 2px 8px rgba(0,0,0,.4); }
-.ti--secili.ti--ariza .ti__ic { box-shadow: 0 0 0 3px var(--danger), 0 0 0 6px #0f172a, 0 2px 8px rgba(0,0,0,.4); }
+.ti--secili .ti__ic { transform: scale(1.4); filter: drop-shadow(0 0 0 #0f172a) drop-shadow(0 0 2px #0f172a) drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
 .ti--buyuk .ti__ic { transform: scale(1.2); }
-.harita-uzak .ti__ic { width: 12px; height: 12px; border-width: 1.5px; margin: 7px; }
-.harita-uzak .ti__ic svg, .harita-uzak .ti__rozet { display: none; }
-.harita-uzak .ti--secili .ti__ic { transform: scale(1.6); }
+/* Uzaktan bakınca biçimler küçülür ama türü ayırt edilir kalır (simgesiz) */
+.harita-uzak .ti__ic { transform: scale(.55); }
+.harita-uzak .ti__ic > svg:not(.ti__sekil), .harita-uzak .ti__rozet { display: none; }
+.harita-uzak .ti--secili .ti__ic { transform: scale(.9); }
+/* Açıklama kutusundaki örnek simgeler haritadakinin aynısı */
+.lejant-simge { display: inline-block; line-height: 0; }
+.lejant-simge .ti__ic { width: 20px; height: 20px; }
+.lejant-simge .ti__ic > svg:not(.ti__sekil) { width: 11px; height: 11px; }
+.lejant-cizgi { display: inline-block; width: 18px; height: 4px; border-radius: 2px; }
 
 /* Form bölümleri */
 .form-bolum { border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-4); }
@@ -358,6 +368,9 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 @media (max-width: 899px) { .harita-lejant:not([data-acik]) { display: none; } .harita-lejant { bottom: 56px; } }
 .lejant-dugme { position: absolute; left: var(--s-3); bottom: var(--s-3); z-index: 500; display: none; }
 @media (max-width: 899px) { .lejant-dugme { display: inline-flex; } }
+/* Harita daralınca (yanında kart açıkken) açıklama kutusu düğmeyle açılır; haritayı kapatmaz */
+.harita-alan { container-type: inline-size; }
+@container (max-width: 720px) { .harita-lejant:not([data-acik]) { display: none; } .harita-lejant { bottom: 56px; } .lejant-dugme { display: inline-flex; } }
 .harita-lejant .lejant-ornek { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--border); }
 .harita-lejant .lejant-ornek svg { width: 10px; height: 10px; }
 .asama-cizgisi { list-style: none; margin: 0; padding: 0; display: flex; gap: 0; }

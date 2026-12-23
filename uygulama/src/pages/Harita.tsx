@@ -1,12 +1,13 @@
 // Harita: tesisler tür simgeleriyle, süzgeçler, köy arama, ekrandaki tesislerin listesi ve ölçüm araçları (hat kesiti, koordinat dönüştür)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, Layers, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Wrench, List, Info, X } from 'lucide-react';
+import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Wrench, List, Info, X } from 'lucide-react';
 import { Sayfa, AyrintiPanel } from '@/layout/Sayfa';
-import { Harita as HaritaBilesen, type Zemin } from '@/ui/harita';
+import { Harita as HaritaBilesen, simgeHtml, type Zemin } from '@/ui/harita';
+import { hatGorunumleri } from '@/ortak/hat';
 import { useVeri } from '@/data/sorgular';
 import { TESIS_DURUM, TESIS_TURLERI, TUR, type TesisTuru } from '@/lib/sabitler';
-import { AramaKutusu, Bolumlu, Cip, Dugme, Secim, TurIsaret, TUR_IKON, Rozet } from '@/ui/temel';
+import { AramaKutusu, Bolumlu, Cip, Dugme, Secim, TurIsaret, Rozet } from '@/ui/temel';
 import { AcilirMenu } from '@/ui/katman';
 import { useParam } from '@/ortak/param';
 import { eslesir, kelimeler } from '@/ortak/arama';
@@ -20,7 +21,6 @@ import { KesitPaneli } from './harita/KesitPaneli';
 import { KoordinatPenceresi } from './harita/KoordinatPenceresi';
 import type { Tesis } from '@/lib/tipler';
 
-const RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#d97706', ges: '#ca8a04', baca: '#7c3aed', vana: '#475569' };
 type Alan = { s: number; w: number; n: number; e: number };
 
 export default function Harita() {
@@ -67,6 +67,8 @@ export default function Harita() {
       && (!k.length || eslesir(tesisMetni(t), k)));
   }, [T, turler, q, acik, durum, ilce, ozel, arizaliDb]);
   const hatlarG = useMemo(() => (acik.includes('hat') ? hat.data || [] : []), [acik, hat.data]);
+  // Açıklamada görünen hat grupları (Hat 1, Hat 2 …) renkleriyle; en çok 5
+  const hatGrup = useMemo(() => { const m = new Map<string, string>(); for (const g of hatGorunumleri(hatlarG).values()) if (!m.has(g.ad)) m.set(g.ad, g.renk); return [...m].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true })).slice(0, 5); }, [hatlarG]);
   const arizaG = useMemo(() => (acik.includes('ariza') ? acikAriza : []), [acik, acikAriza]);
   const ekranda = useMemo(() => (alan ? gorunen.filter(t => t.lat != null && t.lat >= alan.s && t.lat <= alan.n && t.lon! >= alan.w && t.lon! <= alan.e) : []), [gorunen, alan]);
   const secili = sec ? T.find(t => t.id === sec) : null;
@@ -80,11 +82,11 @@ export default function Harita() {
   const konumsuz = T.filter(t => t.lat == null).length;
 
   const ayrinti = kesitAcik ? (telefon ? null : <KesitPaneli noktalar={kesit} setNoktalar={setKesit} kapat={() => { setArac(''); setKesit([]); }} />)
-    : secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} />
+    : secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} kisa />
     : arac === 'liste' ? <EkrandakiListe liste={ekranda} sec={tesisSec} kapat={() => setArac('')} arizali={arizaliDb} /> : null;
 
   return (
-    <Sayfa baslik="Harita" say={gorunen.length} altBaslik={`${gorunen.length} tesis haritada${konumsuz ? ` · ${konumsuz} tesisin konumu yok` : ''}`}
+    <Sayfa yanPanel baslik="Harita" say={gorunen.length} altBaslik={`${gorunen.length} tesis haritada${konumsuz ? ` · ${konumsuz} tesisin konumu yok` : ''}`}
       eylem={<AcilirMenu sag tetik={ac => <Dugme className="btn--etiketli" ikon={<Wrench />} onClick={ac}>{telefon ? 'Ölçüm' : 'Ölçüm araçları'}</Dugme>} ogeler={[
         { ad: 'Hat kesiti: mesafe ve yükseklik', ikon: <Ruler />, tik: () => { setSec(''); setArac('kesit'); } },
         { ad: 'Koordinat dönüştür', ikon: <Compass />, tik: () => setKoord(true) }
@@ -108,7 +110,7 @@ export default function Harita() {
         {suzgecSay > 0 && <Dugme boy="kucuk" tur="sade" ikon={<X />} onClick={temizle}>Süzgeçleri temizle</Dugme>}
       </>}
       ayrinti={ayrinti}>
-      <div className="icerik-kart" style={{ position: 'relative' }}>
+      <div className="icerik-kart harita-alan" style={{ position: 'relative' }}>
         <HaritaBilesen tesisler={gorunen} arizalar={arizaG} hatlar={hatlarG} secili={sec || null} sec={tesisSec} zemin={zemin} odak={odak} etiket="Tesis haritası"
           tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : undefined} cizim={kesitAcik ? kesit : undefined} alan={setAlan} sinirla={!suzgecSay && !q} />
         {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} kapat={() => { setArac(''); setKesit([]); }} />}
@@ -120,12 +122,12 @@ export default function Harita() {
         {!kesitAcik && alan && <Dugme boy="kucuk" className="harita-ekran-liste" ikon={<List />} onClick={() => { setSec(''); setArac(arac === 'liste' ? '' : 'liste'); }}>{ekranda.length} tesis ekranda</Dugme>}
         <Dugme boy="kucuk" className="lejant-dugme" ikon={<Info />} onClick={() => setLejant(!lejant)} aria-expanded={lejant}>Simgeler</Dugme>
         <div className="harita-lejant" data-acik={lejant || undefined}>
-          {TESIS_TURLERI.filter(k => turler.includes(k)).map(k => { const I = TUR_IKON[k]; return <span key={k}><i className="lejant-ornek" style={{ background: RENK[k], borderRadius: k === 'vana' || k === 'baca' ? 5 : '50%' }}><I aria-hidden /></i>{TUR[k].ad}</span>; })}
+          {TESIS_TURLERI.filter(k => turler.includes(k)).map(k => <span key={k}><i className="lejant-simge" dangerouslySetInnerHTML={{ __html: simgeHtml(k) }} />{TUR[k].ad}</span>)}
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', boxShadow: '0 0 0 2px var(--danger)' }} />Açık arızası var</span>
           <span><i className="lejant-ornek" style={{ background: 'var(--danger)' }}><AlertTriangle aria-hidden /></i>Şebeke arızası</span>
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', opacity: .5 }} />Pasif</span>
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', borderStyle: 'dashed', borderColor: '#334155' }} />Konum yaklaşık</span>
-          {acik.includes('hat') && <span><Layers size={13} aria-hidden />Çizgiler: hatlar</span>}
+          {acik.includes('hat') && hatGrup.length > 0 && hatGrup.map(([ad, renk]) => <span key={ad}><i className="lejant-cizgi" style={{ background: renk }} />{ad}</span>)}
         </div>
       </div>
       {koord && <KoordinatPenceresi kapat={() => setKoord(false)} />}

@@ -57,7 +57,9 @@
     const duzenlenen = (this.state.assets || []).filter(a => a && a.dbId != null && a.sync === 'pending');
     if (!bekleyen.length && !duzenlenen.length) return 0;
     this._gonderiyor = true;
-    let yazilan = 0, kilitli = 0, hata = '', kes = false;
+    let yazilan = 0, kilitli = 0, hata = '', kes = false, reddedilen = 0;
+    // Güvenlik (2026-12): bir hata olsa bile gönderim kilidi her durumda açılır (try/finally)
+    try {
     for (const a of bekleyen) {
       if (!this.yazabilir(a)) { kilitli++; continue; }
       let r;
@@ -83,14 +85,21 @@
       } else if (r && r.cevrimdisi) {
         break;
       } else {
-        // Sunucu reddetti (başkası bu arada değiştirmiş olabilir): sonsuz denemeye girmez, kullanıcıya söylenir
-        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }));
-        this.duyur(a.code + ' değişikliği gönderilemedi: ' + ((r && r.err) || 'sunucu reddetti') + ' Sunucudaki güncel hâli yüklenecek.', 9000, 'kotu');
-        yazilan++;
+        // Sunucu reddetti (çoğunlukla başkası bu arada değiştirdi). Değişiklik SİLİNMEZ ve "yazıldı" sayılmaz:
+        // kayıt 'cakisma' durumunda cihazda kalır; kullanıcı bildirime basarsa kendi değişikliğini bilerek yeniden gönderir.
+        reddedilen++;
+        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'cakisma' } : x) }));
+        this.duyur(a.code + ' değişikliği sunucuya yazılamadı: ' + ((r && r.err) || 'sunucu reddetti')
+          + ' Değişikliğiniz bu cihazda duruyor. Sunucudakinin üzerine yazmak için bu bildirime basın.', 15000, 'kotu',
+          () => {
+            this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum, sync: 'pending' } : x) }),
+              () => this.kuyrukGonder());
+          });
       }
     }
     if (yazilan) await this.veriYenile(true);
-    this._gonderiyor = false;
+    } finally { this._gonderiyor = false; }
+    if (reddedilen) return yazilan;
     if (yazilan) {
       this.duyur(yazilan + ' bekleyen kayıt sunucuya yazıldı — kuyruk boşaltıldı.'
         + (kilitli ? ` ${kilitli} kayıt başka ilçede olduğu için gönderilemedi.` : ''), 6000, 'iyi',
@@ -170,9 +179,11 @@
     }
     // Gönderilmemiş (çevrimdışı yapılmış) tesis değişiklikleri sunucudaki eski hâliyle ezilmez
     const yerelBek = new Map([...(this._anlikBekleyen || []),
-      ...(this.state.assets || []).filter(x => x && x.dbId != null && x.sync === 'pending')].map(x => [x.dbId, x]));
+      ...(this.state.assets || []).filter(x => x && x.dbId != null && (x.sync === 'pending' || x.sync === 'cakisma'))].map(x => [x.dbId, x]));
     this._anlikBekleyen = [];
-    const assets = (t.data || []).map(M.tesisSuret).map(x => yerelBek.get(x.dbId) ? { ...yerelBek.get(x.dbId), surum: x.surum } : x);
+    // Güvenlik (2026-12): yerel değişikliğin dayandığı sürüm KORUNUR (eskiden sunucu sürümüyle eziliyordu ve
+    // sürüm denetimi hiç devreye girmiyordu). Sunucudaki sürüm ayrıca tutulur; çakışmada kullanıcı seçer.
+    const assets = (t.data || []).map(M.tesisSuret).map(x => yerelBek.get(x.dbId) ? { ...yerelBek.get(x.dbId), sunucuSurum: x.surum } : x);
     // Sunucuya henüz yazılmamış (pending) arızalar korunur: yenisi listeye
     // eklenir, değiştirilmişi sunucudaki eski hâlinin yerine geçer
     const bekleyenF = (this.state.faults || []).filter(f => f.sync === 'pending');

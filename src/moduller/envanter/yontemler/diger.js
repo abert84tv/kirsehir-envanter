@@ -75,7 +75,7 @@
       pompaMarka: 'Pompa markası', pompaModel: 'Pompa modeli', motorSeri: 'Motor seri no',
       kalkis: 'Kalkış tipi', kolon: 'Kolon borusu', pano: 'Pano tipi', trafoTipi: 'Trafo tipi',
       malzeme: 'Malzeme', kuyuLog: 'Kuyu logu', filtre: 'Filtre aralıkları', cakil: 'Çakıl zarfı',
-      suAnaliz: 'Su analizi', sondajFirma: 'Sondaj firması', ruhsat: 'DSİ ruhsat',
+      suAnaliz: 'Su analizi', sondajFirma: 'Sondaj firması',
       klorCihaz: 'Klorlama cihazı', seviyeSensor: 'Seviye sensörü', kapak: 'Kapak durumu',
       yedekPompa: 'Yedek pompa', inverter: 'İnvertör', baglanti: 'Bağlantı', rf: 'RF haberleşme',
       kot: 'Kuyu başı kotu', terfiCap: 'Terfi hattı çapı', sigorta: 'Sigorta', brans: 'Branşman'

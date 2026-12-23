@@ -134,7 +134,7 @@
     try {
       localStorage.setItem('ks-users', JSON.stringify(n.map(u => ({
         id: u.id, name: u.name, user: u.user, role: u.role, crew: u.crew || null,
-        pw: u.pw, tel: u.tel || '', unvan: u.unvan || '', bolge: u.bolge || '',
+        tel: u.tel || '', unvan: u.unvan || '', bolge: u.bolge || '',
         aktif: u.aktif !== false, mustChange: !!u.mustChange, eklendi: u.eklendi || null,
         sayfalar: u.sayfalar || null, istisna: u.istisna || null
       }))));
@@ -170,7 +170,9 @@
   // "Beni hatırla" aynı şekilde davranır.
   girisKaydet(user, pw) {
     try {
-      if (this.state.remember && user && pw) localStorage.setItem(SES_KEY, JSON.stringify({ user, pw }));
+      // Güvenlik (2026-12): şifre cihaza HİÇ yazılmaz. Oturum, sunucunun verdiği anahtarla (ks-oturum) sürer;
+      // "Beni hatırla" yalnız kullanıcı adını saklar.
+      if (this.state.remember && user) localStorage.setItem(SES_KEY, JSON.stringify({ user }));
       else localStorage.removeItem(SES_KEY);
     } catch (e) { /* depolama kapalı */ }
   }

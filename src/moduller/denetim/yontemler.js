@@ -158,18 +158,21 @@
     return kayit;
   }
   // Çöp kutusu sunucudan gelir: silinen kayıt ve fotoğraf orada durur.
-  // Her yenilemede süresi geçenler (30 gün) kalıcı silinir.
+  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi artık girişte/yenilemede KENDİLİĞİNDEN yapılmaz;
+  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) çalışır.
+  async copSuresiDolanlariSil() {
+    const M = this._sb;
+    if (!M || !M.tokenOku() || !M.copTemizle || !this.yetkiVar(this.state.session, 'sil')) return;
+    if (!window.confirm('Çöp kutusunda 30 günü dolan bütün kayıt ve fotoğraflar kalıcı silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
+    const t = await M.copTemizle();
+    if (t && t.ok && t.data) this.duyur(`${t.data.tesis} kayıt ve ${t.data.foto} fotoğraf kalıcı silindi.`, 6000, 'bilgi');
+    else this.duyur('Silinemedi: ' + ((t && t.err) || 'bağlantı yok'), 6000, 'kotu');
+    await this.copYenile();
+  }
   async copYenile() {
     const M = this._sb;
     if (!M || !M.tokenOku()) return;
     try {
-      if (M.copTemizle && this.yetkiVar(this.state.session, 'sil')) {
-        const t = await M.copTemizle();
-        if (t && t.ok && t.data && (t.data.tesis || t.data.foto)) {
-          this.duyur(`Çöp kutusunda 30 günü dolan ${t.data.tesis} kayıt ve ${t.data.foto} fotoğraf kalıcı silindi.`, 6000, 'bilgi',
-            () => this.setState({ tab: 'cop' }));
-        }
-      }
       const [k, f] = await Promise.all([
         M.copListesi ? M.copListesi() : { ok: false },
         M.fotoCopListesi ? M.fotoCopListesi() : { ok: false }

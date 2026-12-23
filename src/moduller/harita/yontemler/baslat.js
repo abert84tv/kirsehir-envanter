@@ -1,5 +1,8 @@
   baslatMesajlar() {
     this._msg = e => {
+      // Güvenlik (2026-12): yalnız aynı siteden ve bu sayfanın kendi harita çerçevelerinden gelen mesaj işlenir
+      if (e.origin !== location.origin) return;
+      if (!e.source || e.source === window || ![...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return;
       const d = e.data || {};
       if (d.ks === 'ready') { this._haritaHazir = true; this._hatImza = null; this._haritaAssets = null; this._haritaFaults = null; this.pushMap(); }
       // Haritanın kendi hata şeridi gösterildi: denetim izine de yazılır (kullanıcı "harita gelmiyor" derse nedeni görülür)

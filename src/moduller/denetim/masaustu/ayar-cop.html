@@ -2,6 +2,9 @@
 <div style="padding:16px 20px">
 <div style="font:600 11px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.acc }};margin-bottom:6px">Çöp kutusu</div>
 <div style="font:400 12.5px/1.5 var(--font-body);color:{{ ui.mut }};max-width:760px">{{ trash.not }}</div>
+<sc-if value="{{ trash.suresiDolanVar }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ trash.suresiDolanSil }}" title="30 günü dolan öğeleri onay sorarak kalıcı siler" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;margin-right:8px;border-radius:10px;border:1px solid {{ ui.rule }};color:{{ ui.fg }};font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;padding:12px 15px;display:inline-flex;align-items:center">Süresi dolanları sil</button>
+</sc-if>
 <sc-if value="{{ trash.topluVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ trash.toplu }}" title="Çöp kutusundaki bütün öğeleri veritabanından tamamen siler" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;border-radius:10px;border:1px solid var(--color-accent);color:{{ ui.acc }};font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;padding:12px 15px;display:inline-flex;align-items:center" style-hover="background:var(--color-accent);color:#fff">{{ trash.topluEtiket }}</button>
 </sc-if>

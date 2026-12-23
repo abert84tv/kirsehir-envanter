@@ -8,7 +8,7 @@
         remember: s.remember,
         rememberMark: s.remember ? '■' : '□',
         toggleRemember: () => this.setState({ remember: !this.state.remember }),
-        rememberNote: s.remember ? 'Bu cihazda saklanır, tekrar yazmanıza gerek kalmaz.' : 'Hiçbir şey saklanmaz.',
+        rememberNote: s.remember ? 'Yalnız kullanıcı adınız bu cihazda hatırlanır; şifre saklanmaz.' : 'Hiçbir şey saklanmaz.',
         dolu: false,
         temizle: () => this.setState({ loginUser: '', loginPw: '', loginErr: '', remember: false })
       },

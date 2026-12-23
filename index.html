@@ -3484,6 +3484,9 @@ Malzeme istekleri
 <div style="padding:16px 20px">
 <div style="font:600 11px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.acc }};margin-bottom:6px">Çöp kutusu</div>
 <div style="font:400 12.5px/1.5 var(--font-body);color:{{ ui.mut }};max-width:760px">{{ trash.not }}</div>
+<sc-if value="{{ trash.suresiDolanVar }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ trash.suresiDolanSil }}" title="30 günü dolan öğeleri onay sorarak kalıcı siler" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;margin-right:8px;border-radius:10px;border:1px solid {{ ui.rule }};color:{{ ui.fg }};font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;padding:12px 15px;display:inline-flex;align-items:center">Süresi dolanları sil</button>
+</sc-if>
 <sc-if value="{{ trash.topluVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ trash.toplu }}" title="Çöp kutusundaki bütün öğeleri veritabanından tamamen siler" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:12px;border-radius:10px;border:1px solid var(--color-accent);color:{{ ui.acc }};font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;padding:12px 15px;display:inline-flex;align-items:center" style-hover="background:var(--color-accent);color:#fff">{{ trash.topluEtiket }}</button>
 </sc-if>
@@ -8516,6 +8519,9 @@ Malzeme istekleri
 <div style="padding:13px 14px;border-bottom:1px solid {{ ui.rule }}">
 <div style="font:600 10.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.acc }};margin-bottom:7px">Çöp kutusu</div>
 <div style="font:400 12px/1.5 var(--font-body);color:{{ ui.mut }}">{{ trash.not }}</div>
+<sc-if value="{{ trash.suresiDolanVar }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ trash.suresiDolanSil }}" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;text-align:center;margin-top:10px;border-radius:10px;border:1px solid {{ ui.rule }};color:{{ ui.fg }};font:600 12px/1 var(--font-body);letter-spacing:-.01em;min-height:48px;display:flex;align-items:center;justify-content:center">Süresi dolanları sil</button>
+</sc-if>
 <sc-if value="{{ trash.topluVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ trash.toplu }}" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;text-align:center;margin-top:10px;border-radius:10px;border:1px solid var(--color-accent);color:{{ ui.acc }};font:600 12px/1 var(--font-body);letter-spacing:-.01em;min-height:48px;display:flex;align-items:center;justify-content:center">{{ trash.topluEtiket }}</button>
 </sc-if>
@@ -10916,7 +10922,7 @@ const ISTISNA_DISI = ['sil', 'admin', 'gor'];
 const SAYFA_ADLARI = { harita: 'Harita', profil: 'Hat kesiti', envanter: 'Liste', ozet: 'Özet', ayarlar: 'Ayarlar', denetim: 'Denetim izi', cop: 'Çöp kutusu', yerlesim: 'Köy listesi', aktarim: 'Aktarım', isPanosu: 'İş panosu', ekipPano: 'Ekipler', ambar: 'Stok', arac: 'Araç', telemetri: 'Telemetri', bakim: 'Bakım', gunluk: 'Bana atanan', islem: 'İşlem' };
 const sayfaAdi = tab => SAYFA_ADLARI[tab] || 'Geri';
 
-const SURUM = '2026.10.24-223';
+const SURUM = '2026.12.23-224';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';
@@ -10960,7 +10966,7 @@ const benzerlik = (a, b) => {
 const ALANLAR = {
   kuyu: [
     ['Kuyu ve ölçüm', [['year', 'Yapım (sondaj) yılı', '', 'sayi'], ['derinlik', 'Kuyu derinliği', 'm', 'sayi'], ['pompaD', 'Pompa / montaj derinliği', 'm', 'sayi'], ['cap', 'Kuyu çapı', 'mm', 'sayi'], ['statik', 'Statik seviye', 'm', 'sayi'], ['dinamik', 'Dinamik seviye', 'm', 'sayi'], ['debi', 'Debi', 'L/s', 'sayi'], ['kolon', 'Kolon borusu', '', 'metin'], ['kolonCap', 'Kolon borusu çapı', 'mm', 'sayi'], ['rf', 'RF haberleşme', '', 'metin']]],
-    ['Belge ve sondaj', [['ruhsat', 'DSİ ruhsat / izin no', '', 'metin'], ['sondajFirma', 'Sondaj firması', '', 'metin'], ['sondajTarih', 'Sondaj tarihi', '', 'tarih'], ['kot', 'Kuyu başı kotu', 'm', 'sayi'], ['kuyuLog', 'Kuyu logu', '', 'uzun'], ['filtre', 'Filtre aralıkları', '', 'metin'], ['cakil', 'Çakıl zarfı / şap', '', 'metin']]],
+    ['Sondaj', [['sondajFirma', 'Sondaj firması', '', 'metin'], ['sondajTarih', 'Sondaj tarihi', '', 'tarih'], ['kot', 'Kuyu başı kotu', 'm', 'sayi'], ['kuyuLog', 'Kuyu logu', '', 'uzun'], ['filtre', 'Filtre aralıkları', '', 'metin'], ['cakil', 'Çakıl zarfı / şap', '', 'metin']]],
     ['Su kalitesi', [['suAnaliz', 'Su analizi sonucu', '', 'metin'], ['suAnalizTarih', 'Analiz tarihi', '', 'tarih'], ['klorDeger', 'Klor ölçümü', 'mg/L', 'metin']]],
     ['Pompa ve elektrik', [['pompaMarka', 'Pompa markası', '', 'metin'], ['pompaModel', 'Pompa modeli', '', 'metin'], ['kademe', 'Kademe', '', 'metin'], ['motor', 'Pompa gücü', 'kW', 'sayi'], ['motorSeri', 'Motor seri no', '', 'metin'], ['montajTarih', 'Montaj tarihi', '', 'tarih'], ['kablo', 'Motor kablosu', 'mm²', 'sayi'], ['kalkis', 'Kalkış tipi', '', 'metin'], ['termik', 'Termik ayar değeri', 'A', 'metin'], ['akim', 'Ölçülen akım', 'A', 'metin'], ['isletmeSaat', 'İşletme saati', 'saat', 'sayi'], ['sayac', 'Sayaç değeri', 'kWh', 'metin'], ['yedekPompa', 'Yedek pompa', '', 'metin'], ['pompaHesap', 'Pompa hesabı', '', 'metin']]],
     ['Bakım', [['bakim', 'Son bakım', '', 'tarih']]]
@@ -10992,7 +10998,7 @@ class Component extends DCLogic {
     data: null, device: 'desktop', deviceMode: 'auto',
     theme: (() => { try { return localStorage.getItem('ks-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } })(),
     offline: false,
-    session: null, loginUser: '', loginPw: '', loginErr: '', remember: true, autoLogin: false,
+    session: null, loginUser: '', loginPw: '', loginErr: '', remember: false, autoLogin: false,
     // Açılışta kayıtlı oturum anahtarı doğrulanana kadar true — bu süreçte
     // giriş ekranı yerine kısa bir yükleniyor ekranı gösterilir, "kurumsal
     // giriş" mantığı: geçerli oturum varsa giriş ekranı hiç görünmez.
@@ -13627,18 +13633,21 @@ class Component extends DCLogic {
     return kayit;
   }
   // Çöp kutusu sunucudan gelir: silinen kayıt ve fotoğraf orada durur.
-  // Her yenilemede süresi geçenler (30 gün) kalıcı silinir.
+  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi artık girişte/yenilemede KENDİLİĞİNDEN yapılmaz;
+  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) çalışır.
+  async copSuresiDolanlariSil() {
+    const M = this._sb;
+    if (!M || !M.tokenOku() || !M.copTemizle || !this.yetkiVar(this.state.session, 'sil')) return;
+    if (!window.confirm('Çöp kutusunda 30 günü dolan bütün kayıt ve fotoğraflar kalıcı silinecek. Bu işlem geri alınamaz. Devam edilsin mi?')) return;
+    const t = await M.copTemizle();
+    if (t && t.ok && t.data) this.duyur(`${t.data.tesis} kayıt ve ${t.data.foto} fotoğraf kalıcı silindi.`, 6000, 'bilgi');
+    else this.duyur('Silinemedi: ' + ((t && t.err) || 'bağlantı yok'), 6000, 'kotu');
+    await this.copYenile();
+  }
   async copYenile() {
     const M = this._sb;
     if (!M || !M.tokenOku()) return;
     try {
-      if (M.copTemizle && this.yetkiVar(this.state.session, 'sil')) {
-        const t = await M.copTemizle();
-        if (t && t.ok && t.data && (t.data.tesis || t.data.foto)) {
-          this.duyur(`Çöp kutusunda 30 günü dolan ${t.data.tesis} kayıt ve ${t.data.foto} fotoğraf kalıcı silindi.`, 6000, 'bilgi',
-            () => this.setState({ tab: 'cop' }));
-        }
-      }
       const [k, f] = await Promise.all([
         M.copListesi ? M.copListesi() : { ok: false },
         M.fotoCopListesi ? M.fotoCopListesi() : { ok: false }
@@ -13963,7 +13972,7 @@ class Component extends DCLogic {
       pompaMarka: 'Pompa markası', pompaModel: 'Pompa modeli', motorSeri: 'Motor seri no',
       kalkis: 'Kalkış tipi', kolon: 'Kolon borusu', pano: 'Pano tipi', trafoTipi: 'Trafo tipi',
       malzeme: 'Malzeme', kuyuLog: 'Kuyu logu', filtre: 'Filtre aralıkları', cakil: 'Çakıl zarfı',
-      suAnaliz: 'Su analizi', sondajFirma: 'Sondaj firması', ruhsat: 'DSİ ruhsat',
+      suAnaliz: 'Su analizi', sondajFirma: 'Sondaj firması',
       klorCihaz: 'Klorlama cihazı', seviyeSensor: 'Seviye sensörü', kapak: 'Kapak durumu',
       yedekPompa: 'Yedek pompa', inverter: 'İnvertör', baglanti: 'Bağlantı', rf: 'RF haberleşme',
       kot: 'Kuyu başı kotu', terfiCap: 'Terfi hattı çapı', sigorta: 'Sigorta', brans: 'Branşman'
@@ -14813,7 +14822,9 @@ class Component extends DCLogic {
     const duzenlenen = (this.state.assets || []).filter(a => a && a.dbId != null && a.sync === 'pending');
     if (!bekleyen.length && !duzenlenen.length) return 0;
     this._gonderiyor = true;
-    let yazilan = 0, kilitli = 0, hata = '', kes = false;
+    let yazilan = 0, kilitli = 0, hata = '', kes = false, reddedilen = 0;
+    // Güvenlik (2026-12): bir hata olsa bile gönderim kilidi her durumda açılır (try/finally)
+    try {
     for (const a of bekleyen) {
       if (!this.yazabilir(a)) { kilitli++; continue; }
       let r;
@@ -14839,14 +14850,21 @@ class Component extends DCLogic {
       } else if (r && r.cevrimdisi) {
         break;
       } else {
-        // Sunucu reddetti (başkası bu arada değiştirmiş olabilir): sonsuz denemeye girmez, kullanıcıya söylenir
-        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }));
-        this.duyur(a.code + ' değişikliği gönderilemedi: ' + ((r && r.err) || 'sunucu reddetti') + ' Sunucudaki güncel hâli yüklenecek.', 9000, 'kotu');
-        yazilan++;
+        // Sunucu reddetti (çoğunlukla başkası bu arada değiştirdi). Değişiklik SİLİNMEZ ve "yazıldı" sayılmaz:
+        // kayıt 'cakisma' durumunda cihazda kalır; kullanıcı bildirime basarsa kendi değişikliğini bilerek yeniden gönderir.
+        reddedilen++;
+        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'cakisma' } : x) }));
+        this.duyur(a.code + ' değişikliği sunucuya yazılamadı: ' + ((r && r.err) || 'sunucu reddetti')
+          + ' Değişikliğiniz bu cihazda duruyor. Sunucudakinin üzerine yazmak için bu bildirime basın.', 15000, 'kotu',
+          () => {
+            this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum, sync: 'pending' } : x) }),
+              () => this.kuyrukGonder());
+          });
       }
     }
     if (yazilan) await this.veriYenile(true);
-    this._gonderiyor = false;
+    } finally { this._gonderiyor = false; }
+    if (reddedilen) return yazilan;
     if (yazilan) {
       this.duyur(yazilan + ' bekleyen kayıt sunucuya yazıldı — kuyruk boşaltıldı.'
         + (kilitli ? ` ${kilitli} kayıt başka ilçede olduğu için gönderilemedi.` : ''), 6000, 'iyi',
@@ -14926,9 +14944,11 @@ class Component extends DCLogic {
     }
     // Gönderilmemiş (çevrimdışı yapılmış) tesis değişiklikleri sunucudaki eski hâliyle ezilmez
     const yerelBek = new Map([...(this._anlikBekleyen || []),
-      ...(this.state.assets || []).filter(x => x && x.dbId != null && x.sync === 'pending')].map(x => [x.dbId, x]));
+      ...(this.state.assets || []).filter(x => x && x.dbId != null && (x.sync === 'pending' || x.sync === 'cakisma'))].map(x => [x.dbId, x]));
     this._anlikBekleyen = [];
-    const assets = (t.data || []).map(M.tesisSuret).map(x => yerelBek.get(x.dbId) ? { ...yerelBek.get(x.dbId), surum: x.surum } : x);
+    // Güvenlik (2026-12): yerel değişikliğin dayandığı sürüm KORUNUR (eskiden sunucu sürümüyle eziliyordu ve
+    // sürüm denetimi hiç devreye girmiyordu). Sunucudaki sürüm ayrıca tutulur; çakışmada kullanıcı seçer.
+    const assets = (t.data || []).map(M.tesisSuret).map(x => yerelBek.get(x.dbId) ? { ...yerelBek.get(x.dbId), sunucuSurum: x.surum } : x);
     // Sunucuya henüz yazılmamış (pending) arızalar korunur: yenisi listeye
     // eklenir, değiştirilmişi sunucudaki eski hâlinin yerine geçer
     const bekleyenF = (this.state.faults || []).filter(f => f.sync === 'pending');
@@ -15391,6 +15411,9 @@ class Component extends DCLogic {
   }
   baslatMesajlar() {
     this._msg = e => {
+      // Güvenlik (2026-12): yalnız aynı siteden ve bu sayfanın kendi harita çerçevelerinden gelen mesaj işlenir
+      if (e.origin !== location.origin) return;
+      if (!e.source || e.source === window || ![...document.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return;
       const d = e.data || {};
       if (d.ks === 'ready') { this._haritaHazir = true; this._hatImza = null; this._haritaAssets = null; this._haritaFaults = null; this.pushMap(); }
       // Haritanın kendi hata şeridi gösterildi: denetim izine de yazılır (kullanıcı "harita gelmiyor" derse nedeni görülür)
@@ -15805,7 +15828,7 @@ class Component extends DCLogic {
     try {
       localStorage.setItem('ks-users', JSON.stringify(n.map(u => ({
         id: u.id, name: u.name, user: u.user, role: u.role, crew: u.crew || null,
-        pw: u.pw, tel: u.tel || '', unvan: u.unvan || '', bolge: u.bolge || '',
+        tel: u.tel || '', unvan: u.unvan || '', bolge: u.bolge || '',
         aktif: u.aktif !== false, mustChange: !!u.mustChange, eklendi: u.eklendi || null,
         sayfalar: u.sayfalar || null, istisna: u.istisna || null
       }))));
@@ -15841,7 +15864,9 @@ class Component extends DCLogic {
   // "Beni hatırla" aynı şekilde davranır.
   girisKaydet(user, pw) {
     try {
-      if (this.state.remember && user && pw) localStorage.setItem(SES_KEY, JSON.stringify({ user, pw }));
+      // Güvenlik (2026-12): şifre cihaza HİÇ yazılmaz. Oturum, sunucunun verdiği anahtarla (ks-oturum) sürer;
+      // "Beni hatırla" yalnız kullanıcı adını saklar.
+      if (this.state.remember && user) localStorage.setItem(SES_KEY, JSON.stringify({ user }));
       else localStorage.removeItem(SES_KEY);
     } catch (e) { /* depolama kapalı */ }
   }
@@ -16038,7 +16063,17 @@ class Component extends DCLogic {
       const raw = localStorage.getItem(SES_KEY);
       if (raw) {
         const sv = JSON.parse(raw);
-        if (sv && sv.user) this.setState({ loginUser: sv.user, loginPw: sv.pw || '', remember: true });
+        if (sv && sv.user) {
+          // Eski sürümlerin sakladığı şifre silinir; yalnız kullanıcı adı kalır
+          if (sv.pw) localStorage.setItem(SES_KEY, JSON.stringify({ user: sv.user }));
+          this.setState({ loginUser: sv.user, loginPw: '', remember: true });
+        }
+      }
+      // Eski sürümün kullanıcı listesinde kalmış şifreler temizlenir
+      const ul = localStorage.getItem('ks-users');
+      if (ul && /"pw"/.test(ul)) {
+        const temiz = (JSON.parse(ul) || []).map(({ pw, ...u }) => u);
+        localStorage.setItem('ks-users', JSON.stringify(temiz));
       }
     } catch (e) { /* depolama kapalı veya bozuk kayıt */ }
   }
@@ -16364,8 +16399,8 @@ class Component extends DCLogic {
       ['Yapım (sondaj) yılı', f(sel.year), 1], ['Kuyu derinliği', u(d.derinlik, 'm')], ['Pompa derinliği', u(d.pompaD, 'm')],
       ['Kuyu çapı', u(d.cap, 'mm')], ['Statik seviye', u(d.statik, 'm')], ['Dinamik seviye', u(d.dinamik, 'm')],
       ['Debi', u(d.debi, 'L/s')], ['Kolon borusu', d.kolon ? `${d.kolon} · Ø${d.kolonCap}` : '—'], ['RF haberleşme', f(d.rf)],
-      hd('Belge ve sondaj'),
-      ['DSİ ruhsat / izin no', f(d.ruhsat)], ['Sondaj firması', f(d.sondajFirma)], ['Sondaj tarihi', f(d.sondajTarih)],
+      hd('Sondaj'),
+      ['Sondaj firması', f(d.sondajFirma)], ['Sondaj tarihi', f(d.sondajTarih)],
       ['Kuyu başı kotu', f(d.kot)], ['Kuyu logu', f(d.kuyuLog)], ['Filtre aralıkları', f(d.filtre)],
       ['Çakıl zarfı / şap', f(d.cakil)],
       hd('Su kalitesi'),
@@ -21074,6 +21109,8 @@ class Component extends DCLogic {
           bos: rows.length === 0,
           // Toplu kalıcı silme — yüzlerce kaydı tek tek onaylamamak için
           topluVar: yonetici && kaliciAday.length > 1,
+          suresiDolanVar: yonetici && (s.cop || []).some(r => r.yazilabilir && r.kalan != null && r.kalan <= 0),
+          suresiDolanSil: () => this.copSuresiDolanlariSil(),
           topluEtiket: 'Hepsini kalıcı sil — ' + kaliciAday.length,
           toplu: () => {
             const M = this._sb;
@@ -21082,8 +21119,8 @@ class Component extends DCLogic {
             this.copBosalt(kaliciAday);
           },
           not: rows.length
-            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden kalıcı silinir; Yönetici ve Müdür süreyi beklemeden “Kalıcı sil” ile kesin silebilir.`
-            : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre sonunda kendiliğinden kalıcı silinir.'
+            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler.`
+            : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre dolunca yalnız onaylı silmeyle kalkar.'
         };
       })(),
       kvkkEkran: (() => {
@@ -22742,7 +22779,7 @@ class Component extends DCLogic {
         remember: s.remember,
         rememberMark: s.remember ? '■' : '□',
         toggleRemember: () => this.setState({ remember: !this.state.remember }),
-        rememberNote: s.remember ? 'Bu cihazda saklanır, tekrar yazmanıza gerek kalmaz.' : 'Hiçbir şey saklanmaz.',
+        rememberNote: s.remember ? 'Yalnız kullanıcı adınız bu cihazda hatırlanır; şifre saklanmaz.' : 'Hiçbir şey saklanmaz.',
         dolu: false,
         temizle: () => this.setState({ loginUser: '', loginPw: '', loginErr: '', remember: false })
       },

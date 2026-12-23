@@ -2,7 +2,7 @@
     data: null, device: 'desktop', deviceMode: 'auto',
     theme: (() => { try { return localStorage.getItem('ks-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } })(),
     offline: false,
-    session: null, loginUser: '', loginPw: '', loginErr: '', remember: true, autoLogin: false,
+    session: null, loginUser: '', loginPw: '', loginErr: '', remember: false, autoLogin: false,
     // Açılışta kayıtlı oturum anahtarı doğrulanana kadar true — bu süreçte
     // giriş ekranı yerine kısa bir yükleniyor ekranı gösterilir, "kurumsal
     // giriş" mantığı: geçerli oturum varsa giriş ekranı hiç görünmez.

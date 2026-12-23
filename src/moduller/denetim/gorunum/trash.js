@@ -73,6 +73,8 @@
           bos: rows.length === 0,
           // Toplu kalıcı silme — yüzlerce kaydı tek tek onaylamamak için
           topluVar: yonetici && kaliciAday.length > 1,
+          suresiDolanVar: yonetici && (s.cop || []).some(r => r.yazilabilir && r.kalan != null && r.kalan <= 0),
+          suresiDolanSil: () => this.copSuresiDolanlariSil(),
           topluEtiket: 'Hepsini kalıcı sil — ' + kaliciAday.length,
           toplu: () => {
             const M = this._sb;
@@ -81,7 +83,7 @@
             this.copBosalt(kaliciAday);
           },
           not: rows.length
-            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden kalıcı silinir; Yönetici ve Müdür süreyi beklemeden “Kalıcı sil” ile kesin silebilir.`
-            : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre sonunda kendiliğinden kalıcı silinir.'
+            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler.`
+            : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre dolunca yalnız onaylı silmeyle kalkar.'
         };
       })(),

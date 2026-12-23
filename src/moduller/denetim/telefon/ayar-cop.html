@@ -2,6 +2,9 @@
 <div style="padding:13px 14px;border-bottom:1px solid {{ ui.rule }}">
 <div style="font:600 10.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.acc }};margin-bottom:7px">Çöp kutusu</div>
 <div style="font:400 12px/1.5 var(--font-body);color:{{ ui.mut }}">{{ trash.not }}</div>
+<sc-if value="{{ trash.suresiDolanVar }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ trash.suresiDolanSil }}" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;text-align:center;margin-top:10px;border-radius:10px;border:1px solid {{ ui.rule }};color:{{ ui.fg }};font:600 12px/1 var(--font-body);letter-spacing:-.01em;min-height:48px;display:flex;align-items:center;justify-content:center">Süresi dolanları sil</button>
+</sc-if>
 <sc-if value="{{ trash.topluVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ trash.toplu }}" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;text-align:center;margin-top:10px;border-radius:10px;border:1px solid var(--color-accent);color:{{ ui.acc }};font:600 12px/1 var(--font-body);letter-spacing:-.01em;min-height:48px;display:flex;align-items:center;justify-content:center">{{ trash.topluEtiket }}</button>
 </sc-if>

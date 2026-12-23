@@ -246,7 +246,7 @@ export function katmanKur(map, o) {
       if (!f || !f.nokta || !konumGecerli(f.nokta.lat, f.nokta.lon) || KAPALI.includes(f.status)) continue;
       const yer = f.koy ? f.koy + (f.district ? ' · ' + f.district : '') : (f.district || '');
       L.circleMarker([f.nokta.lat, f.nokta.lon], { radius: 9, color: '#fff', weight: 2.5, fillColor: '#d70015', fillOpacity: .95 })
-        .bindPopup(`<b>${f.no || 'Arıza'}</b><br>${f.type || ''}<br>${yer}` +
+        .bindPopup(`<b>${kacis(f.no || 'Arıza')}</b><br>${kacis(f.type || '')}<br>${kacis(yer)}` +
           `<br><i>Arıza noktası${f.noktaDogruluk != null ? ' · ±' + f.noktaDogruluk + ' m' : ''}</i>`)
         .on('click', () => o.arizaAc(f))
         .addTo(noktaLayer);

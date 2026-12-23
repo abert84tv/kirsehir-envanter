@@ -136,7 +136,7 @@
               this.vSave(v, hgm.lat, hgm.lon, false);
               this.flyTo(hgm.lat, hgm.lon, 15);
               this.toMap({ ks: 'go', lat: hgm.lat, lon: hgm.lon, label: `${v} · ${d.name}` });
-              this.setState({ query: '', tab: 'harita', vFix: this.vOnayli(v) ? null : { name: v, district: d.name, from: 'HGM yerleşim listesi', lat: hgm.lat, lon: hgm.lon } });
+              this.setState({ query: '', tab: 'harita', vFix: null }); // HGM listesi güvenilir: "bu köy mü?" diye sorulmaz
             }
           : () => this.gotoVillage(v, d)
       })).concat(s.assets.filter(a => norm(a.code).includes(qn)).slice(0, 3).map(a => ({

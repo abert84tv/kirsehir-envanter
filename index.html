@@ -10922,7 +10922,7 @@ const ISTISNA_DISI = ['sil', 'admin', 'gor'];
 const SAYFA_ADLARI = { harita: 'Harita', profil: 'Hat kesiti', envanter: 'Liste', ozet: 'Özet', ayarlar: 'Ayarlar', denetim: 'Denetim izi', cop: 'Çöp kutusu', yerlesim: 'Köy listesi', aktarim: 'Aktarım', isPanosu: 'İş panosu', ekipPano: 'Ekipler', ambar: 'Stok', arac: 'Araç', telemetri: 'Telemetri', bakim: 'Bakım', gunluk: 'Bana atanan', islem: 'İşlem' };
 const sayfaAdi = tab => SAYFA_ADLARI[tab] || 'Geri';
 
-const SURUM = '2026.12.23-224';
+const SURUM = '2026.12.23-225';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';
@@ -17014,11 +17014,9 @@ class Component extends DCLogic {
     if (saved) {
       this.flyTo(saved.lat, saved.lon, 15);
       this.toMap({ ks: 'go', lat: saved.lat, lon: saved.lon, label: `${name} · ${d.name}` });
-      // Konum daha önce onaylanmış ya da elle işaretlenmişse soru sorulmaz
-      this.setState({ vFix: this.vOnayli(name) ? null : {
-        name, district: d.name, lat: saved.lat, lon: saved.lon,
-        from: this.vSrc(saved)
-      } });
+      // Kayıtlı konumda soru sorulmaz (kullanıcı her aramada "bu köy mü?" sorusundan bıkmıştı).
+      // Yanlışsa Ayarlar › Köy konumları'ndan düzeltilir.
+      this.setState({ vFix: null });
       return;
     }
     // gömülü HGM listesi: internet gerekmez, kayıt ortalamasından daha kesindir
@@ -17027,7 +17025,8 @@ class Component extends DCLogic {
       this.vSave(g.name, g.lat, g.lon, false);
       this.flyTo(g.lat, g.lon, 15);
       this.toMap({ ks: 'go', lat: g.lat, lon: g.lon, label: `${name} · ${d.name}` });
-      this.setState({ vFix: this.vOnayli(name) ? null : { name, district: d.name, from: 'HGM yerleşim listesi', lat: g.lat, lon: g.lon } });
+      // HGM resmî listesi güvenilir kaynak: soru sorulmaz
+      this.setState({ vFix: null });
       return;
     }
     const own = this.state.assets.filter(a => a.village === name);
@@ -18115,7 +18114,7 @@ class Component extends DCLogic {
               this.vSave(v, hgm.lat, hgm.lon, false);
               this.flyTo(hgm.lat, hgm.lon, 15);
               this.toMap({ ks: 'go', lat: hgm.lat, lon: hgm.lon, label: `${v} · ${d.name}` });
-              this.setState({ query: '', tab: 'harita', vFix: this.vOnayli(v) ? null : { name: v, district: d.name, from: 'HGM yerleşim listesi', lat: hgm.lat, lon: hgm.lon } });
+              this.setState({ query: '', tab: 'harita', vFix: null }); // HGM listesi güvenilir: "bu köy mü?" diye sorulmaz
             }
           : () => this.gotoVillage(v, d)
       })).concat(s.assets.filter(a => norm(a.code).includes(qn)).slice(0, 3).map(a => ({

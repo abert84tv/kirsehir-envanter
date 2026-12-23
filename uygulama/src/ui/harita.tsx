@@ -90,7 +90,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const m = harita.current, k = katman.current; if (!m || !k || !odak) return;
     k.o.clearLayers();
     m.setView([odak.lat, odak.lon], odak.z || 14, { animate: !kucuk });
-    if (odak.etiket) L.marker([odak.lat, odak.lon]).bindTooltip(kacis(odak.etiket), { permanent: true, direction: 'top', offset: [-14, -14] }).addTo(k.o);
+    if (odak.etiket) L.marker([odak.lat, odak.lon], { icon: L.divIcon({ className: 'odak-isaret', html: '<span></span>', iconSize: [26, 26] }), keyboard: false, zIndexOffset: 600 }).bindTooltip(kacis(odak.etiket), { permanent: true, direction: 'top', offset: [0, -14] }).addTo(k.o);
   }, [odak?.lat, odak?.lon, odak?.etiket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={kap} className="harita-kap" role="application" aria-label={etiket} />;

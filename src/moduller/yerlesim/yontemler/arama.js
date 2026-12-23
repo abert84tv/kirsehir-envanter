@@ -118,11 +118,9 @@
     if (saved) {
       this.flyTo(saved.lat, saved.lon, 15);
       this.toMap({ ks: 'go', lat: saved.lat, lon: saved.lon, label: `${name} · ${d.name}` });
-      // Konum daha önce onaylanmış ya da elle işaretlenmişse soru sorulmaz
-      this.setState({ vFix: this.vOnayli(name) ? null : {
-        name, district: d.name, lat: saved.lat, lon: saved.lon,
-        from: this.vSrc(saved)
-      } });
+      // Kayıtlı konumda soru sorulmaz (kullanıcı her aramada "bu köy mü?" sorusundan bıkmıştı).
+      // Yanlışsa Ayarlar › Köy konumları'ndan düzeltilir.
+      this.setState({ vFix: null });
       return;
     }
     // gömülü HGM listesi: internet gerekmez, kayıt ortalamasından daha kesindir
@@ -131,7 +129,8 @@
       this.vSave(g.name, g.lat, g.lon, false);
       this.flyTo(g.lat, g.lon, 15);
       this.toMap({ ks: 'go', lat: g.lat, lon: g.lon, label: `${name} · ${d.name}` });
-      this.setState({ vFix: this.vOnayli(name) ? null : { name, district: d.name, from: 'HGM yerleşim listesi', lat: g.lat, lon: g.lon } });
+      // HGM resmî listesi güvenilir kaynak: soru sorulmaz
+      this.setState({ vFix: null });
       return;
     }
     const own = this.state.assets.filter(a => a.village === name);

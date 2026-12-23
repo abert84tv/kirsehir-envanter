@@ -420,3 +420,22 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .yetki-satir { display: flex; align-items: center; gap: var(--s-3); padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .yetki-satir > span { flex: 1; min-width: 180px; display: flex; flex-direction: column; font-size: var(--fs-sm); }
 .yetki-satir small { color: var(--fg-3); font-size: var(--fs-xs); }
+/* Genel arama: masaüstünde ortada pencere, telefonda tam ekran (alt sayfa kaymasın) */
+.palet { position: fixed; z-index: 801; left: 50%; top: 12vh; transform: translateX(-50%); width: min(640px, calc(100vw - 24px)); display: flex; flex-direction: column;
+  background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--sh-3); border: 1px solid var(--border); animation: olcekBelir var(--d) var(--ease); overflow: hidden; }
+.palet__liste { overflow-y: auto; max-height: min(60vh, 480px); padding: var(--s-2); }
+.palet__kapat { display: none; }
+@media (max-width: 899px) {
+  .palet { left: 0; right: 0; top: 0; bottom: 0; transform: none; width: 100%; border-radius: 0; border: 0; padding-top: var(--safe-t, 0px); animation: belir var(--d) var(--ease); }
+  .palet__liste { max-height: none; flex: 1; }
+  .palet__esc { display: none; }
+  .palet__kapat { display: inline-flex; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 550; padding: 8px 4px; min-height: 44px; cursor: pointer; }
+}
+.harita-koy-oneri { position: absolute; z-index: 500; top: 10px; left: 56px; width: min(300px, calc(100% - 70px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: 6px; display: flex; flex-direction: column; }
+.harita-koy-oneri > small { padding: 4px 8px; color: var(--fg-3); font-size: var(--fs-xs); font-weight: 600; }
+.harita-koy-oneri button { display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 9px 8px; border-radius: 8px; min-height: 40px; color: var(--fg-1); font: inherit; cursor: pointer; }
+.harita-koy-oneri button:hover, .harita-koy-oneri button:focus-visible { background: var(--surface-hover); }
+.harita-koy-oneri button small { color: var(--fg-3); }
+/* Aranan köyün yeri: resim dosyası gerektirmeyen iğne */
+.odak-isaret span { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); animation: yukselBelir var(--d-slow) var(--ease); }
+@media (max-width: 899px) { .palet > div:first-child { padding-top: 6px !important; } }

@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { MapPin } from 'lucide-react';
+import { koyAra, koyIndeksiYukle, type Koy } from '@/ortak/koyAra';
 import { Layers, Satellite, Map as MapIcon, AlertTriangle, Route } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { Harita as HaritaBilesen, type Zemin } from '@/ui/harita';
@@ -20,6 +23,11 @@ export default function Harita() {
   const [q, setQ] = useState('');
   const [zemin, setZemin] = useState<Zemin>(() => (localStorage.getItem('ks2-zemin') as Zemin) || 'sokak');
   const [lat] = useParam('lat'); const [lon] = useParam('lon'); const [ad] = useParam('ad');
+  const [, setArama] = useSearchParams();
+  const [koyler, setKoyler] = useState<Koy[]>([]);
+  useEffect(() => { if (q.trim().length >= 2 && !koyler.length) koyIndeksiYukle().then(setKoyler); }, [q, koyler.length]);
+  const koyOneri = useMemo(() => koyAra(koyler, q, 6).filter(k => k.lat != null), [koyler, q]);
+  const koyeGit = (k: Koy) => { setQ(''); setArama(p => { const y = new URLSearchParams(p); y.set('lat', String(k.lat)); y.set('lon', String(k.lon)); y.set('ad', `${k.ad}${k.ilce ? ' · ' + k.ilce : ''}`); y.delete('sec'); return y; }); };
   const acik = katman.split(',');
   const katmanDegis = (k: string) => setKatman((acik.includes(k) ? acik.filter(x => x !== k) : [...acik, k]).join(','));
   const turler = tur ? tur.split(',') as TesisTuru[] : TESIS_TURLERI;
@@ -48,6 +56,10 @@ export default function Harita() {
       ayrinti={secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} /> : null}>
       <div className="icerik-kart" style={{ position: 'relative' }}>
         <HaritaBilesen tesisler={gorunen} arizalar={acik.includes('ariza') ? acikAriza : []} hatlar={acik.includes('hat') ? hat.data || [] : []} secili={sec || null} sec={setSec} zemin={zemin} odak={odak} etiket="Tesis haritası" />
+        {koyOneri.length > 0 && <div className="harita-koy-oneri" role="listbox" aria-label="Uygun köyler">
+          <small>Köyler</small>
+          {koyOneri.map(k => <button key={k.ad + k.ilce} type="button" role="option" aria-selected={false} onClick={() => koyeGit(k)}><MapPin size={15} aria-hidden /><span><b>{k.ad}</b>{k.ilce && <small> · {k.ilce}</small>}</span></button>)}
+        </div>}
         <div className="harita-lejant" aria-hidden>
           <span><Layers size={14} /> {gorunen.length} tesis</span>
           {TESIS_TURLERI.filter(k => turler.includes(k)).map(k => <span key={k}><TurIsaret tur={k} />{TUR[k].ad}</span>)}

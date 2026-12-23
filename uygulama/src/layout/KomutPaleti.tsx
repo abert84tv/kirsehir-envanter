@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search, CornerDownLeft, MapPin, AlertTriangle } from 'lucide-react';
 import type { Sayfa } from './menu';
+import { koyAdresi, koyAra, koyIndeksiYukle, type Koy } from '@/ortak/koyAra';
 import { useVeri } from '@/data/sorgular';
 import { norm } from '@/lib/bicim';
 import { ARIZA_DURUM, TUR } from '@/lib/sabitler';
@@ -12,9 +13,9 @@ import { TurIsaret } from '@/ui/temel';
 type Sonuc = { id: string; grup: string; ad: string; alt?: string; ikon: React.ReactNode; git: string };
 export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: () => void; sayfalar: Sayfa[] }) {
   const [q, setQ] = useState('');
-  // Köy listesi (1043 nokta) palet ilk açıldığında indirilir.
-  const [yerlesim, setYerlesim] = useState<typeof import('@kok/koyler.js').YERLESIM>([]);
-  useEffect(() => { if (acik && !yerlesim.length) import('@kok/koyler.js').then(m => setYerlesim(m.YERLESIM)); }, [acik, yerlesim.length]);
+  // Köy listesi palet ilk açıldığında indirilir.
+  const [koyler, setKoyler] = useState<Koy[]>([]);
+  useEffect(() => { if (acik && !koyler.length) koyIndeksiYukle().then(setKoyler); }, [acik, koyler.length]);
   const [i, setI] = useState(0);
   const git = useNavigate();
   const tesis = useVeri('tesisler', { enabled: acik });
@@ -24,6 +25,14 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
   const sonuclar = useMemo<Sonuc[]>(() => {
     const n = norm(q.trim());
     const out: Sonuc[] = [];
+    // Köyler önce: yazmaya başlayınca uygun köyler listelenir; soru sorulmaz, seçilen köye gidilir
+    if (n.length >= 2) {
+      const sayi = new Map<string, number>(); for (const t of tesis.data || []) { const k = norm(t.koy); sayi.set(k, (sayi.get(k) || 0) + 1); }
+      for (const k of koyAra(koyler, q, 8)) {
+        const ts = sayi.get(norm(k.ad)) || 0;
+        out.push({ id: 'y' + k.ad + k.ilce, grup: 'Köyler', ad: k.ad, alt: [k.ilce || (k.resmi ? '' : 'il dışı'), ts ? `${ts} tesis` : 'kayıtlı tesis yok', k.lat == null ? 'konum yok, listede açılır' : ''].filter(Boolean).join(' · '), ikon: <MapPin size={18} />, git: koyAdresi(k) });
+      }
+    }
     for (const s of sayfalar) if (!n || norm(s.ad).includes(n) || norm(s.aciklama).includes(n)) out.push({ id: 's' + s.yol, grup: 'Sayfalar', ad: s.ad, alt: s.aciklama, ikon: <s.ikon size={18} />, git: s.yol });
     if (n.length >= 2) {
       let k = 0;
@@ -36,14 +45,9 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
         if (k >= 6) break;
         if (norm(f.no).includes(n) || norm(f.koy).includes(n) || norm(f.tur).includes(n) || norm(f.tesisKod).includes(n)) { out.push({ id: f.id, grup: 'Arızalar', ad: `${f.no} · ${f.tur}`, alt: `${ARIZA_DURUM[f.durum]?.ad} · ${f.koy || f.ilce}`, ikon: <AlertTriangle size={18} />, git: `/isler?gorunum=liste&sec=${f.id}` }); k++; }
       }
-      k = 0;
-      for (const y of yerlesim) {
-        if (k >= 6) break;
-        if (y[3] === 'YKOY' && norm(y[0]).startsWith(n)) { out.push({ id: 'y' + y[0] + y[1], grup: 'Köyler', ad: y[0], alt: 'Haritada göster', ikon: <MapPin size={18} />, git: `/harita?lat=${y[1]}&lon=${y[2]}&ad=${encodeURIComponent(y[0])}` }); k++; }
-      }
     }
     return out;
-  }, [q, sayfalar, tesis.data, ariza.data, yerlesim]);
+  }, [q, sayfalar, tesis.data, ariza.data, koyler]);
   useEffect(() => setI(0), [q]);
   useEffect(() => { listeRef.current?.querySelector<HTMLElement>(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }, [i]);
   if (!acik) return null;
@@ -52,7 +56,7 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
   return createPortal(
     <>
       <div className="ortu" onClick={kapat} />
-      <div className="pencere palet" role="dialog" aria-modal="true" aria-label="Genel arama" style={{ top: '12vh', transform: 'translateX(-50%)', animation: 'olcekBelir var(--d) var(--ease)', width: 'min(640px, calc(100vw - 24px))' }}
+      <div className="palet" role="dialog" aria-modal="true" aria-label="Genel arama"
         onKeyDown={e => {
           if (e.key === 'Escape') kapat();
           if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(sonuclar.length - 1, x + 1)); }
@@ -61,11 +65,12 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
         }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 var(--s-4)', borderBottom: '1px solid var(--border)' }}>
           <Search size={18} color="var(--fg-3)" aria-hidden />
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Tesis kodu, köy, arıza no veya sayfa…" aria-label="Ara" role="combobox" aria-expanded aria-controls="palet-liste" aria-activedescendant={sonuclar[i] ? 'p-' + i : undefined}
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Köy, tesis kodu, arıza no…" enterKeyHint="search" autoComplete="off" aria-label="Ara" role="combobox" aria-expanded aria-controls="palet-liste" aria-activedescendant={sonuclar[i] ? 'p-' + i : undefined}
             style={{ flex: 1, height: 54, border: 0, background: 'transparent', fontSize: 16, outline: 'none' }} />
-          <span className="kbd">Esc</span>
+          <span className="kbd palet__esc">Esc</span>
+          <button type="button" className="palet__kapat" onClick={kapat}>Vazgeç</button>
         </div>
-        <div ref={listeRef} id="palet-liste" role="listbox" style={{ overflowY: 'auto', maxHeight: 'min(60vh, 480px)', padding: 'var(--s-2)' }}>
+        <div ref={listeRef} id="palet-liste" role="listbox" className="palet__liste">
           {!sonuclar.length && <p style={{ padding: 'var(--s-6)', textAlign: 'center', color: 'var(--fg-3)' }}>“{q}” için sonuç yok.</p>}
           {sonuclar.map((s, k) => {
             const baslik = s.grup !== onceki ? (onceki = s.grup) : null;

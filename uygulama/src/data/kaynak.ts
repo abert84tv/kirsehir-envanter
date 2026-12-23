@@ -1,9 +1,10 @@
 // Veri kaynağı: canlı kipte sunucu, deneme kipinde tarayıcıdaki örnek veri. Ekranlar hangisi olduğunu bilmez.
 import * as S from '@/lib/sunucu';
-import type { Ariza, Basvuru, CopOge, Deneme, Denetim, Foto, Hat, IsEmri, KurumVeri, Kullanici, SahaNotu, Sonuc, TelemetriAlarm, TelemetriCihaz, Tesis } from '@/lib/tipler';
+import type { Ariza, Basvuru, CopOge, Deneme, Denetim, Foto, Hat, IsEmri, KurumVeri, Kullanici, Talep, SahaNotu, Sonuc, TelemetriAlarm, TelemetriCihaz, Tesis } from '@/lib/tipler';
 import { kipOku } from '@/lib/kip';
 import type { DenemeVerisi } from './deneme-verisi';
 import { hareketUygula, type AmbarIslem } from '@/ortak/ambar';
+import { talepKaydi, type TalepFormu } from '@/ortak/talep';
 
 export interface VeriKaynagi {
   tesisler(): Promise<Sonuc<Tesis[]>>;
@@ -26,6 +27,14 @@ export interface VeriKaynagi {
   copGeriAl(o: CopOge): Promise<Sonuc<unknown>>;
   /** ekip/personel listesini değiştirir; f hata metni döndürürse hiçbir şey yazılmaz */
   ambarHareket(islemler: AmbarIslem[]): Promise<Sonuc<unknown>>;
+  talepEkle(g: TalepFormu, alan: string): Promise<Sonuc<Talep>>;
+  isEmriKaydet(g: IsEmri): Promise<Sonuc<unknown>>;
+  isEmriKapat(g: IsEmri, saat: number | null, detay: string): Promise<Sonuc<unknown>>;
+  hatKaydet(tesisDbId: number, hatlar: S.HatGirdi[]): Promise<Sonuc<unknown>>;
+  telemetriKurallar(): Promise<Sonuc<S.TelemetriKural[]>>;
+  telemetriKuralKaydet(k: S.TelemetriKural): Promise<Sonuc<unknown>>;
+  telemetriKuralSil(id: number): Promise<Sonuc<unknown>>;
+  yetkiKaydet(id: number, sayfa: Record<string, string>, istisna: Record<string, boolean>): Promise<Sonuc<unknown>>;
   kullaniciKaydet(k: S.KullaniciFormu): Promise<Sonuc<unknown>>;
   sifreSifirla(id: number, sifre: string): Promise<Sonuc<unknown>>;
   hesapDurum(id: number, aktif: boolean): Promise<Sonuc<unknown>>;
@@ -45,6 +54,24 @@ export const canliKaynak: VeriKaynagi = {
   copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId)),
   ambarHareket: i => S.ambarHareket(i),
   fotoYukle: (d, t, a) => S.fotoYukle(d, t.dbId, t.kod, a),
+  async talepEkle(g, alan) {
+    // Numara ancak kayıt kesinleşince sunucudan alınır (hatalı denemede numara yanmasın)
+    const n = await S.numaraAl('talep');
+    if (!n.ok) return n;
+    const kayit = talepKaydi(g, String(n.data), alan);
+    const r = await S.kurumListeDegistir<Talep>('talep', l => [kayit, ...l].slice(0, 1000));
+    if (!r.ok) return r;
+    void S.denetimEkle('Talep alındı', `${kayit.konu} · ${kayit.koy}`, kayit.no);
+    return { ok: true, data: kayit };
+  },
+  async isEmriKaydet(g) {
+    if (!g.no) { const n = await S.numaraAl('isemri'); if (!n.ok) return n; g = { ...g, no: String(n.data) }; }
+    return S.isEmriKaydet(g);
+  },
+  isEmriKapat: (g, saat, detay) => S.isEmriKapat(g.dbId, saat, detay),
+  hatKaydet: (id, h) => S.hatKaydet(id, h),
+  telemetriKurallar: S.telemetriKuralListesi, telemetriKuralKaydet: S.telemetriKuralKaydet, telemetriKuralSil: S.telemetriKuralSil,
+  yetkiKaydet: (id, s, i) => S.yetkiKaydet(id, s, i),
   kullaniciKaydet: k => (k.dbId ? S.kullaniciGuncelle(k) : S.kullaniciEkle(k)),
   sifreSifirla: (id, s) => S.sifreSifirla(id, s),
   hesapDurum: (id, a) => S.hesapDurum(id, a),
@@ -106,7 +133,7 @@ export const denemeKaynak: VeriKaynagi = {
   async kurumDegistir(anahtar, f, d) {
     await bekle(350); const v = await veri();
     const kv = v.kurum as unknown as Record<string, unknown>;
-    const yeni = f((kv[anahtar] ?? (anahtar === 'arac' ? { list: [], hareket: [] } : [])) as never[]);
+    const yeni = f((kv[anahtar] ?? (anahtar === 'arac' ? { list: [], hareket: [] } : anahtar === 'modul' ? {} : [])) as never[]);
     if (typeof yeni === 'string') return { ok: false, err: yeni };
     (v.kurum as unknown as Record<string, unknown>)[anahtar] = yeni;
     v.denetim.unshift({ id: Date.now(), olusma: new Date().toISOString(), kim: 'Deneme kullanıcısı', sinif: 'ayar', ne: d.ne, detay: d.detay, kapsam: d.kapsam, nereden: 'Yeni arayüz' } as never);
@@ -121,6 +148,30 @@ export const denemeKaynak: VeriKaynagi = {
     v.denetim.unshift({ id: Date.now(), olusma: new Date().toISOString(), kim: 'Deneme kullanıcısı', sinif: 'ambar', ne: 'Ambar hareketi', detay: islemler.map(i => `${i.malzeme} × ${i.adet}`).join(', '), kapsam: islemler[0]?.ambar || islemler[0]?.ekip || '', nereden: 'Yeni arayüz' } as never);
     sakla(); return { ok: true, data: null };
   },
+  async talepEkle(g, alan) {
+    await bekle(350); const v = await veri();
+    const y = new Date().getFullYear(); const n = v.kurum.talep.filter(t => String(t.no).includes(`-${y}-`)).length + 1;
+    const kayit = talepKaydi(g, `TLP-${y}-${String(n).padStart(4, '0')}`, alan);
+    v.kurum.talep = [kayit, ...v.kurum.talep]; sakla();
+    return { ok: true, data: kayit };
+  },
+  async isEmriKaydet(g) {
+    await bekle(350); const v = await veri(); const i = v.isEmirleri.findIndex(x => x.id === g.id);
+    if (i >= 0) v.isEmirleri[i] = { ...g, surum: (g.surum || 0) + 1 };
+    else { const dbId = Math.max(0, ...v.isEmirleri.map(x => x.dbId)) + 1; v.isEmirleri.unshift({ ...g, id: 'i' + dbId, dbId, no: g.no || `IE-2026-${String(dbId).padStart(4, '0')}`, acildi: new Date().toISOString(), acan: 'Deneme kullanıcısı', surum: 1 }); }
+    sakla(); return { ok: true, data: null };
+  },
+  async isEmriKapat(g) { await bekle(300); const v = await veri(); v.isEmirleri = v.isEmirleri.map(x => (x.id === g.id ? { ...x, durum: 'kapatildi', kapatan: 'Deneme kullanıcısı', kapandi: new Date().toISOString() } : x)); sakla(); return { ok: true, data: null }; },
+  async hatKaydet(id, hatlar) {
+    await bekle(300); const v = await veri();
+    const n = Math.max(0, ...v.hatlar.map(h => h.id)) + 1;
+    v.hatlar = [...v.hatlar.filter(h => h.tesisDbId !== id), ...hatlar.map((h, j) => ({ id: n + j, tesisDbId: id, tur: h.tur, noktalar: h.noktalar, aciklama: h.aciklama || '', grup: h.grup }))];
+    sakla(); return { ok: true, data: null };
+  },
+  async telemetriKurallar() { await bekle(); const v = await veri(); return { ok: true, data: (v as unknown as { kurallar?: S.TelemetriKural[] }).kurallar || [] }; },
+  async telemetriKuralKaydet(k) { await bekle(); const v = await veri() as unknown as { kurallar?: S.TelemetriKural[] }; const l = v.kurallar || []; v.kurallar = k.id ? l.map(x => (x.id === k.id ? k : x)) : [...l, { ...k, id: Date.now() }]; sakla(); return { ok: true, data: null }; },
+  async telemetriKuralSil(id) { await bekle(); const v = await veri() as unknown as { kurallar?: S.TelemetriKural[] }; v.kurallar = (v.kurallar || []).filter(x => x.id !== id); sakla(); return { ok: true, data: null }; },
+  async yetkiKaydet(id, sayfa, istisna) { await bekle(300); const v = await veri(); v.kullanicilar = v.kullanicilar.map(u => (u.dbId === id ? { ...u, sayfalar: sayfa, istisna } : u)); sakla(); return { ok: true, data: null }; },
   async kullaniciKaydet(k) {
     await bekle(350); const v = await veri();
     if (k.dbId) v.kullanicilar = v.kullanicilar.map(u => (u.dbId === k.dbId ? { ...u, ad: k.ad, kullaniciAd: k.kullaniciAd, rol: k.rol, unvan: k.unvan, tel: k.tel, bolge: k.bolge } : u));

@@ -15,7 +15,11 @@ const IMZA: Record<string, string> = {
   kullanici_listesi: 'p_token', not_ekle: 'p_token,p_tesis_id,p_metin', not_listesi: 'p_token', numara_al: 'p_token,p_tur', oturum_ac: 'p_token',
   sifre_degistir: 'p_token,p_yeni', sifre_sifirla: 'p_token,p_id,p_sifre', telemetri_alarm_listesi: 'p_token,p_gun', telemetri_cihaz_listesi: 'p_token',
   tesis_geri_al: 'p_token,p_id', tesis_kaydet: 'p_token,p_id,p_kod,p_tur,p_durum,p_ilce,p_koy,p_lat,p_lon,p_yapim_yili,p_barkod,p_direk_barkod,p_veri,p_surum',
-  tesis_listesi: 'p_token', tesis_sil: 'p_token,p_id', veri_hepsi: 'p_token', veri_hepsi_surumlu: 'p_token', veri_yaz_surumlu: 'p_token,p_anahtar,p_veri,p_surum'
+  tesis_listesi: 'p_token', tesis_sil: 'p_token,p_id',
+  hat_kaydet: 'p_token,p_tesis_id,p_hatlar', is_emri_kapat: 'p_token,p_id,p_kullanilan_malzeme,p_toplam_saat,p_gecmis_detay',
+  is_emri_kaydet: 'p_token,p_id,p_no,p_talep_id,p_ariza_id,p_tesis_id,p_tur,p_alt_sistem,p_oncelik,p_aciklama,p_ekip,p_araclar,p_durum,p_planlanan_malzeme,p_surum',
+  telemetri_kural_kaydet: 'p_token,p_id,p_cihaz_id,p_kanal,p_op,p_esik,p_onem,p_aciklama,p_aktif', telemetri_kural_listesi: 'p_token', telemetri_kural_sil: 'p_token,p_id',
+  yetki_kaydet: 'p_token,p_id,p_sayfa_yetki,p_yetki_istisna', yetki_listesi: 'p_token', veri_hepsi: 'p_token', veri_hepsi_surumlu: 'p_token', veri_yaz_surumlu: 'p_token,p_anahtar,p_veri,p_surum'
 };
 const ENUM = { ariza_durum: 'acik,atandi,sahada,cozuldu,bilgi,bekleme,yonlendirildi,kontrol,yeniden,iptal,mudur_onayi', ariza_oncelik: 'Acil,Yüksek,Normal,Düşük', rol: 'yonetici,mudur,muhendis,sef,personel,operator,izleyici', tesis_durum: 'aktif,ariza,pasif', tesis_turu: 'kuyu,depo,ag,ges,baca,vana' };
 const AMBAR_ANAHTAR = ['id', 'tur', 'malzeme', 'adet', 'birim', 'ambar', 'ekip', 'not', 'assetId'];
@@ -43,7 +47,7 @@ describe('sunucu sözleşmesi', () => {
     for (const x of c) { const izinli = new Set(IMZA[x.ad].split(',')); for (const a of x.anahtar) expect(izinli.has(a), `${x.ad}: ${a}`).toBe(true); }
   });
   it('kayıt fonksiyonları bütün parametreleri gönderiyor', () => {
-    for (const ad of ['tesis_kaydet', 'ariza_kaydet', 'kullanici_ekle', 'foto_ekle', 'denetim_ekle', 'veri_yaz_surumlu']) {
+    for (const ad of ['tesis_kaydet', 'ariza_kaydet', 'kullanici_ekle', 'foto_ekle', 'denetim_ekle', 'veri_yaz_surumlu', 'is_emri_kaydet', 'is_emri_kapat', 'hat_kaydet', 'telemetri_kural_kaydet', 'yetki_kaydet']) {
       const x = c.find(y => y.ad === ad)!; expect([...x.anahtar].sort(), ad).toEqual(IMZA[ad].split(',').sort());
     }
   });
@@ -53,6 +57,13 @@ describe('sunucu sözleşmesi', () => {
     expect(Object.keys(ROL_AD).sort()).toEqual(ENUM.rol.split(',').sort());
     expect(Object.keys(TESIS_DURUM).sort()).toEqual(ENUM.tesis_durum.split(',').sort());
     expect([...TESIS_TURLERI].sort()).toEqual(ENUM.tesis_turu.split(',').sort());
+  });
+  it('iş emri, hat ve telemetri değerleri tablo kısıtlarıyla aynı (2026-12-23 salt okunur sorgu)', async () => {
+    const { IS_EMRI_DURUM, IS_EMRI_TUR } = await import('@/ortak/isemri');
+    const { HAT_TURU } = await import('@/lib/sabitler');
+    expect(Object.keys(IS_EMRI_DURUM).sort()).toEqual(['acik', 'atandi', 'iptal', 'kapatildi', 'sahada', 'tamamlandi']);
+    expect(Object.keys(IS_EMRI_TUR).sort()).toEqual(['elektrik', 'kanal', 'su']);
+    expect(Object.keys(HAT_TURU).sort()).toEqual('terfi,isale,sebeke,ag,og,dc'.split(',').sort());
   });
   it('ambar hareketi sunucunun okuduğu alanlarla gönderiliyor', async () => {
     const { hareketKontrol } = await import('@/ortak/ambar');

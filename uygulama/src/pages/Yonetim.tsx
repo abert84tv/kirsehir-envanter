@@ -1,7 +1,8 @@
 // Yönetim: Windows "Ayarlar" gibi solda bölüm listesi, sağda içerik (telefonda liste → bölüm).
 import { useMemo, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2 } from 'lucide-react';
+import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2, SlidersHorizontal } from 'lucide-react';
+import { KurumAyarlari, YetkiPenceresi } from './yonetim/Ayarlar';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri, useYaz, onbellekTemizle, useKuyruk } from '@/data/sorgular';
 import { kuyruktanSil, yenidenDene } from '@/data/kuyruk';
@@ -25,6 +26,7 @@ import { yazmaAcik } from '@/lib/kip';
 
 const BOLUMLER = [
   { yol: 'kullanicilar', ad: 'Kullanıcılar ve yetkiler', ikon: Users, aciklama: 'Kim programa girebilir, rolü ne', yetki: 'admin' },
+  { yol: 'ayarlar', ad: 'Kurum ayarları', ikon: SlidersHorizontal, aciklama: 'Modüller ve KVKK bilgilendirmesi' },
   { yol: 'denetim', ad: 'Denetim izi', ikon: History, aciklama: 'Kim neyi ne zaman değiştirdi' },
   { yol: 'cop', ad: 'Çöp kutusu', ikon: Trash2, aciklama: 'Silinenler 30 gün burada bekler' },
   { yol: 'koyler', ad: 'Köyler', ikon: MapPinned, aciklama: 'İlçe ve köy listesi, konumlar' },
@@ -51,6 +53,7 @@ export default function Yonetim() {
         <div className="ayar-icerik">
           <Routes>
             <Route path="kullanicilar" element={<Kullanicilar />} />
+            <Route path="ayarlar" element={<KurumAyarlari />} />
             <Route path="denetim" element={<DenetimIzi />} />
             <Route path="cop" element={<Cop />} />
             <Route path="koyler" element={<Koyler />} />
@@ -93,6 +96,7 @@ function Kullanicilar() {
 function KullaniciPenceresi({ form, liste, benId, kapat }: { form: KullaniciFormu; liste: Kullanici[]; benId: number | null; kapat: () => void }) {
   const [g, setG] = useState(form); const [hata, setHata] = useState(''); const [goster, setGoster] = useState(false);
   const [yeniSifre, setYeniSifre] = useState<string | null>(null);
+  const [yetkiAc, setYetkiAc] = useState(false);
   const d = (y: Partial<KullaniciFormu>) => { setG(x => ({ ...x, ...y })); setHata(''); };
   const kb = useKayitBildir(); const onay = useOnay();
   const eski = form.dbId ? liste.find(u => u.dbId === form.dbId) : null;
@@ -122,6 +126,7 @@ function KullaniciPenceresi({ form, liste, benId, kapat }: { form: KullaniciForm
             <Dugme yukleniyor={sifirla.isPending} onClick={async () => { if (yeniSifre.length < 4) return setHata('Geçici şifre en az 4 karakter olmalı.'); try { await sifirla.mutateAsync({ id: eski.dbId, s: yeniSifre }); kb.basari(`${eski.ad} için şifre sıfırlandı. Geçici şifreyi kendisine iletin.`); setYeniSifre(null); } catch (e) { kb.hata(e); } }}>Şifreyi sıfırla</Dugme>
           </div> : <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Dugme ikon={<KeyRound />} onClick={() => setYeniSifre('')}>Şifresini sıfırla</Dugme>
+            {eski.rol !== 'yonetici' && <Dugme ikon={<ShieldCheck />} onClick={() => setYetkiAc(true)}>Kişiye özel yetkiler{eski.sayfalar || eski.istisna ? ' (değişmiş)' : ''}</Dugme>}
             {eski.dbId !== benId && !(eski.aktif !== false && sonYonetici(liste, eski)) && <Dugme tur={eski.aktif === false ? 'varsayilan' : 'tehlike-cizgi'} yukleniyor={durum.isPending} onClick={async () => {
               const ac = eski.aktif === false;
               if (!ac && !(await onay({ baslik: `${eski.ad} dondurulsun mu?`, metin: 'Kişi programa giremez; kayıtları ve geçmişi silinmez. İstediğiniz zaman yeniden açabilirsiniz.', evet: 'Hesabı dondur', tehlike: true }))) return;
@@ -132,6 +137,7 @@ function KullaniciPenceresi({ form, liste, benId, kapat }: { form: KullaniciForm
         {hata && <Serit ton="tehlike">{hata}</Serit>}
         <button type="submit" hidden />
       </form>
+      {yetkiAc && eski && <YetkiPenceresi u={eski} kapat={() => setYetkiAc(false)} />}
     </Pencere>
   );
 }

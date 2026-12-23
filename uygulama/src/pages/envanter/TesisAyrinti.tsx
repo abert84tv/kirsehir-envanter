@@ -1,13 +1,14 @@
 // Tesis ayrıntısı — sağ panel (telefonda tam ekran). Sekmeler: Bilgi, Arızalar, Ölçümler, Notlar, Fotoğraflar, Geçmiş.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera } from 'lucide-react';
+import { Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera, Route } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { ALANLAR, ARIZA_DURUM, TEMEL_ALAN, TESIS_DURUM, TUR } from '@/lib/sabitler';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { Dugme, IkonDugme, Metin, Rozet, Sekmeler, TurIsaret, BosDurum, Iskelet } from '@/ui/temel';
 import { AcilirMenu } from '@/ui/katman';
 import { Harita } from '@/ui/harita';
+import { HatCizimi } from './HatCizimi';
 import { CizgiGrafik } from '@/ui/grafik';
 import { useFotolar, useVeri, useYaz, VeriHatasi } from '@/data/sorgular';
 import { useQueryClient } from '@tanstack/react-query';
@@ -64,6 +65,9 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
     if (!notMetni.trim() || !t.dbId) return;
     try { const d = await notYaz.mutateAsync(notMetni.trim()); setNot(''); kb.basari('Not eklendi.', d); } catch (e) { kb.hata(e); }
   };
+  const [hatAc, setHatAc] = useState(false);
+  const hatV = useVeri('hatlar');
+  const hatlarim = useMemo(() => (hatV.data || []).filter(h => h.tesisDbId === t.dbId), [hatV.data, t.dbId]);
   const yolTarifi = t.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}` : null;
 
   return (
@@ -75,6 +79,7 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
         {yetki('arizaAc') && <Dugme boy="kucuk" ikon={<AlertTriangle />} onClick={() => setArizaAc(true)}>Arıza aç</Dugme>}
         {t.lat != null && <Dugme boy="kucuk" ikon={<MapPin />} onClick={() => git(`/harita?sec=${t.id}`)}>Haritada</Dugme>}
         <AcilirMenu sag tetik={ac => <IkonDugme etiket="Diğer işlemler" kucuk onClick={ac}><MoreHorizontal /></IkonDugme>} ogeler={[
+          ...(yetki('create') && t.dbId ? [{ ad: 'Hat çiz / düzenle', ikon: <Route />, tik: () => setHatAc(true) }] : []),
           ...(yolTarifi ? [{ ad: 'Yol tarifi al', ikon: <Navigation />, tik: () => window.open(yolTarifi, '_blank', 'noopener') }] : []),
           { ad: 'Kodu kopyala', ikon: <Copy />, tik: () => { navigator.clipboard?.writeText(t.kod); bildir({ ton: 'ok', metin: 'Kod kopyalandı.' }); } },
           { ad: 'Paylaş', ikon: <Send />, tik: () => { const u = `${location.origin}/yeni/envanter?sec=${t.id}`; (navigator.share ? navigator.share({ title: t.kod, url: u }) : navigator.clipboard?.writeText(u))?.catch?.(() => {}); } },
@@ -95,7 +100,8 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-xs)', color: 'var(--fg-3)', marginBottom: 6 }}><span>Bilgi doluluğu</span><span className="sayi">{dl.dolu}/{dl.toplam} alan</span></div>
           <div className="ilerleme"><span style={{ width: `${dl.oran * 100}%`, background: dl.oran > .7 ? 'var(--ok)' : dl.oran > .3 ? 'var(--warn)' : 'var(--danger)' }} /></div>
         </div>
-        {t.lat != null && <div className="mini-harita"><Harita kucuk tesisler={[t]} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
+        {t.lat != null && <div className="mini-harita"><Harita kucuk tesisler={[t]} hatlar={hatlarim} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
+        {(hatlarim.length > 0 || (yetki('create') && t.dbId)) && <div className="satir-bilgi"><Route size={15} aria-hidden /><span>{hatlarim.length ? `${hatlarim.length} hat çizili` : 'Bu tesise bağlı hat çizilmemiş'}</span>{yetki('create') && t.dbId && <Dugme boy="kucuk" onClick={() => setHatAc(true)}>{hatlarim.length ? 'Hatları düzenle' : 'Hat çiz'}</Dugme>}</div>}
         <dl className="ozellik-liste">
           <dt>Koordinat</dt><dd className="mono">{koordinat(t.lat, t.lon)}</dd>
           <dt>Kaynak</dt><dd>{t.kaynak || '—'}</dd>
@@ -170,6 +176,7 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
 
       <TesisFormu acik={duzenle} kapat={() => setDuzenle(false)} tesis={t} />
       <ArizaFormu acik={arizaAc} kapat={() => setArizaAc(false)} tesis={t} />
+      {hatAc && <HatCizimi tesis={t} kapat={() => setHatAc(false)} />}
     </AyrintiPanel>
   );
 }

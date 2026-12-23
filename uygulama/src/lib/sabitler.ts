@@ -122,9 +122,12 @@ export const YETKI: Record<string, { ad: string; roller: Rol[] }> = {
   stokSiparisOnay: { ad: 'Stok: malzeme isteğini onaylama', roller: ['yonetici', 'mudur'] },
   sil: { ad: 'Kayıt silme / arşivleme', roller: ['yonetici', 'mudur'] },
   ekipYonet: { ad: 'Ekip ve personel tanımlama', roller: ['yonetici', 'mudur', 'muhendis'] },
+  isEmri: { ad: 'İş emri açma ve düzenleme', roller: ['yonetici', 'mudur', 'muhendis', 'sef'] },
+  isEmriKapat: { ad: 'İş emrini kapatma', roller: ['yonetici', 'mudur', 'sef'] },
   admin: { ad: 'Kullanıcı, rol ve cihaz yönetimi', roller: ['yonetici'] }
 };
-export const ISTISNA_DISI = ['sil', 'admin', 'gor'];
+// Sunucu da rolle denetlediği için kişiye özel açılamayanlar
+export const ISTISNA_DISI = ['sil', 'admin', 'gor', 'isEmri', 'isEmriKapat'];
 export type SayfaYetki = 'tam' | 'gor' | 'yok';
 // Rolün sayfa varsayılanı (kişiye özel seçim yoksa) — eski sayfa kimlikleriyle
 export const ROL_SAYFA: Partial<Record<Rol, Record<string, SayfaYetki>>> = {
@@ -140,3 +143,8 @@ export const VARDIYALAR = ['Gündüz', 'Vardiyalı', 'Nöbet', 'İzinli'];
 export const PERSONEL_DURUM: Record<string, string> = { aktif: 'Görevde', izin: 'İzinli', rapor: 'Raporlu', gorevli: 'Başka görevde', ayrildi: 'Ayrıldı' };
 export const PERSONEL_YOK = ['izin', 'rapor', 'gorevli', 'ayrildi'];
 export const MESLEKLER = ['Elektrik teknisyeni', 'Makine teknisyeni', 'Su tesisatçısı', 'Sondaj operatörü', 'Kaynakçı', 'İş makinesi operatörü', 'Şoför', 'Mühendis', 'Tekniker', 'Düz işçi'];
+
+// ── Talep (eski programla aynı)
+export const TALEP_KANAL: Record<string, string> = { telefon: 'Telefon', whatsapp: 'WhatsApp', telegram: 'Telegram', sms: 'SMS', dilekce: 'Dilekçe', sahsen: 'Şahsen', eposta: 'E-posta', cimer: 'CİMER / BİMER', web: 'Web formu' };
+export const TALEP_SIFAT: Record<string, string> = { muhtar: 'Muhtar', vatandas: 'Vatandaş', kurum: 'Kurum', personel: 'Personel' };
+export const TALEP_KONU = ['Susuzluk / su gelmiyor', 'Su kesintisi', 'Su bulanık / kirli', 'Boru patlağı — kaçak', 'Depo taşması', 'Elektrik kesintisi', 'Yeni kuyu / depo isteği', 'Şebeke genişletme isteği', 'Sayaç / abonelik', 'Şikâyet', 'Bilgi isteği', 'Diğer'];

@@ -91,7 +91,7 @@ export async function giris(ad: string, sifre: string, cihaz: string): Promise<S
   const k = tek<Satir>(r.data);
   if (!k) return { ok: false, err: 'Kullanıcı adı veya şifre hatalı.' };
   tokenYaz(k.token);
-  return { ok: true, data: kullaniciSuret(k) };
+  return { ok: true, data: (await yetkiEkle([kullaniciSuret(k)]))[0] };
 }
 export async function oturumAc(): Promise<Sonuc<Kullanici>> {
   if (!tokenOku()) return { ok: false, err: 'Kayıtlı oturum yok.' };
@@ -99,7 +99,7 @@ export async function oturumAc(): Promise<Sonuc<Kullanici>> {
   if (!r.ok) return r;
   const k = tek<Satir>(r.data);
   if (!k) { tokenYaz(null); return { ok: false, err: 'Oturumun süresi dolmuş.' }; }
-  return { ok: true, data: kullaniciSuret(k) };
+  return { ok: true, data: (await yetkiEkle([kullaniciSuret(k)]))[0] };
 }
 export async function cikis() { if (tokenOku()) await cagir('cikis', tk()); tokenYaz(null); }
 export const sifreDegistir = (yeni: string) => yaz('sifre_degistir', { ...tk(), p_yeni: yeni }); // önizlemede bu da yazılmaz
@@ -122,7 +122,18 @@ export const notListesi = () => liste<SahaNotu>('not_listesi', r => ({ id: r.id,
 export const hatListesi = () => liste<Hat>('hat_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, tur: r.tur, noktalar: Array.isArray(r.noktalar) ? r.noktalar.map((p: any) => Array.isArray(p) ? [p[0], p[1]] : [p.lat, p.lon]) : [], aciklama: r.aciklama || '', grup: r.grup || null }));
 export const fotoListesi = (tesisDbId: number) => liste<Foto>('foto_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, arizaDbId: r.ariza_id, adres: r.adres, aciklama: r.aciklama || '', yukleyen: r.yukleyen || '', yuklendi: r.yuklendi, url: fotoAdres(r.adres) }), { p_tesis_id: tesisDbId });
 export const arizaFotoListesi = (arizaDbId: number) => liste<Foto>('ariza_foto_listesi', r => ({ id: r.id, tesisDbId: r.tesis_id, arizaDbId: r.ariza_id, adres: r.adres, aciklama: r.aciklama || '', yukleyen: r.yukleyen || '', yuklendi: r.yuklendi, url: fotoAdres(r.adres) }), { p_ariza_id: arizaDbId });
-export const kullaniciListesi = () => liste('kullanici_listesi', kullaniciSuret);
+// Kişiye özel sayfa ve yetki seçimleri ayrı listeden gelir (eski programla aynı yol)
+async function yetkiEkle(l: Kullanici[]): Promise<Kullanici[]> {
+  const r = await cagir<Satir[]>('yetki_listesi', tk());
+  if (!r.ok || !Array.isArray(r.data)) return l;
+  const m = new Map(r.data.map(x => [x.id, x]));
+  return l.map(u => { const y = m.get(u.dbId); if (!y) return u; const sy = y.sayfa_yetki, yi = y.yetki_istisna;
+    return { ...u, sayfalar: sy && typeof sy === 'object' && Object.keys(sy).length ? sy : null, istisna: yi && typeof yi === 'object' && Object.keys(yi).length ? yi : null }; });
+}
+export async function kullaniciListesi(): Promise<Sonuc<Kullanici[]>> {
+  const r = await liste('kullanici_listesi', kullaniciSuret);
+  return r.ok ? { ok: true, data: await yetkiEkle(r.data) } : r;
+}
 export const denetimListesi = (limit = 500) => liste<Denetim>('denetim_listesi', r => ({ id: r.id, sinif: r.sinif, ne: r.ne, detay: r.detay || '', kapsam: r.kapsam || '', kim: r.kim || '', rol: r.rol || '', nereden: r.nereden || '', olusma: r.olusma }), { p_limit: limit });
 export async function copListesi(): Promise<Sonuc<CopOge[]>> {
   const [k, f] = await Promise.all([cagir<Satir[]>('cop_listesi', tk()), cagir<Satir[]>('foto_cop_listesi', tk())]);
@@ -164,7 +175,7 @@ export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { .
 // Ekip/personel gibi liste kayıtları: sunucudaki güncel listeyi okur, değişikliği onun üstüne uygular,
 // sürümüyle yazar. Bu arada başkası yazdıysa (çakışma) yeniden okuyup değişikliği bir kez daha uygular;
 // böylece iki kişinin eklediği kayıtlar birbirini silmez.
-export type KurumAnahtar = 'ekip' | 'personel' | 'siparis' | 'arac' | 'talep';
+export type KurumAnahtar = 'ekip' | 'personel' | 'siparis' | 'arac' | 'talep' | 'malzeme' | 'modul';
 export async function kurumListeDegistir<T>(anahtar: KurumAnahtar, f: (eski: T[]) => T[] | string): Promise<Sonuc<T[]>> {
   if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: değişiklik kaydedilmedi.' };
   for (let d = 0; d < 3; d++) {
@@ -172,7 +183,8 @@ export async function kurumListeDegistir<T>(anahtar: KurumAnahtar, f: (eski: T[]
     if (!h.ok) return h;
     const x = (h.data || {})[anahtar] as { veri?: unknown; surum?: number } | unknown;
     const kutu = x && typeof x === 'object' && 'veri' in (x as object) ? (x as { veri?: unknown; surum?: number }) : { veri: x, surum: null };
-    const eski = (anahtar === 'arac' ? (kutu.veri && typeof kutu.veri === 'object' ? kutu.veri : { list: [], hareket: [] }) : Array.isArray(kutu.veri) ? kutu.veri : []) as T[];
+    const nesne = anahtar === 'arac' || anahtar === 'modul';
+    const eski = (nesne ? (kutu.veri && typeof kutu.veri === 'object' ? kutu.veri : anahtar === 'arac' ? { list: [], hareket: [] } : {}) : Array.isArray(kutu.veri) ? kutu.veri : []) as T[];
     const yeni = f(eski);
     if (typeof yeni === 'string') return { ok: false, err: yeni };
     const r = await yaz<{ ok?: boolean; cakisma?: boolean }>('veri_yaz_surumlu', { ...tk(), p_anahtar: anahtar, p_veri: yeni, p_surum: kutu.surum ?? null });
@@ -220,6 +232,17 @@ export const kullaniciEkle = (k: KullaniciFormu) => yaz('kullanici_ekle', { ...t
 export const kullaniciGuncelle = (k: KullaniciFormu) => yaz('kullanici_guncelle', { ...tk(), p_id: k.dbId, p_ad: k.ad, p_kullanici_ad: k.kullaniciAd, p_rol: k.rol, p_unvan: k.unvan || null, p_tel: k.tel || null, p_bolge: k.bolge || null });
 export const sifreSifirla = (id: number, sifre: string) => yaz('sifre_sifirla', { ...tk(), p_id: id, p_sifre: sifre });
 export const hesapDurum = (id: number, aktif: boolean) => yaz('hesap_durum', { ...tk(), p_id: id, p_aktif: aktif });
+// ── iş emri, hat, yetki, telemetri kuralı
+export const isEmriKaydet = (g: IsEmri) => yaz<number>('is_emri_kaydet', { ...tk(), p_id: g.dbId || null, p_no: g.no, p_talep_id: g.talepId || null, p_ariza_id: g.arizaDbId || null, p_tesis_id: g.tesisDbId || null, p_tur: g.tur, p_alt_sistem: g.altSistem || null, p_oncelik: g.oncelik || 'Normal', p_aciklama: g.aciklama || null, p_ekip: g.ekip || null, p_araclar: g.araclar || [], p_durum: g.durum || null, p_planlanan_malzeme: [], p_surum: g.surum || null });
+export const isEmriKapat = (dbId: number, saat: number | null, detay: string) => yaz('is_emri_kapat', { ...tk(), p_id: dbId, p_kullanilan_malzeme: [], p_toplam_saat: saat, p_gecmis_detay: detay || null });
+export interface HatGirdi { tur: string; noktalar: [number, number][]; aciklama: string | null; grup: string | null }
+export const hatKaydet = (tesisDbId: number, hatlar: HatGirdi[]) => yaz('hat_kaydet', { ...tk(), p_tesis_id: tesisDbId, p_hatlar: hatlar });
+export const yetkiListesi = () => cagir<Satir[]>('yetki_listesi', tk());
+export const yetkiKaydet = (id: number, sayfa: Record<string, string>, istisna: Record<string, boolean>) => yaz('yetki_kaydet', { ...tk(), p_id: id, p_sayfa_yetki: sayfa, p_yetki_istisna: istisna });
+export interface TelemetriKural { id: number | null; cihazId: number; cihazAd?: string; kanal: string; op: string; esik: number; onem: string; aciklama: string; aktif: boolean }
+export const telemetriKuralListesi = () => liste<TelemetriKural>('telemetri_kural_listesi', r => ({ id: r.id, cihazId: r.cihaz_id, cihazAd: r.cihaz_ad || '', kanal: r.kanal, op: r.op, esik: r.esik, onem: r.onem || 'uyari', aciklama: r.aciklama || '', aktif: r.aktif !== false }));
+export const telemetriKuralKaydet = (k: TelemetriKural) => yaz('telemetri_kural_kaydet', { ...tk(), p_id: k.id || null, p_cihaz_id: k.cihazId, p_kanal: k.kanal, p_op: k.op, p_esik: k.esik, p_onem: k.onem || 'uyari', p_aciklama: k.aciklama || null, p_aktif: k.aktif !== false });
+export const telemetriKuralSil = (id: number) => yaz('telemetri_kural_sil', { ...tk(), p_id: id });
 export const denetimEkle = (ne: string, detay: string, kapsam: string) => yaz('denetim_ekle', { ...tk(), p_sinif: 'ayar', p_ne: ne, p_detay: detay || null, p_kapsam: kapsam || null, p_nereden: 'Yeni arayüz', p_cevrimdisi: false });
 export const numaraAl = (tur: string) => yaz<string>('numara_al', { ...tk(), p_tur: tur });
 export const tesisSil = (dbId: number) => yaz('tesis_sil', { ...tk(), p_id: dbId });

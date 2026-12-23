@@ -404,3 +404,19 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .hosgeldin h2 { font-size: var(--fs-md); margin-bottom: 4px; }
 .hosgeldin p { color: var(--fg-2); font-size: var(--fs-sm); }
 .hosgeldin__eylem { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-3); }
+.onay-kutu { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
+.onay-kutu[data-hata] { border-color: var(--danger); background: var(--danger-soft); }
+.onay-kutu input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.onay-kutu span { display: flex; flex-direction: column; gap: 2px; }
+.onay-kutu b { display: inline-flex; gap: 6px; align-items: center; font-weight: var(--fw-medium); font-size: var(--fs-sm); }
+.onay-kutu small { color: var(--fg-3); font-size: var(--fs-xs); line-height: 1.45; }
+.hat-cizim-harita { height: min(52vh, 440px); border-radius: var(--r-md); border: 1px solid var(--border); cursor: crosshair; }
+.hat-cizim-ust { position: absolute; top: 10px; right: 10px; z-index: 500; background: var(--surface-1); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
+.hat-cizim-alt { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 500; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; background: var(--surface-1); border-radius: var(--r-md); box-shadow: var(--shadow-2); font-size: var(--fs-sm); }
+.hat-cizim-alt > span { flex: 1; min-width: 120px; }
+.satir-bilgi { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--fs-sm); color: var(--fg-2); }
+.satir-bilgi > span { flex: 1; }
+.yetki-izgara { display: flex; flex-direction: column; }
+.yetki-satir { display: flex; align-items: center; gap: var(--s-3); padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.yetki-satir > span { flex: 1; min-width: 180px; display: flex; flex-direction: column; font-size: var(--fs-sm); }
+.yetki-satir small { color: var(--fg-3); font-size: var(--fs-xs); }

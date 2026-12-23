@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Package, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X } from 'lucide-react';
+import { Package, PackagePlus, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X } from 'lucide-react';
 import { HareketPenceresi, izinliTurler } from './ambar/HareketPenceresi';
+import { MalzemePenceresi } from './ambar/MalzemePenceresi';
+import { MALZEME_BASLANGIC } from '@/ortak/ambar';
+import type { Malzeme } from '@/lib/tipler';
 import { useOturum } from '@/data/oturum';
 import { kaynak } from '@/data/kaynak';
 import { useYaz } from '@/data/sorgular';
@@ -33,6 +36,8 @@ export default function Ambar() {
   const deger = stok.reduce((a, s) => a + s.toplam * s.fiyat, 0);
   const { yetki, kullanici } = useOturum();
   const [form, setForm] = useState<Partial<HareketFormu> | null>(null);
+  const [malz, setMalz] = useState<{ m?: Malzeme } | null>(null);
+  const katalog: Malzeme[] = kurum.data?.malzeme?.length ? kurum.data.malzeme : MALZEME_BASLANGIC;
   const istekler: Siparis[] = (kurum.data?.siparis || []).filter(x => x.tur === 'zimmet');
   const hareketYetkisi = izinliTurler(yetki).length > 0;
   const kb = useKayitBildir();
@@ -56,7 +61,10 @@ export default function Ambar() {
   ];
   return (
     <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : gorunum === 'istek' ? istekler.length : hareket.length}
-      eylem={hareketYetkisi ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setForm({})}>Hareket gir</Dugme> : undefined} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
+      eylem={<>
+        {yetki('stokKatalog') && <Dugme ikon={<PackagePlus />} onClick={() => setMalz({})}>Yeni malzeme</Dugme>}
+        {hareketYetkisi && <Dugme tur="ana" ikon={<Plus />} onClick={() => setForm({})}>Hareket gir</Dugme>}
+      </>} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
       arac={<>
         <Bolumlu etiket="Görünüm" deger={gorunum} degis={setGorunum} secenek={[{ id: 'stok', ad: 'Stok', ikon: <Package /> }, { id: 'istek', ad: `İstekler${istekler.length ? ` (${istekler.length})` : ''}`, ikon: <ClipboardList /> }, { id: 'hareket', ad: 'Hareketler', ikon: <ArrowDownLeft /> }]} />
         {gorunum === 'stok' && <>
@@ -82,6 +90,7 @@ export default function Ambar() {
             <div className="ozet-kutu"><span>Birim fiyat</span><b className="sayi">{sayi(secili.fiyat)} ₺</b></div>
           </div>
           {hareketYetkisi && <Dugme tam ikon={<Plus />} onClick={() => setForm({ malzeme: secili.ad })}>Bu malzeme için hareket gir</Dugme>}
+          {yetki('stokKatalog') && <Dugme tam tur="sade" onClick={() => setMalz({ m: katalog.find(m => m.ad === secili.ad) || { ad: secili.ad, birim: secili.birim, kat: secili.kat, esik: secili.esik, fiyat: secili.fiyat } })}>Fiyat, eşik ve birimi düzenle</Dugme>}
           <Bolum baslik="Ambarlara göre"><dl className="ozellik-liste">{Object.entries(secili.ambarlar).map(([a, n]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd className="sayi">{n} {secili.birim}</dd></div>)}{!Object.keys(secili.ambarlar).length && <><dt>Ambar</dt><dd className="bos">Stok yok</dd></>}</dl></Bolum>
           <Bolum baslik="Son hareketler">{hareket.filter(h => h.malzeme === secili.ad).length ? <ol className="zaman-cizgisi">{hareket.filter(h => h.malzeme === secili.ad).slice(0, 12).map(h => <li key={h.id}><b>{HAREKET_AD[h.tur] || h.tur} · {h.adet} {secili.birim}</b><span>{goreli(h.damga)}</span><p>{[h.ekip, h.kim].filter(Boolean).join(' · ')}</p></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hareket yok.</p>}</Bolum>
         </AyrintiPanel>) : null}>
@@ -114,6 +123,7 @@ export default function Ambar() {
             bos={<BosDurum ikon={<ArrowDownLeft />} baslik="Hareket yok" />} />
         )}
       </div>
+      {malz && <MalzemePenceresi kapat={() => setMalz(null)} mevcut={malz.m} liste={katalog} />}
       {form && <HareketPenceresi kapat={() => setForm(null)} baslangic={form} />}
     </Sayfa>
   );

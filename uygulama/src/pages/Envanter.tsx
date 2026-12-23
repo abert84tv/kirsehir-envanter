@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Plus, Download, Database, MapPin, SlidersHorizontal } from 'lucide-react';
+import { Plus, Download, Database, MapPin, SlidersHorizontal, Upload } from 'lucide-react';
+import { AktarimPenceresi } from './envanter/AktarimPenceresi';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
 import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Serit, TurIsaret } from '@/ui/temel';
@@ -25,6 +26,7 @@ export default function Envanter() {
   const [eksik, setEksik] = useParam('eksik');
   const [sec, setSec] = useParam('sec');
   const [yeni, setYeni] = useState(false);
+  const [aktar, setAktar] = useState(false);
   const tum = data || [];
   const turSay = useMemo(() => Object.fromEntries(TESIS_TURLERI.map(t => [t, tum.filter(x => x.tur === t).length])), [tum]);
   const liste = useMemo(() => {
@@ -52,6 +54,7 @@ export default function Envanter() {
       altBaslik={tur ? TUR[tur as TesisTuru].tam : 'Bütün su ve elektrik tesisleri'}
       eylem={<>
         <Dugme ikon={<MapPin />} onClick={() => git('/harita' + (tur ? `?tur=${tur}` : ''))}>Haritada</Dugme>
+        {yetki('create') && <Dugme ikon={<Upload />} onClick={() => setAktar(true)}>İçe aktar</Dugme>}
         {yetki('create') && <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni tesis</Dugme>}
       </>}
       arac={<>
@@ -79,6 +82,7 @@ export default function Envanter() {
         {!isLoading && liste.length > 0 && <div className="icerik-kart__alt"><span>{liste.length} kayıt{suzgecVar ? ` (toplam ${tum.length})` : ''}</span><span className="masaustu-yalniz">↑↓ ile gezin, Enter ile açın</span></div>}
       </div>
       <TesisFormu acik={yeni} kapat={() => setYeni(false)} varsayilanTur={(tur as TesisTuru) || 'kuyu'} />
+      {aktar && <AktarimPenceresi kapat={() => setAktar(false)} />}
     </Sayfa>
   );
 }

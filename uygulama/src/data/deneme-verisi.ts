@@ -64,7 +64,7 @@ export function denemeVerisiUret() {
 
   const isEmirleri: IsEmri[] = arizalar.filter(f => f.ekip).slice(0, 14).map((f, i) => ({
     id: 'i' + (i + 1), dbId: i + 1, no: `IE-2026-${String(i + 1).padStart(4, '0')}`, talepId: null, arizaDbId: f.dbId, tesisDbId: f.tesisDbId, tesisKod: f.tesisKod,
-    ilce: f.ilce, koy: f.koy || '', tur: 'Arıza onarımı', altSistem: null, oncelik: f.oncelik, aciklama: f.tur, ekip: f.ekip, araclar: [], durum: f.durum === 'cozuldu' ? 'kapandi' : 'acik',
+    ilce: f.ilce, koy: f.koy || '', tur: f.grup === 'elektrik' || f.grup === 'ag' || f.grup === 'ges' ? 'elektrik' : 'su', altSistem: null, oncelik: f.oncelik, aciklama: f.tur, ekip: f.ekip, araclar: [], durum: f.durum === 'cozuldu' ? 'kapatildi' : f.durum === 'sahada' ? 'sahada' : 'atandi',
     acan: 'Operatör Ayşe', acildi: f.acildi, kapatan: f.kapatan, kapandi: f.kapandi, surum: 1
   }));
 
@@ -104,7 +104,7 @@ export function denemeVerisiUret() {
     siparis: [{ id: 's1', tur: 'zimmet', malzeme: 'Kolon borusu Ø75 (6 m)', adet: 4, birim: 'boy', ekip: 'Mucur Ekibi', ambar: 'Merkez ambar', not: 'Kuyu kolon değişimi', ekleyen: 'Operatör Ayşe', damga: gunOnce(0, 3), durum: 'istek' }]
   };
   const telemetriCihaz: TelemetriCihaz[] = tesisler.filter(t => t.tur === 'depo').slice(0, 6).map((t, i) => ({ id: i + 1, kod: `TLM-${i + 1}`, ad: `${t.koy} deposu seviye`, tesisDbId: t.dbId, tesisKod: t.kod, ilce: t.ilce, koy: t.koy, tur: 'Seviye', aktif: true, sonGorulme: gunOnce(i === 4 ? 2 : 0), degerler: { seviye: i === 2 ? 12 : Math.round(25 + r() * 70), klor: +(r() * .8).toFixed(2) }, acikAlarm: i === 2 ? 1 : 0 }));
-  const telemetriAlarm: TelemetriAlarm[] = [{ id: 1, cihazAd: telemetriCihaz[2]?.ad || '', tesisKod: telemetriCihaz[2]?.tesisKod || null, kanal: 'seviye', deger: 12, esik: 20, op: '<', onem: 'yuksek', mesaj: 'Depo seviyesi düşük', acildi: gunOnce(0, 7), kapandi: null }];
+  const telemetriAlarm: TelemetriAlarm[] = [{ id: 1, cihazAd: telemetriCihaz[2]?.ad || '', tesisKod: telemetriCihaz[2]?.tesisKod || null, kanal: 'seviye', deger: 12, esik: 20, op: '<', onem: 'kritik', mesaj: 'Depo seviyesi düşük', acildi: gunOnce(0, 7), kapandi: null }];
   const denetim: Denetim[] = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, sinif: sec(['kayit', 'oturum', 'ariza', 'veri']), ne: sec(['Kayıt güncellendi', 'Giriş yapıldı', 'Arıza açıldı', 'Fotoğraf eklendi', 'Arıza kapatıldı']), detay: '', kapsam: sec(tesisler).kod, kim: sec(kullanicilar).ad, rol: '', nereden: sec(['Telefon', 'Bilgisayar']), olusma: gunOnce(Math.floor(i / 3)) }));
   const basvurular: Basvuru[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, takip: 'B' + (1000 + i), ad: 'Vatandaş', sifat: sec(['Muhtar', 'Vatandaş']), ilce: sec(ILCE), koy: koyler[Math.floor(r() * koyler.length)][0], konu: sec(['Su gelmiyor', 'Bulanık su', 'Boru patlağı']), aciklama: '', durum: sec(['yeni', 'incelendi']), sonuc: '', olusma: gunOnce(i) }));
   const cop: CopOge[] = [{ tur: 'tesis', dbId: 9001, kod: 'KS-DEP-0099', tip: 'depo', ilce: 'Merkez', koy: 'Kervansaray', silindi: gunOnce(12), silen: 'Hasan Yılmaz', kalanGun: 18 }];

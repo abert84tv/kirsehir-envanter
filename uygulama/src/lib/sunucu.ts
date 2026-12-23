@@ -102,7 +102,7 @@ export async function oturumAc(): Promise<Sonuc<Kullanici>> {
   return { ok: true, data: kullaniciSuret(k) };
 }
 export async function cikis() { if (tokenOku()) await cagir('cikis', tk()); tokenYaz(null); }
-export const sifreDegistir = (yeni: string) => cagir('sifre_degistir', { ...tk(), p_yeni: yeni }); // kendi şifresi: salt kipte de serbest (kayıt değil, hesap işlemi)
+export const sifreDegistir = (yeni: string) => yaz('sifre_degistir', { ...tk(), p_yeni: yeni }); // önizlemede bu da yazılmaz
 
 // ── listeler
 const liste = async <T,>(ad: string, f: (r: Satir) => T, ek: Record<string, unknown> = {}): Promise<Sonuc<T[]>> => {
@@ -141,7 +141,7 @@ export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
   const al = (k: string) => (v[k] && typeof v[k] === 'object' && 'veri' in v[k] ? v[k].veri : v[k]);
   return { ok: true, data: {
     ekip: al('ekip') || [], personel: al('personel') || [], talep: al('talep') || [],
-    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}, malzeme: al('malzeme') || undefined
+    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}, malzeme: al('malzeme') || undefined, siparis: al('siparis') || []
   } };
 }
 
@@ -164,14 +164,15 @@ export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { .
 // Ekip/personel gibi liste kayıtları: sunucudaki güncel listeyi okur, değişikliği onun üstüne uygular,
 // sürümüyle yazar. Bu arada başkası yazdıysa (çakışma) yeniden okuyup değişikliği bir kez daha uygular;
 // böylece iki kişinin eklediği kayıtlar birbirini silmez.
-export async function kurumListeDegistir<T>(anahtar: 'ekip' | 'personel', f: (eski: T[]) => T[] | string): Promise<Sonuc<T[]>> {
+export type KurumAnahtar = 'ekip' | 'personel' | 'siparis' | 'arac' | 'talep';
+export async function kurumListeDegistir<T>(anahtar: KurumAnahtar, f: (eski: T[]) => T[] | string): Promise<Sonuc<T[]>> {
   if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: değişiklik kaydedilmedi.' };
   for (let d = 0; d < 3; d++) {
     const h = await cagir<Record<string, { veri?: unknown; surum?: number } | unknown>>('veri_hepsi_surumlu', tk());
     if (!h.ok) return h;
     const x = (h.data || {})[anahtar] as { veri?: unknown; surum?: number } | unknown;
     const kutu = x && typeof x === 'object' && 'veri' in (x as object) ? (x as { veri?: unknown; surum?: number }) : { veri: x, surum: null };
-    const eski = (Array.isArray(kutu.veri) ? kutu.veri : []) as T[];
+    const eski = (anahtar === 'arac' ? (kutu.veri && typeof kutu.veri === 'object' ? kutu.veri : { list: [], hareket: [] }) : Array.isArray(kutu.veri) ? kutu.veri : []) as T[];
     const yeni = f(eski);
     if (typeof yeni === 'string') return { ok: false, err: yeni };
     const r = await yaz<{ ok?: boolean; cakisma?: boolean }>('veri_yaz_surumlu', { ...tk(), p_anahtar: anahtar, p_veri: yeni, p_surum: kutu.surum ?? null });
@@ -181,6 +182,44 @@ export async function kurumListeDegistir<T>(anahtar: 'ekip' | 'personel', f: (es
   }
   return { ok: false, err: 'Bu liste şu an başkası tarafından da değiştiriliyor. Birazdan yeniden deneyin.' };
 }
+// Ambar hareketi: cihaz bakiye hesaplamaz, hareketi gönderir; sunucu satır kilidiyle uygular ve yetmeyeni reddeder.
+export async function ambarHareket(islemler: unknown[]): Promise<Sonuc<unknown>> {
+  const r = await yaz<{ ok?: boolean; red?: { malzeme: string; neden: string }[] }>('ambar_hareket', { ...tk(), p_islemler: islemler });
+  if (!r.ok) return r;
+  if (!r.data?.ok) return { ok: false, err: 'Sunucu ambar hareketini kabul etmedi.' };
+  if (r.data.red?.length) return { ok: false, err: 'İşlenmeyen kalem: ' + r.data.red.map(x => `${x.malzeme} (${x.neden})`).join(', ') };
+  return { ok: true, data: r.data };
+}
+// ── fotoğraf yükleme: telefon karesi yüklemeden önce küçültülür (uzun kenar 1600 px, JPEG %80 ≈ 200 KB)
+export async function kucult(dosya: Blob, uzunKenar = 1600, kalite = 0.8): Promise<{ blob: Blob; w: number; h: number }> {
+  const bmp = await createImageBitmap(dosya);
+  const o = Math.min(1, uzunKenar / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * o); cv.height = Math.round(bmp.height * o);
+  const cx = cv.getContext('2d')!; cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+  const blob = await new Promise<Blob | null>(ok => cv.toBlob(ok, 'image/jpeg', kalite));
+  if (!blob) throw new Error('Fotoğraf dönüştürülemedi.');
+  return { blob, w: cv.width, h: cv.height };
+}
+export async function fotoYukle(dosya: Blob, tesisDbId: number, kod: string, aciklama: string, arizaDbId?: number | null): Promise<Sonuc<number>> {
+  if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: fotoğraf yüklenmedi.' };
+  if (navigator.onLine === false) return { ok: false, cevrimdisi: true, err: 'İnternet yok.' };
+  let k; try { k = await kucult(dosya); } catch { return { ok: false, err: 'Fotoğraf okunamadı; başka bir kare deneyin.' }; }
+  const anahtar = `${kod || 'tesis'}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  try {
+    const { error } = await sb().storage.from(BUCKET).upload(anahtar, k.blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (error) { const ag = /fetch|network|failed/i.test(error.message || ''); return { ok: false, cevrimdisi: ag, err: temizle(error.message) }; }
+  } catch { return { ok: false, cevrimdisi: true, err: 'Yükleme kesildi.' }; }
+  const r = await cagir<number>('foto_ekle', { ...tk(), p_tesis_id: tesisDbId, p_adres: anahtar, p_boyut: k.blob.size, p_aciklama: aciklama || null, p_ariza_id: arizaDbId || null });
+  // Kayıt başarısızsa yüklenen dosya sunucuda silinmek üzere işaretlenip kaldırılır (eski programdaki gibi)
+  if (!r.ok) { try { await cagir('foto_yukleme_iptal', { ...tk(), p_adres: anahtar }); await sb().storage.from(BUCKET).remove([anahtar]); } catch { /* yok */ } }
+  return r;
+}
+// ── kullanıcı yönetimi (yalnız yönetici; sunucu da denetler)
+export interface KullaniciFormu { dbId: number | null; ad: string; kullaniciAd: string; rol: Rol; unvan: string; tel: string; bolge: string; sifre: string }
+export const kullaniciEkle = (k: KullaniciFormu) => yaz('kullanici_ekle', { ...tk(), p_ad: k.ad, p_kullanici_ad: k.kullaniciAd, p_rol: k.rol, p_sifre: k.sifre, p_unvan: k.unvan || null, p_tel: k.tel || null, p_bolge: k.bolge || null });
+export const kullaniciGuncelle = (k: KullaniciFormu) => yaz('kullanici_guncelle', { ...tk(), p_id: k.dbId, p_ad: k.ad, p_kullanici_ad: k.kullaniciAd, p_rol: k.rol, p_unvan: k.unvan || null, p_tel: k.tel || null, p_bolge: k.bolge || null });
+export const sifreSifirla = (id: number, sifre: string) => yaz('sifre_sifirla', { ...tk(), p_id: id, p_sifre: sifre });
+export const hesapDurum = (id: number, aktif: boolean) => yaz('hesap_durum', { ...tk(), p_id: id, p_aktif: aktif });
 export const denetimEkle = (ne: string, detay: string, kapsam: string) => yaz('denetim_ekle', { ...tk(), p_sinif: 'ayar', p_ne: ne, p_detay: detay || null, p_kapsam: kapsam || null, p_nereden: 'Yeni arayüz', p_cevrimdisi: false });
 export const numaraAl = (tur: string) => yaz<string>('numara_al', { ...tk(), p_tur: tur });
 export const tesisSil = (dbId: number) => yaz('tesis_sil', { ...tk(), p_id: dbId });

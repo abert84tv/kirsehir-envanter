@@ -1,6 +1,6 @@
 // Oturum: giriş, çıkış, internetsiz açılış, kip (canlı/deneme), yetki denetimi.
 // Şifre hiçbir yere yazılmaz. Oturum sunucunun verdiği anahtarla sürer (eski programla ortak).
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useRef, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as S from '@/lib/sunucu';
 import { kipOku, kipYaz, type Kip } from '@/lib/kip';
 import type { Kullanici } from '@/lib/tipler';
@@ -18,6 +18,7 @@ interface OturumDeger {
   cikisYap(): Promise<void>;
   yetki(k: keyof typeof YETKI | string): boolean;
   sayfa(id: string): SayfaYetki;
+  ilkSifre(yeni: string): Promise<string | null>;
 }
 const Bag = createContext<OturumDeger | null>(null);
 export const useOturum = () => { const v = useContext(Bag); if (!v) throw new Error('Oturum yok'); return v; };
@@ -56,10 +57,22 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     const cihaz = matchMedia('(max-width: 899px)').matches ? 'Telefon (yeni arayüz)' : 'Bilgisayar (yeni arayüz)';
     const r = await S.giris(ad.trim().toLowerCase(), sifre, cihaz);
     if (!r.ok) return r.cevrimdisi ? 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.' : r.err;
-    if (r.data.ilkGiris) return 'İlk girişte şifrenizi değiştirmeniz gerekiyor. Bunu şimdilik eski ekrandan yapın.';
+    if (r.data.ilkGiris) { bekleyenRef.current = { k: r.data, hatirla }; return 'ILK_GIRIS'; }
     try { hatirla ? localStorage.setItem(KULLANICI_KEY, r.data.kullaniciAd) : localStorage.removeItem(KULLANICI_KEY); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); } catch { /* yok */ }
     kipYaz('canli'); setKip('canli');
     setKullanici(r.data); setCevrimdisi(false); setDurum('acik');
+    return null;
+  }, []);
+  // İlk girişte kişi kendi şifresini belirler; ardından oturum açılır.
+  const bekleyenRef = useRef<{ k: Kullanici; hatirla: boolean } | null>(null);
+  const ilkSifre = useCallback(async (yeni: string) => {
+    const b = bekleyenRef.current; if (!b) return 'Oturum süresi doldu; yeniden giriş yapın.';
+    if (yeni.length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
+    const r = await S.sifreDegistir(yeni);
+    if (!r.ok) return r.salt ? 'Bu önizleme salt okunur; ilk şifrenizi eski ekrandan belirleyin.' : r.err;
+    const k = { ...b.k, ilkGiris: false };
+    try { b.hatirla ? localStorage.setItem(KULLANICI_KEY, k.kullaniciAd) : localStorage.removeItem(KULLANICI_KEY); localStorage.setItem(PROFIL_KEY, JSON.stringify(k)); } catch { /* yok */ }
+    kipYaz('canli'); setKip('canli'); setKullanici(k); setCevrimdisi(false); setDurum('acik'); bekleyenRef.current = null;
     return null;
   }, []);
   const denemeyeGir = useCallback(async (rol: Rol = 'mudur') => {
@@ -86,7 +99,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     const kisi = u.sayfalar?.[id] as SayfaYetki | undefined;
     return kisi || ROL_SAYFA[u.rol]?.[id] || 'tam';
   }, [kullanici]);
-  const deger = useMemo(() => ({ durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, denemeyeGir, cikisYap, yetki, sayfa }),
-    [durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, denemeyeGir, cikisYap, yetki, sayfa]);
+  const deger = useMemo(() => ({ durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, ilkSifre, denemeyeGir, cikisYap, yetki, sayfa }),
+    [durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, ilkSifre, denemeyeGir, cikisYap, yetki, sayfa]);
   return <Bag.Provider value={deger}>{children}</Bag.Provider>;
 }

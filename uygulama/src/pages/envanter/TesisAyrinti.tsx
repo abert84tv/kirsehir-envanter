@@ -1,7 +1,7 @@
 // Tesis ayrıntısı — sağ panel (telefonda tam ekran). Sekmeler: Bilgi, Arızalar, Ölçümler, Notlar, Fotoğraflar, Geçmiş.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus } from 'lucide-react';
+import { Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { ALANLAR, ARIZA_DURUM, TEMEL_ALAN, TESIS_DURUM, TUR } from '@/lib/sabitler';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
@@ -9,8 +9,11 @@ import { Dugme, IkonDugme, Metin, Rozet, Sekmeler, TurIsaret, BosDurum, Iskelet 
 import { AcilirMenu } from '@/ui/katman';
 import { Harita } from '@/ui/harita';
 import { CizgiGrafik } from '@/ui/grafik';
-import { useFotolar, useVeri, useYaz } from '@/data/sorgular';
+import { useFotolar, useVeri, useYaz, VeriHatasi } from '@/data/sorgular';
+import { useQueryClient } from '@tanstack/react-query';
+import { kipOku } from '@/lib/kip';
 import { kaynak } from '@/data/kaynak';
+import { iyimserNot } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { alanDegeri, doluluk, doluMu } from '@/ortak/tesis';
 import { goreli, koordinat, sayi, tarih } from '@/lib/bicim';
@@ -26,6 +29,8 @@ const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok')
 
 export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => void }) {
   const [sekmeP, setSekmeP] = useParam('sekme', 'bilgi');
+  const [fotoBekle, setFotoBekle] = useState(0);
+  const qc = useQueryClient();
   const sekme = sekmeP as Sekme; const setSekme = (v: Sekme) => setSekmeP(v);
   const [bosGoster, setBosGoster] = useState(false);
   const [duzenle, setDuzenle] = useState(false);
@@ -39,7 +44,7 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
   const denemeler = useVeri('denemeler', { enabled: t.tur === 'kuyu' });
   const notlar = useVeri('notlar');
   const fotolar = useFotolar(sekme === 'foto' ? t.dbId : null);
-  const notYaz = useYaz((m: string) => kaynak().notEkle(t.dbId!, m, kullanici?.ad || ''), ['notlar']);
+  const notYaz = useYaz((m: string) => kaynak().notEkle(t.dbId!, m, kullanici?.ad || ''), ['notlar'], m => { const a = { tesisDbId: t.dbId!, metin: m, yazan: kullanici?.ad || '' }; return { is: { tur: 'not', arg: a }, aciklama: `${t.kod} notu`, iyimser: iyimserNot(a) }; });
   const benimAriza = useMemo(() => (arizalar.data || []).filter(f => f.tesisDbId === t.dbId).sort((a, b) => String(b.acildi).localeCompare(String(a.acildi))), [arizalar.data, t.dbId]);
   const benimOlcum = useMemo(() => (denemeler.data || []).filter(d => d.tesisDbId === t.dbId).sort((a, b) => a.tarih.localeCompare(b.tarih)), [denemeler.data, t.dbId]);
   const benimNot = useMemo(() => (notlar.data || []).filter(n => n.tesisDbId === t.dbId), [notlar.data, t.dbId]);
@@ -57,7 +62,7 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
   ];
   const notGonder = async () => {
     if (!notMetni.trim() || !t.dbId) return;
-    try { await notYaz.mutateAsync(notMetni.trim()); setNot(''); kb.basari('Not eklendi.'); } catch (e) { kb.hata(e); }
+    try { const d = await notYaz.mutateAsync(notMetni.trim()); setNot(''); kb.basari('Not eklendi.', d); } catch (e) { kb.hata(e); }
   };
   const yolTarifi = t.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}` : null;
 
@@ -132,6 +137,26 @@ export function TesisAyrinti({ tesis: t, kapat }: { tesis: Tesis; kapat: () => v
           : <BosDurum ikon={<MessageSquarePlus />} baslik="Henüz not yok" aciklama="Saha notları burada tarih sırasıyla görünür." />}
       </>}
 
+      {sekme === 'foto' && yetki('foto') && (
+        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+          <label className="btn btn--ana" aria-disabled={fotoBekle > 0 || undefined}>
+            <Camera size={16} aria-hidden /><span>{fotoBekle ? `${fotoBekle} fotoğraf yükleniyor…` : 'Fotoğraf ekle'}</span>
+            <input type="file" accept="image/*" multiple hidden disabled={fotoBekle > 0} onChange={async e => {
+              const dosyalar = [...(e.target.files || [])]; e.target.value = '';
+              if (!dosyalar.length) return;
+              setFotoBekle(dosyalar.length);
+              let tamam = 0;
+              for (const d of dosyalar) {
+                const r = await kaynak().fotoYukle(d, { dbId: t.dbId!, kod: t.kod }, '');
+                setFotoBekle(x => x - 1);
+                if (r.ok) tamam++; else { kb.hata(new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt)); break; }
+              }
+              if (tamam) { kb.basari(`${tamam} fotoğraf eklendi.`); qc.invalidateQueries({ queryKey: [kipOku(), 'foto', t.dbId] }); }
+              setFotoBekle(0);
+            }} />
+          </label>
+          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--fg-3)' }}>Telefonda kamera açılır. Fotoğraf küçültülerek yüklenir.</span>
+        </div>)}
       {sekme === 'foto' && (fotolar.isLoading ? <div className="foto-izgara">{[1, 2, 3].map(i => <Iskelet key={i} y={110} r={10} />)}</div>
         : (fotolar.data?.length ? <div className="foto-izgara">{fotolar.data.map(f => <a key={f.id} href={f.url} target="_blank" rel="noopener"><img src={f.url} alt={f.aciklama || t.kod} loading="lazy" /><span>{tarih(f.yuklendi)}</span></a>)}</div>
           : <BosDurum ikon={<ImageOff />} baslik="Fotoğraf yok" aciklama={t.foto ? 'Fotoğraflar yüklenemedi; bağlantıyı kontrol edin.' : 'Bu tesise fotoğraf eklenmemiş.'} />))}

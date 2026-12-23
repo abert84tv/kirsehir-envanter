@@ -2,6 +2,9 @@
 // Eski programın "her 30 saniyede her şeyi yeniden çek" davranışı yerine: veri 1 dk taze sayılır,
 // sekme görünürken 2 dk'da bir ve pencereye dönünce yenilenir; ekranlar yalnız kendi verisini ister.
 import { QueryClient, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import { kuyrugaEkle, kuyrukDinle, kuyrukOku, type KuyrukIs } from './kuyruk';
+import { yazmaAcik } from '@/lib/kip';
 import { get, set, keys, del } from 'idb-keyval';
 import { kaynak, type VeriKaynagi } from './kaynak';
 import { kipOku } from '@/lib/kip';
@@ -56,14 +59,21 @@ export function useFotolar(tesisDbId: number | null | undefined) {
   });
 }
 // Yazma: hata olursa ekranda "yazıldı" DENMEZ; çağıran sonuç nesnesine göre bildirir.
-export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[]) {
+export interface KuyrukTarifi { is: KuyrukIs; aciklama: string; iyimser?: (qc: QueryClient) => void }
+export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[], kuyruk?: (a: A) => KuyrukTarifi) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (a: A) => {
+    mutationFn: async (a: A): Promise<unknown> => {
       const r = await fn(a);
+      if (!r.ok && r.cevrimdisi && kuyruk && kipOku() === 'canli' && yazmaAcik()) {
+        const k = kuyruk(a); kuyrugaEkle(k.is, k.aciklama); k.iyimser?.(qc);
+        return { kuyrukta: true };
+      }
       if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt);
       return r.data;
     },
-    onSuccess: () => { for (const k of yenile) qc.invalidateQueries({ queryKey: [kipOku(), k] }); }
+    onSuccess: (d) => { if (!(d as { kuyrukta?: boolean })?.kuyrukta) for (const k of yenile) qc.invalidateQueries({ queryKey: [kipOku(), k] }); }
   });
 }
+export const kuyruktaMi = (d: unknown) => !!(d as { kuyrukta?: boolean } | null)?.kuyrukta;
+export function useKuyruk() { return useSyncExternalStore(kuyrukDinle, kuyrukOku, kuyrukOku); }

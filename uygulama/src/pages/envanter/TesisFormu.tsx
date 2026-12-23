@@ -8,6 +8,7 @@ import type { Tesis } from '@/lib/tipler';
 import { siradakiKod, ILCELER, doluMu } from '@/ortak/tesis';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
+import { iyimserTesis } from '@/data/kuyruk';
 import { useKayitBildir } from '@/ortak/kaydet';
 
 const bosTesis = (tur: TesisTuru): Tesis => ({ id: 'yeni', dbId: null, surum: null, tur, kod: '', durum: 'aktif', ilce: 'Merkez', koy: '', lat: null, lon: null, konumYaklasik: false, kaynak: 'Program girişi', yil: '', barkod: '', foto: 0, d: {}, yazilabilir: true });
@@ -18,7 +19,7 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu' }: { aci
   const [konumBekle, setKonumBekle] = useState(false);
   const [hata, setHata] = useState('');
   const kb = useKayitBildir();
-  const yaz = useYaz((x: Tesis) => kaynak().tesisKaydet(x), ['tesisler']);
+  const yaz = useYaz((x: Tesis) => kaynak().tesisKaydet(x), ['tesisler'], x => ({ is: { tur: 'tesis', arg: x }, aciklama: `${x.kod} · ${x.koy}`, iyimser: iyimserTesis(x) }));
   const tumu = useVeri('tesisler', { enabled: acik && !tesis });
   const onerilenKod = !tesis ? siradakiKod(t.tur, tumu.data || []) : t.kod;
   useEffect(() => { if (acik) { setT(tesis || bosTesis(varsayilanTur)); setHata(''); setAcikGrup({}); } }, [acik, tesis, varsayilanTur]);
@@ -39,7 +40,7 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu' }: { aci
     if (t.lat != null && (t.lat < 38.5 || t.lat > 40 || (t.lon ?? 0) < 33 || (t.lon ?? 0) > 35.2)) return setHata('Konum Kırşehir sınırlarının dışında görünüyor. Enlem/boylamı kontrol edin.');
     setHata('');
     const kayit = yeni && !t.kod ? { ...t, kod: onerilenKod, koy: t.koy.trim() } : t;
-    try { await yaz.mutateAsync(kayit); kb.basari(yeni ? `${kayit.kod} kaydedildi. Listede ve haritada görünüyor.` : `${t.kod} kaydedildi.`); kapat(); }
+    try { const d = await yaz.mutateAsync(kayit); kb.basari(yeni ? `${kayit.kod} kaydedildi. Listede ve haritada görünüyor.` : `${t.kod} kaydedildi.`, d); kapat(); }
     catch (e) { kb.hata(e); }
   };
   return (

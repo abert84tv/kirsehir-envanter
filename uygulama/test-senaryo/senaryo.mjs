@@ -186,9 +186,114 @@ await adim('İzleyici: düzenleme düğmeleri görünmez', async () => {
   await git('/');
   if (await s.getByRole('button', { name: /Arıza bildir/ }).count()) throw new Error('İzleyici arıza açabiliyor');
 });
+await adim('Müdür: Ambar › İstekler › bekleyen isteği onayla', async () => {
+  await rol('Müdür'); await git('/ambar?gorunum=istek');
+  await s.getByRole('button', { name: 'Onayla' }).first().click();
+  await bildirim('isteği onaylandı');
+});
+await adim('Operatör: Ambara mal girişi (Manometre × 5)', async () => {
+  await rol('Operatör'); await git('/ambar');
+  await s.getByRole('button', { name: 'Hareket gir' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByRole('radio', { name: 'Ambara mal girdi' }).click();
+  await d.getByLabel(/Malzeme/).selectOption({ label: /Manometre/ }).catch(async () => { const o = await d.getByLabel(/Malzeme/).locator('option', { hasText: 'Manometre' }).first().getAttribute('value'); await d.getByLabel(/Malzeme/).selectOption(o); });
+  await d.getByLabel('Ambar').selectOption('Merkez ambar');
+  await d.getByLabel(/Miktar/).fill('5');
+  await foto('13-ambar-hareket');
+  await d.getByRole('button', { name: 'Kaydet' }).click();
+  await bildirim('Ambar girişi');
+});
+await adim('Operatör: onaylı isteği ekibe teslim et', async () => {
+  await git('/ambar?gorunum=istek');
+  await s.getByRole('button', { name: 'Ekibe teslim et' }).first().click();
+  await s.getByRole('dialog').getByRole('button', { name: 'Kaydet' }).click();
+  await bildirim('Ekibe zimmet');
+});
+await adim('Operatör: fazla sarf reddedilir, açıklama verir', async () => {
+  await git('/ambar');
+  await s.getByRole('button', { name: 'Hareket gir' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByRole('radio', { name: 'Sahada kullanıldı' }).click();
+  const o = await d.getByLabel(/Malzeme/).locator('option', { hasText: 'Termik röle' }).first().getAttribute('value');
+  await d.getByLabel(/Malzeme/).selectOption(o);
+  await d.getByLabel('Ekip').selectOption('Merkez Ekibi');
+  await d.getByLabel(/Miktar/).fill('99');
+  await d.getByRole('button', { name: 'Kaydet' }).click();
+  await d.locator('.serit').filter({ hasText: 'bundan fazlası düşülemez' }).waitFor({ timeout: 3000 });
+  await d.getByRole('button', { name: 'Vazgeç' }).click();
+});
+await adim('Operatör: ekibe malzeme ver → müdür onaylı istek açılır', async () => {
+  await git('/ambar');
+  await s.getByRole('button', { name: 'Hareket gir' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByRole('radio', { name: 'Ekibe malzeme ver' }).click();
+  const o = await d.getByLabel(/Malzeme/).locator('option', { hasText: 'Pano sigortası' }).first().getAttribute('value');
+  await d.getByLabel(/Malzeme/).selectOption(o);
+  await d.getByLabel('Ambar').selectOption('Merkez ambar');
+  await d.getByLabel('Ekip').selectOption('DENEME Ekip 1');
+  await d.getByLabel(/Miktar/).fill('3');
+  await d.getByRole('button', { name: 'İstek aç' }).click();
+  await bildirim('müdür onaylayınca');
+});
+await adim('Müdür: DENEME Araç ekle, sayaç geri gidince uyarır, görev ver, teslim al', async () => {
+  await rol('Müdür'); await git('/araclar');
+  await s.getByRole('button', { name: 'Araç ekle' }).first().click();
+  let d = s.getByRole('dialog');
+  await d.getByLabel('Araç adı').fill('DENEME Araç');
+  await d.getByRole('button', { name: 'Aracı ekle' }).click();
+  await d.getByText(/Plakayı yazın/).waitFor({ timeout: 3000 });
+  await d.getByLabel(/Plaka/).fill('40 dnm 01');
+  await d.getByLabel(/Sayaç/).fill('1000');
+  await d.getByRole('button', { name: 'Aracı ekle' }).click();
+  await bildirim('DENEME Araç listeye eklendi');
+  await s.locator('tbody tr, .kart-satir').filter({ hasText: 'DENEME Araç' }).first().click();
+  await s.locator('.ayrinti').getByRole('button', { name: 'Görev ver' }).click();
+  d = s.getByRole('dialog');
+  await d.getByLabel('Hangi ekibe?').selectOption('DENEME Ekip 1');
+  await d.getByLabel(/Çıkıştaki sayaç/).fill('900');
+  await d.getByRole('button', { name: 'Görev ver' }).click();
+  await d.getByText(/Sayaç geriye gidemez/).waitFor({ timeout: 3000 });
+  await d.getByLabel(/Çıkıştaki sayaç/).fill('1010');
+  await d.getByRole('button', { name: 'Görev ver' }).click();
+  await bildirim('görev verildi');
+  await s.locator('.ayrinti').getByRole('button', { name: 'Teslim al' }).click();
+  d = s.getByRole('dialog');
+  await d.getByLabel(/Dönüşteki sayaç/).fill('1085');
+  await d.getByRole('button', { name: 'Teslim al' }).click();
+  await bildirim('teslim alındı');
+  await foto('14-arac');
+});
+await adim('Operatör: talebi arızaya çevir', async () => {
+  await rol('Operatör'); await git('/isler?gorunum=talep');
+  await s.getByRole('button', { name: 'Arızaya çevir' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.locator('.cip-izgara button').first().click();
+  await d.getByRole('button', { name: /Arızayı aç/ }).click();
+  await bildirim('Arızaya çevrildi');
+});
+await adim('Müdür: tesise fotoğraf ekle', async () => {
+  await rol('Müdür'); await git('/envanter?sec=t3&sekme=foto');
+  await s.locator('.ayrinti input[type=file]').setInputFiles('/tmp/deneme-foto.png');
+  await bildirim('1 fotoğraf eklendi');
+  await s.locator('.ayrinti .foto-izgara img').first().waitFor({ timeout: 4000 });
+});
+await adim('Yönetici: DENEME kullanıcı ekle (hatalı kullanıcı adı uyarır)', async () => {
+  await rol('Yönetici'); await git('/yonetim/kullanicilar');
+  await s.getByRole('button', { name: 'Kullanıcı ekle' }).first().click();
+  const d = s.getByRole('dialog');
+  await d.getByLabel('Ad soyad').fill('DENEME Kullanıcı');
+  await d.getByLabel('Kullanıcı adı').fill('Deneme Kullanıcı');
+  await d.getByLabel('Başlangıç şifresi').fill('1234');
+  await d.getByRole('button', { name: 'Kullanıcıyı ekle' }).click();
+  await d.getByText(/Türkçe harf yok/).first().waitFor({ timeout: 3000 });
+  await d.getByLabel('Kullanıcı adı').fill('deneme.kullanici');
+  await d.getByRole('button', { name: 'Kullanıcıyı ekle' }).click();
+  await bildirim('DENEME Kullanıcı eklendi');
+  await s.locator('tbody tr, .kart-satir').filter({ hasText: 'DENEME Kullanıcı' }).first().waitFor();
+});
 await adim('Bütün sayfalar hatasız açılır', async () => {
   await rol('Müdür');
-  for (const y of ['/', '/harita', '/isler', '/isler?gorunum=liste', '/envanter', '/bakim', '/telemetri', '/ambar', '/ambar?gorunum=hareket', '/araclar', '/ekipler', '/raporlar', '/yonetim/denetim', '/yonetim/cop', '/yonetim/koyler', '/yonetim/veri', '/yonetim/hakkinda']) { await git(y); }
+  for (const y of ['/', '/harita', '/isler', '/isler?gorunum=liste', '/isler?gorunum=talep', '/ambar?gorunum=istek', '/yonetim/kullanicilar', '/envanter', '/bakim', '/telemetri', '/ambar', '/ambar?gorunum=hareket', '/araclar', '/ekipler', '/raporlar', '/yonetim/denetim', '/yonetim/cop', '/yonetim/koyler', '/yonetim/veri', '/yonetim/hakkinda']) { await git(y); }
 });
 await adim('Denetim izinde senaryo kayıtları var', async () => {
   await git('/yonetim/denetim');

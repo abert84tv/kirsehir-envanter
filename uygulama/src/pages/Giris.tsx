@@ -8,7 +8,9 @@ import { ROL_AD, type Rol } from '@/lib/sabitler';
 import { yazmaAcik } from '@/lib/kip';
 
 export default function Giris() {
-  const { girisYap, denemeyeGir, sonKullanici } = useOturum();
+  const { girisYap, denemeyeGir, sonKullanici, ilkSifre } = useOturum();
+  const [ilk, setIlk] = useState(false);
+  const [yeni1, setYeni1] = useState(''); const [yeni2, setYeni2] = useState('');
   const [ad, setAd] = useState(sonKullanici);
   const [sifre, setSifre] = useState('');
   const [goster, setGoster] = useState(false);
@@ -23,8 +25,28 @@ export default function Giris() {
     setBekle(true); setHata('');
     const h = await girisYap(ad, sifre, hatirla);
     setBekle(false);
+    if (h === 'ILK_GIRIS') { setIlk(true); setSifre(''); return; }
     if (h) { setHata(h); setSifre(''); }
   };
+  const ilkGonder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (yeni1 !== yeni2) return setHata('İki şifre aynı değil.');
+    setBekle(true); setHata('');
+    const h = await ilkSifre(yeni1);
+    setBekle(false);
+    if (h) setHata(h);
+  };
+  if (ilk) return (
+    <div className="giris-sayfa"><div className="giris-kart">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 'var(--s-5)' }}><Logo boy={44} /><div><h1 style={{ fontSize: 'var(--fs-xl)' }}>Kendi şifrenizi belirleyin</h1><p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>İlk girişiniz. Size verilen geçici şifre bir daha çalışmayacak.</p></div></div>
+      <form onSubmit={ilkGonder} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }}>
+        <Alan etiket="Yeni şifre" ipucu="En az 6 karakter. Kimseyle paylaşmayın.">{id => <Kutu id={id} type="password" autoComplete="new-password" autoFocus value={yeni1} onChange={e => setYeni1(e.target.value)} />}</Alan>
+        <Alan etiket="Yeni şifre (tekrar)">{id => <Kutu id={id} type="password" autoComplete="new-password" value={yeni2} onChange={e => setYeni2(e.target.value)} />}</Alan>
+        {hata && <Serit ton="tehlike">{hata}</Serit>}
+        <Dugme tur="ana" boy="buyuk" tam type="submit" yukleniyor={bekle}>Şifremi kaydet ve devam et</Dugme>
+      </form>
+    </div></div>
+  );
   return (
     <div className="giris-sayfa">
       <div className="giris-kart">

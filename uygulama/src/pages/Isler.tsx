@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Plus, KanbanSquare, List, ClipboardCheck, Inbox, Download, AlertTriangle, Clock } from 'lucide-react';
+import { Plus, KanbanSquare, List, ClipboardCheck, Inbox, Download, AlertTriangle, Clock, MoreHorizontal } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
-import { AramaKutusu, Bolumlu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, TurIsaret } from '@/ui/temel';
-import { useVeri } from '@/data/sorgular';
+import { AramaKutusu, Bolumlu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, TurIsaret, IkonDugme } from '@/ui/temel';
+import { useVeri, useYaz } from '@/data/sorgular';
+import { kaynak } from '@/data/kaynak';
+import { useKayitBildir } from '@/ortak/kaydet';
+import { AcilirMenu } from '@/ui/katman';
 import { useOturum } from '@/data/oturum';
 import { ARIZA_DURUM, IS_ASAMA, ONCELIK, type Oncelik } from '@/lib/sabitler';
 import type { Ariza, IsEmri, Talep, Basvuru } from '@/lib/tipler';
@@ -149,26 +152,45 @@ function IsEmirleri() {
   );
 }
 
+const TALEP_DURUM: Record<string, [string, 'tehlike' | 'vurgu' | 'ok' | 'notr' | 'uyari']> = { yeni: ['Yeni', 'tehlike'], incelemede: ['İncelemede', 'uyari'], arizaya: ['Arızaya çevrildi', 'vurgu'], cozuldu: ['Çözüldü', 'ok'], red: ['Karşılanamaz', 'notr'] };
+const BASVURU_DURUM: Record<string, [string, 'tehlike' | 'vurgu' | 'ok' | 'notr' | 'uyari']> = { yeni: ['Yeni', 'tehlike'], incelendi: ['İncelendi', 'vurgu'], arizaya: ['Arızaya çevrildi', 'vurgu'], kapandi: ['Kapandı', 'ok'] };
 function Talepler() {
   const kurum = useVeri('kurum');
   const bas = useVeri('basvurular');
+  const { yetki, kullanici } = useOturum();
+  const kb = useKayitBildir();
+  const yonetir = yetki('talepYonet');
   const talepler: Talep[] = kurum.data?.talep || [];
   const basvurular: Basvuru[] = bas.data || [];
-  const durumAd: Record<string, [string, 'tehlike' | 'vurgu' | 'ok' | 'notr']> = { yeni: ['Yeni', 'tehlike'], arizaya: ['Arızaya çevrildi', 'vurgu'], kapandi: ['Kapandı', 'ok'], incelendi: ['İncelendi', 'vurgu'] };
+  const [cevir, setCevir] = useState<Talep | null>(null);
+  const yaz = useYaz((a: { t: Talep; durum: string; sonuc?: string }) => kaynak().kurumDegistir<Talep>('talep', l => l.map(x => (x.id === a.t.id ? { ...x, durum: a.durum, sonuc: a.sonuc ?? (x as Talep & { sonuc?: string }).sonuc, guncelleme: new Date().toISOString() } as Talep : x)), { ne: 'Talep durumu değişti', detay: `${TALEP_DURUM[a.durum]?.[0] || a.durum}${a.sonuc ? ' · ' + a.sonuc : ''}`, kapsam: a.t.no }), ['kurum']);
+  const durum = async (t: Talep, d: string, sonuc?: string) => { try { await yaz.mutateAsync({ t, durum: d, sonuc }); kb.basari(`${t.no}: ${TALEP_DURUM[d][0]}.`); } catch (e) { kb.hata(e); } };
+  const acik = talepler.filter(t => !['cozuldu', 'red', 'arizaya'].includes(t.durum));
   return (
     <div className="icerik--dolgulu" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-5)', overflow: 'auto' }}>
       <section className="kart">
-        <div className="kart__ust"><h2 className="kart__baslik">Vatandaş başvuruları</h2><Rozet ton="tehlike">{basvurular.filter(b => b.durum === 'yeni').length} yeni</Rozet></div>
-        <div className="kart__govde">{basvurular.length ? <div className="liste-sade">{basvurular.map(b => (
-          <div key={b.id} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{b.konu}</b><small>{b.koy} · {b.ilce} · {b.sifat} · {goreli(b.olusma)} · takip {b.takip}</small></span><Rozet ton={(durumAd[b.durum] || ['', 'notr'])[1]}>{(durumAd[b.durum] || [b.durum])[0]}</Rozet></div>))}</div>
-          : <BosDurum ikon={<Inbox />} baslik="Başvuru yok" aciklama="Web formundan ve Telegram'dan gelen başvurular burada görünür." />}</div>
-      </section>
-      <section className="kart">
-        <div className="kart__ust"><h2 className="kart__baslik">Talepler</h2><span style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Telefon, dilekçe ve muhtar talepleri</span></div>
+        <div className="kart__ust"><h2 className="kart__baslik">Talepler</h2><Rozet ton={acik.length ? 'tehlike' : 'ok'}>{acik.length} açık</Rozet></div>
         <div className="kart__govde">{talepler.length ? <div className="liste-sade">{talepler.map(t => (
-          <div key={t.id} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{t.konu}</b><small>{t.no} · {t.koy} · {t.ilce} · {t.kanal}{t.tarih ? ' · ' + goreli(t.tarih) : ''}</small></span><Rozet ton={(durumAd[t.durum] || ['', 'notr'])[1]}>{(durumAd[t.durum] || [t.durum])[0]}</Rozet></div>))}</div>
+          <div key={t.id} className="liste-sade__oge" style={{ flexWrap: 'wrap' }}>
+            <span style={{ flex: 1, minWidth: 220 }}><b>{t.konu} · {t.koy}</b><small>{t.no} · {t.ilce} · {t.kanal}{t.tarih ? ' · ' + goreli(t.tarih) : ''}{t.aciklama ? ' · ' + t.aciklama : ''}</small></span>
+            <Rozet ton={(TALEP_DURUM[t.durum] || ['', 'notr'])[1]}>{(TALEP_DURUM[t.durum] || [t.durum])[0]}</Rozet>
+            {yonetir && !['cozuldu', 'red', 'arizaya'].includes(t.durum) && <>
+              {yetki('arizaAc') && <Dugme boy="kucuk" tur="ana" onClick={() => setCevir(t)}>Arızaya çevir</Dugme>}
+              {t.durum === 'yeni' && <Dugme boy="kucuk" onClick={() => durum(t, 'incelemede')}>İncelemeye al</Dugme>}
+              <AcilirMenu sag tetik={ac => <IkonDugme etiket="Diğer" kucuk onClick={ac}><MoreHorizontal /></IkonDugme>} ogeler={[
+                { ad: 'Çözüldü', tik: () => durum(t, 'cozuldu') }, { ad: 'Karşılanamaz', tik: () => durum(t, 'red') }]} />
+            </>}
+          </div>))}</div>
           : <BosDurum ikon={<Inbox />} baslik="Talep yok" />}</div>
       </section>
+      <section className="kart">
+        <div className="kart__ust"><h2 className="kart__baslik">Vatandaş başvuruları</h2><Rozet ton="tehlike">{basvurular.filter(b => b.durum === 'yeni').length} yeni</Rozet></div>
+        <div className="kart__govde">{basvurular.length ? <div className="liste-sade">{basvurular.map(b => (
+          <div key={b.id} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{b.konu}</b><small>{b.koy} · {b.ilce} · {b.sifat} · {goreli(b.olusma)} · takip {b.takip}</small></span><Rozet ton={(BASVURU_DURUM[b.durum] || ['', 'notr'])[1]}>{(BASVURU_DURUM[b.durum] || [b.durum])[0]}</Rozet></div>))}</div>
+          : <BosDurum ikon={<Inbox />} baslik="Başvuru yok" aciklama="Web formundan gelen başvurular burada görünür." />}</div>
+      </section>
+      {cevir && <ArizaFormu acik kapat={() => setCevir(null)} baslangic={{ grup: 'su', ilce: cevir.ilce || 'Merkez', koy: cevir.koy, aciklama: `${cevir.no} · ${cevir.ad} · ${cevir.aciklama || cevir.konu}`, acan: kullanici?.ad || '' }}
+        kaydedildi={() => durum(cevir, 'arizaya', 'Arıza kaydı açıldı')} />}
     </div>
   );
 }

@@ -6,9 +6,11 @@ import { SAYFALAR, TELEFON_ANA, type Sayfa } from './menu';
 import { Logo } from './Logo';
 import { useTema } from './tema';
 import { useOturum } from '@/data/oturum';
-import { useVeri } from '@/data/sorgular';
+import { useKuyruk, useVeri } from '@/data/sorgular';
+import { kuyrukGonder, kuyrukOku } from '@/data/kuyruk';
+import { kaynak } from '@/data/kaynak';
 import { KAPALI_DURUM, ROL_AD } from '@/lib/sabitler';
-import { AcilirMenu } from '@/ui/katman';
+import { AcilirMenu, useBildir } from '@/ui/katman';
 import { IkonDugme, sinif } from '@/ui/temel';
 import { basHarfler } from '@/lib/bicim';
 import { KomutPaleti } from './KomutPaleti';
@@ -28,13 +30,38 @@ function useCevrimici() {
   useEffect(() => { const a = () => setC(true), b = () => setC(false); addEventListener('online', a); addEventListener('offline', b); return () => { removeEventListener('online', a); removeEventListener('offline', b); }; }, []);
   return c;
 }
+// Bekleyen kayıtları gönderir: açılışta, internet gelince ve bekleyen varken yarım dakikada bir.
+function KuyrukGondericisi() {
+  const { kip } = useOturum();
+  const qc = useQueryClient();
+  const bildir = useBildir();
+  useEffect(() => {
+    if (kip !== 'canli') return;
+    let iptal = false;
+    const gonder = async () => {
+      if (iptal || !navigator.onLine || !kuyrukOku().some(k => k.durum === 'bekliyor')) return;
+      const r = await kuyrukGonder(kaynak());
+      if (r.gonderilen || r.reddedilen) qc.invalidateQueries();
+      if (r.gonderilen) bildir({ ton: 'ok', metin: `İnternet gelince ${r.gonderilen} bekleyen kayıt gönderildi.` });
+      if (r.reddedilen) bildir({ ton: 'tehlike', baslik: `${r.reddedilen} kayıt gönderilemedi`, metin: 'Sunucu kabul etmedi. Yönetim › Veri ve önbellek bölümünden bakabilirsiniz.' });
+    };
+    gonder();
+    addEventListener('online', gonder);
+    const z = setInterval(gonder, 30_000);
+    return () => { iptal = true; removeEventListener('online', gonder); clearInterval(z); };
+  }, [kip, qc, bildir]);
+  return null;
+}
 function EsitlemeGostergesi() {
   const cevrimici = useCevrimici();
   const yukleniyor = useIsFetching();
   const qc = useQueryClient();
   const { kip, kullanici } = useOturum();
+  const kuyruk = useKuyruk();
   if (kip === 'deneme') return <span className="esitleme-gosterge esitleme-gosterge--uyari" title="Örnek veri; sunucuya hiçbir şey gitmez"><FlaskConical aria-hidden /><span>Deneme · {ROL_AD[kullanici?.rol as keyof typeof ROL_AD] || ''}</span></span>;
-  if (!cevrimici) return <span className="esitleme-gosterge esitleme-gosterge--tehlike" role="status"><CloudOff aria-hidden /><span>İnternet yok</span></span>;
+  const bekleyen = kuyruk.filter(k => k.durum === 'bekliyor').length, reddedilen = kuyruk.length - bekleyen;
+  if (!cevrimici) return <span className="esitleme-gosterge esitleme-gosterge--tehlike" role="status" title="Yaptıklarınız bu cihazda saklanıyor"><CloudOff aria-hidden /><span>İnternet yok{bekleyen ? ` · ${bekleyen} kayıt bekliyor` : ''}</span></span>;
+  if (bekleyen || reddedilen) return <a href="/yeni/yonetim/veri" className={sinif('esitleme-gosterge', reddedilen ? 'esitleme-gosterge--tehlike' : 'esitleme-gosterge--uyari')} title="Bekleyen kayıtları gör"><RefreshCw className={bekleyen ? 'doner' : undefined} aria-hidden /><span>{reddedilen ? `${reddedilen} kayıt gönderilemedi` : `${bekleyen} kayıt gönderiliyor`}</span></a>;
   return (
     <button className={sinif('esitleme-gosterge', !yukleniyor && 'esitleme-gosterge--ok')} onClick={() => qc.invalidateQueries()} title="Verileri şimdi yenile">
       {yukleniyor ? <RefreshCw className="doner" aria-hidden /> : <CheckCircle2 aria-hidden />}
@@ -145,6 +172,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
       </Pencere>
       <KomutPaleti acik={palet} kapat={() => setPalet(false)} sayfalar={sayfalar} />
       <YardimPenceresi acik={yardim} kapat={() => setYardim(false)} />
+      <KuyrukGondericisi />
     </div>
   );
 }

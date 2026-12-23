@@ -1,16 +1,20 @@
 // Yönetim: Windows "Ayarlar" gibi solda bölüm listesi, sağda içerik (telefonda liste → bölüm).
 import { useMemo, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2 } from 'lucide-react';
+import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2 } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
-import { useVeri, useYaz, onbellekTemizle } from '@/data/sorgular';
+import { useVeri, useYaz, onbellekTemizle, useKuyruk } from '@/data/sorgular';
+import { kuyruktanSil, yenidenDene } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { kaynak, denemeSifirla } from '@/data/kaynak';
 import { VeriTablosu } from '@/ui/tablo';
-import { AramaKutusu, Bolumlu, BosDurum, Dugme, ListeIskeleti, Rozet, Serit, Cip } from '@/ui/temel';
-import { useOnay } from '@/ui/katman';
+import { Alan, AramaKutusu, Bolumlu, BosDurum, Dugme, Giris, IkonDugme, ListeIskeleti, Rozet, Secim, Serit, Cip } from '@/ui/temel';
+import { Pencere, useOnay } from '@/ui/katman';
 import { useTema, type Tema } from '@/layout/tema';
-import { ROL_AD, TUR, type TesisTuru } from '@/lib/sabitler';
+import { ROL_AD, TUR, type Rol, type TesisTuru } from '@/lib/sabitler';
+import type { Kullanici } from '@/lib/tipler';
+import type { KullaniciFormu } from '@/lib/sunucu';
+import { bosKullanici, kullanicidanForm, kullaniciKontrol, sonYonetici } from '@/ortak/kullanici';
 import { basHarfler, goreli, norm, tarih } from '@/lib/bicim';
 import { useEkran } from '@/ui/ekran';
 import { useKayitBildir } from '@/ortak/kaydet';
@@ -63,22 +67,78 @@ export default function Yonetim() {
 
 function Kullanicilar() {
   const k = useVeri('kullanicilar');
+  const { yetki, kullanici: ben } = useOturum();
   const [q, setQ] = useState('');
+  const [form, setForm] = useState<KullaniciFormu | null>(null);
+  const yonetici = yetki('admin');
   const l = (k.data || []).filter(u => !q || norm(`${u.ad} ${u.kullaniciAd} ${u.unvan}`).includes(norm(q)));
   return <div className="kart" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 400 }}>
-    <div style={{ padding: 'var(--s-4)', display: 'flex', gap: 'var(--s-3)', alignItems: 'center', flexWrap: 'wrap' }}><AramaKutusu deger={q} degis={setQ} yer="Kişi ara" className="arac-cubugu__arama" /><span style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hesap ekleme ve şifre sıfırlama şimdilik eski ekranda.</span></div>
-    {k.isLoading ? <ListeIskeleti /> : <VeriTablosu etiket="Kullanıcılar" satirlar={l} anahtar={u => String(u.dbId)} varsayilanSira={{ id: 'ad', yon: 1 }}
+    <div style={{ padding: 'var(--s-4)', display: 'flex', gap: 'var(--s-3)', alignItems: 'center', flexWrap: 'wrap' }}>
+      <AramaKutusu deger={q} degis={setQ} yer="Kişi ara" className="arac-cubugu__arama" />
+      {yonetici ? <Dugme tur="ana" ikon={<UserPlus />} onClick={() => setForm(bosKullanici())}>Kullanıcı ekle</Dugme> : <span style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Kullanıcıları yalnız yönetici ekler ve değiştirir.</span>}
+    </div>
+    {k.isLoading ? <ListeIskeleti /> : <VeriTablosu etiket="Kullanıcılar" satirlar={l} anahtar={u => String(u.dbId)} varsayilanSira={{ id: 'ad', yon: 1 }} sec={yonetici ? u => setForm(kullanicidanForm(u)) : undefined}
       sutunlar={[
-        { id: 'ad', ad: 'Ad', deger: u => u.ad, hucre: u => <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', fontWeight: 550 }}><span className="avatar avatar--kucuk">{basHarfler(u.ad)}</span>{u.ad}</span> },
+        { id: 'ad', ad: 'Ad', deger: u => u.ad, hucre: u => <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', fontWeight: 550 }}><span className="avatar avatar--kucuk">{basHarfler(u.ad)}</span>{u.ad}{u.dbId === ben?.dbId && <Rozet noktasiz>Siz</Rozet>}</span> },
         { id: 'k', ad: 'Kullanıcı adı', deger: u => u.kullaniciAd, hucre: u => <span className="mono">{u.kullaniciAd}</span>, ikincil: true },
         { id: 'rol', ad: 'Rol', deger: u => u.rol, hucre: u => <Rozet noktasiz ton="vurgu">{ROL_AD[u.rol] || u.rol}</Rozet> },
-        { id: 'ekip', ad: 'Ekip / bölge', deger: u => u.ekip || u.bolge, hucre: u => u.ekip || u.bolge || '—', ikincil: true },
-        { id: 'son', ad: 'Son giriş', deger: u => u.sonGiris || '', hucre: u => goreli(u.sonGiris) },
-        { id: 'akt', ad: 'Durum', deger: u => (u.aktif === false ? 1 : 0), hucre: u => u.aktif === false ? <Rozet>Kapalı</Rozet> : <Rozet ton="ok">Etkin</Rozet> }
+        { id: 'ekip', ad: 'Ekip / bölge', deger: u => u.ekip || u.bolge, hucre: u => u.ekip || u.bolge || 'Bütün il', ikincil: true },
+        { id: 'son', ad: 'Son giriş', deger: u => u.sonGiris || '', hucre: u => u.sonGiris ? goreli(u.sonGiris) : 'Hiç girmedi' },
+        { id: 'akt', ad: 'Durum', deger: u => (u.aktif === false ? 2 : u.ilkGiris ? 1 : 0), hucre: u => u.aktif === false ? <Rozet>Donduruldu</Rozet> : u.ilkGiris ? <Rozet ton="uyari">Şifre bekliyor</Rozet> : <Rozet ton="ok">Etkin</Rozet> }
       ]}
-      kart={u => ({ sol: <span className="avatar">{basHarfler(u.ad)}</span>, ust: u.ad, alt: `${ROL_AD[u.rol] || u.rol} · son giriş ${goreli(u.sonGiris)}`, sag: u.aktif === false ? <Rozet>Kapalı</Rozet> : undefined })} />}
+      kart={u => ({ sol: <span className="avatar">{basHarfler(u.ad)}</span>, ust: u.ad, alt: `${ROL_AD[u.rol] || u.rol} · ${u.sonGiris ? 'son giriş ' + goreli(u.sonGiris) : 'hiç girmedi'}`, sag: u.aktif === false ? <Rozet>Donduruldu</Rozet> : undefined })} />}
+    {form && <KullaniciPenceresi form={form} liste={k.data || []} benId={ben?.dbId ?? null} kapat={() => setForm(null)} />}
   </div>;
 }
+function KullaniciPenceresi({ form, liste, benId, kapat }: { form: KullaniciFormu; liste: Kullanici[]; benId: number | null; kapat: () => void }) {
+  const [g, setG] = useState(form); const [hata, setHata] = useState(''); const [goster, setGoster] = useState(false);
+  const [yeniSifre, setYeniSifre] = useState<string | null>(null);
+  const d = (y: Partial<KullaniciFormu>) => { setG(x => ({ ...x, ...y })); setHata(''); };
+  const kb = useKayitBildir(); const onay = useOnay();
+  const eski = form.dbId ? liste.find(u => u.dbId === form.dbId) : null;
+  const kaydet = useYaz((x: KullaniciFormu) => kaynak().kullaniciKaydet(x), ['kullanicilar', 'denetim']);
+  const sifirla = useYaz((x: { id: number; s: string }) => kaynak().sifreSifirla(x.id, x.s), ['kullanicilar']);
+  const durum = useYaz((x: { id: number; a: boolean }) => kaynak().hesapDurum(x.id, x.a), ['kullanicilar']);
+  const gonder = async () => {
+    const r = kullaniciKontrol(liste, g); if (typeof r === 'string') return setHata(r);
+    try { await kaydet.mutateAsync(r); kb.basari(r.dbId ? `${r.ad} güncellendi.` : `${r.ad} eklendi. Başlangıç şifresini kendisine iletin; ilk girişte kendi şifresini belirleyecek.`); kapat(); } catch (e) { kb.hata(e); }
+  };
+  return (
+    <Pencere acik kapat={kapat} baslik={eski ? eski.ad : 'Yeni kullanıcı'} ikon={<Users size={18} />}
+      alt={<><Dugme onClick={kapat}>Vazgeç</Dugme><Dugme tur="ana" yukleniyor={kaydet.isPending} onClick={gonder}>{eski ? 'Kaydet' : 'Kullanıcıyı ekle'}</Dugme></>}>
+      <form onSubmit={e => { e.preventDefault(); gonder(); }} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }}>
+        <div className="izgara izgara--2">
+          <Alan etiket="Ad soyad">{id => <Giris id={id} autoFocus={!eski} value={g.ad} onChange={e => d({ ad: e.target.value })} />}</Alan>
+          <Alan etiket="Kullanıcı adı" ipucu="Küçük harf, Türkçe harf yok. Örnek: ahmet.kaya">{id => <Giris id={id} value={g.kullaniciAd} autoCapitalize="none" spellCheck={false} onChange={e => d({ kullaniciAd: e.target.value })} />}</Alan>
+          <Alan etiket="Rol" ipucu={ROL_ACIKLAMA[g.rol]}>{id => <Secim id={id} value={g.rol} onChange={e => d({ rol: e.target.value as Rol })}>{(Object.keys(ROL_AD) as Rol[]).map(r => <option key={r} value={r}>{ROL_AD[r]}</option>)}</Secim>}</Alan>
+          <Alan etiket="Unvan" ipucu="İsteğe bağlı">{id => <Giris id={id} value={g.unvan} onChange={e => d({ unvan: e.target.value })} />}</Alan>
+          <Alan etiket="Telefon" ipucu="İsteğe bağlı">{id => <Giris id={id} type="tel" value={g.tel} onChange={e => d({ tel: e.target.value })} />}</Alan>
+          <Alan etiket="Bölge" ipucu="Boşsa bütün il">{id => <Secim id={id} value={g.bolge} onChange={e => d({ bolge: e.target.value })}><option value="">Bütün il</option>{DISTRICTS.map(x => <option key={x.id}>{x.name}</option>)}</Secim>}</Alan>
+        </div>
+        {!eski && <Alan etiket="Başlangıç şifresi" ipucu="En az 4 karakter. Kişi ilk girişte kendi şifresini belirler.">{id => <div style={{ position: 'relative' }}><Giris id={id} type={goster ? 'text' : 'password'} autoComplete="new-password" value={g.sifre} onChange={e => d({ sifre: e.target.value })} style={{ paddingRight: 44 }} /><IkonDugme etiket={goster ? 'Şifreyi gizle' : 'Şifreyi göster'} kucuk onClick={() => setGoster(!goster)} style={{ position: 'absolute', right: 5, top: '50%', transform: 'translateY(-50%)' }}>{goster ? <EyeOff /> : <Eye />}</IkonDugme></div>}</Alan>}
+        {eski && <div className="form-bolum"><h3>Hesap</h3>
+          {yeniSifre !== null ? <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <Alan etiket="Yeni geçici şifre" ipucu="Kişi bir sonraki girişte kendi şifresini belirler.">{id => <Giris id={id} type="text" autoComplete="new-password" value={yeniSifre} onChange={e => setYeniSifre(e.target.value)} />}</Alan>
+            <Dugme yukleniyor={sifirla.isPending} onClick={async () => { if (yeniSifre.length < 4) return setHata('Geçici şifre en az 4 karakter olmalı.'); try { await sifirla.mutateAsync({ id: eski.dbId, s: yeniSifre }); kb.basari(`${eski.ad} için şifre sıfırlandı. Geçici şifreyi kendisine iletin.`); setYeniSifre(null); } catch (e) { kb.hata(e); } }}>Şifreyi sıfırla</Dugme>
+          </div> : <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
+            <Dugme ikon={<KeyRound />} onClick={() => setYeniSifre('')}>Şifresini sıfırla</Dugme>
+            {eski.dbId !== benId && !(eski.aktif !== false && sonYonetici(liste, eski)) && <Dugme tur={eski.aktif === false ? 'varsayilan' : 'tehlike-cizgi'} yukleniyor={durum.isPending} onClick={async () => {
+              const ac = eski.aktif === false;
+              if (!ac && !(await onay({ baslik: `${eski.ad} dondurulsun mu?`, metin: 'Kişi programa giremez; kayıtları ve geçmişi silinmez. İstediğiniz zaman yeniden açabilirsiniz.', evet: 'Hesabı dondur', tehlike: true }))) return;
+              try { await durum.mutateAsync({ id: eski.dbId, a: ac }); kb.basari(ac ? `${eski.ad} yeniden giriş yapabilir.` : `${eski.ad} donduruldu.`); kapat(); } catch (e) { kb.hata(e); }
+            }}>{eski.aktif === false ? 'Hesabı yeniden aç' : 'Hesabı dondur'}</Dugme>}
+          </div>}
+        </div>}
+        {hata && <Serit ton="tehlike">{hata}</Serit>}
+        <button type="submit" hidden />
+      </form>
+    </Pencere>
+  );
+}
+const ROL_ACIKLAMA: Record<Rol, string> = {
+  yonetici: 'Her şeyi yapar; kullanıcı ekler.', mudur: 'Son onayı verir, kapatır, stok isteklerini onaylar.', muhendis: 'Tesis ekler, ekip ve personel tanımlar, rapor alır.',
+  operator: 'Arıza bildirir, ekip atar, ön onay verir, ambarı yürütür.', sef: 'Ekibinin işlerini sahada yürütür.', personel: 'Sahada iş ve not girer.', izleyici: 'Yalnız görür, değiştiremez.'
+};
 function DenetimIzi() {
   const d = useVeri('denetim');
   const [q, setQ] = useState('');
@@ -152,6 +212,7 @@ function Veri() {
       <div><Dugme ikon={<RotateCcw />} onClick={async () => { if (await onay({ baslik: 'Cihazdaki kopya silinsin mi?', metin: 'Sunucudaki kayıtlar etkilenmez. Program veriyi yeniden indirir.', evet: 'Sil ve yenile' })) { await onbellekTemizle(); location.reload(); } }}>Cihazdaki kopyayı sil</Dugme></div>
       {kip === 'deneme' && <div><Dugme onClick={async () => { await denemeSifirla(); location.reload(); }}>Örnek veriyi baştan kur</Dugme></div>}
     </div></div>
+    <BekleyenKayitlar />
     <div className="kart"><div className="kart__ust"><h2 className="kart__baslik">Hata kaydı</h2><Rozet>{hatalar.length}</Rozet></div><div className="kart__govde">
       {hatalar.length ? <ol className="zaman-cizgisi">{hatalar.slice(0, 15).map((h, i) => <li key={i}><b className="mono" style={{ fontSize: 12 }}>{h.m}</b><span>{tarih(h.z, true)} · {h.s}</span></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Bu cihazda kaydedilmiş hata yok.</p>}
     </div></div>
@@ -167,5 +228,19 @@ function Hakkinda() {
       <li>Başkasının değiştirdiği kayıt, sürüm denetimiyle korunur; sunucu reddederse “kaydedildi” denmez.</li>
       <li>{yazmaAcik() ? 'Bu sürüm sunucuya yazabilir.' : 'Bu önizleme salt okunurdur: sunucuya hiçbir değişiklik gönderilmez.'}</li>
     </ul>
+  </div></div>;
+}
+
+function BekleyenKayitlar() {
+  const k = useKuyruk();
+  const onay = useOnay();
+  return <div className="kart"><div className="kart__ust"><h2 className="kart__baslik">İnternetsiz yapılan kayıtlar</h2><Rozet>{k.length}</Rozet></div><div className="kart__govde">
+    {k.length ? <div className="liste-sade" style={{ border: 0 }}>{k.map(x => (
+      <div key={x.id} className="liste-sade__oge">
+        <span style={{ flex: 1 }}><b>{x.aciklama}</b><small>{tarih(x.zaman, true)} · {x.durum === 'bekliyor' ? 'internet gelince gönderilecek' : `gönderilemedi: ${x.hata}`}</small></span>
+        {x.durum === 'reddedildi' && <Dugme boy="kucuk" onClick={() => yenidenDene(x.id)}>Yeniden dene</Dugme>}
+        <Dugme boy="kucuk" tur="sade" onClick={async () => { if (await onay({ baslik: 'Bu kayıt silinsin mi?', metin: 'Bu cihazda bekleyen kayıt sunucuya hiç gönderilmeden silinir. Geri alınamaz.', evet: 'Sil', tehlike: true })) kuyruktanSil(x.id); }}>Sil</Dugme>
+      </div>))}</div>
+      : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Bekleyen kayıt yok. İnternet yokken yaptığınız kayıtlar burada görünür ve bağlantı gelince kendiliğinden gönderilir.</p>}
   </div></div>;
 }

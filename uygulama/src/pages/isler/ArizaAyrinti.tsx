@@ -10,6 +10,7 @@ import { Pencere, useOnay } from '@/ui/katman';
 import { Harita } from '@/ui/harita';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
+import { iyimserAriza } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { SIRADAKI, GECISLER, asama, slaDurum, yer, type Gecis } from '@/ortak/ariza';
@@ -28,7 +29,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const git = useNavigate();
   const tesisler = useVeri('tesisler');
   const kurum = useVeri('kurum');
-  const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar']);
+  const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar'], x => ({ is: { tur: 'ariza', arg: x }, aciklama: `${x.no} · ${ARIZA_DURUM[x.durum].ad}`, iyimser: iyimserAriza(x) }));
   const t = tesisler.data?.find(x => x.dbId === f.tesisDbId) || null;
   const konum = f.nokta || (t?.lat != null ? { lat: t.lat, lon: t.lon! } : null);
   const sla = slaDurum(f);
@@ -39,7 +40,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
     if (g.tehlike && !(await onay({ baslik: `${f.no}: ${g.ad}`, metin: 'Bu arıza kaydı iptal edilecek. İsterseniz sonra “Yeniden aç” ile geri açabilirsiniz.', evet: g.ad, tehlike: true }))) return;
     const simdi = new Date().toISOString();
     const yeni: Ariza = { ...f, durum: g.hedef, ekip: yeniEkip ?? f.ekip, ...(g.hedef === 'cozuldu' || g.hedef === 'iptal' ? { kapatan: kullanici?.ad || '', kapandi: simdi } : {}), ...(g.hedef === 'yeniden' ? { kapatan: null, kapandi: null } : {}) };
-    try { await yaz.mutateAsync(yeni); kb.basari(`${f.no}: ${ARIZA_DURUM[g.hedef].ad}`); setEkipSor(null); }
+    try { const d = await yaz.mutateAsync(yeni); kb.basari(`${f.no}: ${ARIZA_DURUM[g.hedef].ad}`, d); setEkipSor(null); }
     catch (e) { kb.hata(e); }
   };
   return (

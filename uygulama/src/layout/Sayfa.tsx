@@ -1,6 +1,6 @@
 // HER SAYFANIN İSKELETİ: konum yolu + başlık + ana eylem → araç çubuğu → içerik → (seçiliyse) ayrıntı paneli.
 // Kullanıcının istediği "Windows gibi mantığı belli tek düzen" bu bileşendir; hiçbir sayfa kendi düzenini kurmaz.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useRef, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ArrowLeft, X, SlidersHorizontal } from 'lucide-react';
 import { Dugme, IkonDugme, sinif } from '@/ui/temel';
@@ -53,14 +53,17 @@ export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, 
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.pencere, .acilir')) kapat(); };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   }, [kapat]);
+  // kapat her çizimde yeni işlev olabilir; geçmiş kaydı yalnız panel açılıp kapanınca değişsin diye ref'te tutulur.
+  // (Önceden her yeniden çizimde geri adımı tetiklenip panel kendiliğinden kapanıyordu.)
+  const kapatRef = useRef(kapat); kapatRef.current = kapat;
   useEffect(() => {
     if (!telefon) return;
     // Telefonda geri tuşu paneli kapatır (sayfadan çıkmaz)
     history.pushState({ ayrinti: 1 }, '');
-    const geri = () => kapat();
+    const geri = () => kapatRef.current();
     addEventListener('popstate', geri);
     return () => { removeEventListener('popstate', geri); if (history.state?.ayrinti) history.back(); };
-  }, [telefon, kapat]);
+  }, [telefon]);
   return (
     <aside className="ayrinti" aria-label={etiket}>
       <div className="ayrinti__ust">

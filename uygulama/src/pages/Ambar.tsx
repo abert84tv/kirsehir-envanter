@@ -1,5 +1,12 @@
-import { useMemo } from 'react';
-import { Package, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Package, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X } from 'lucide-react';
+import { HareketPenceresi, izinliTurler } from './ambar/HareketPenceresi';
+import { useOturum } from '@/data/oturum';
+import { kaynak } from '@/data/kaynak';
+import { useYaz } from '@/data/sorgular';
+import { useOnay } from '@/ui/katman';
+import { useKayitBildir } from '@/ortak/kaydet';
+import type { HareketFormu, Siparis } from '@/ortak/ambar';
 import { Sayfa, AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
 import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Bolumlu } from '@/ui/temel';
@@ -24,6 +31,21 @@ export default function Ambar() {
   const hareket: AmbarHareket[] = (kurum.data?.ambar?.hareket || []).slice().sort((a, b) => String(b.damga).localeCompare(String(a.damga)));
   const secili = sec ? stok.find(s => s.ad === sec) : null;
   const deger = stok.reduce((a, s) => a + s.toplam * s.fiyat, 0);
+  const { yetki, kullanici } = useOturum();
+  const [form, setForm] = useState<Partial<HareketFormu> | null>(null);
+  const istekler: Siparis[] = (kurum.data?.siparis || []).filter(x => x.tur === 'zimmet');
+  const hareketYetkisi = izinliTurler(yetki).length > 0;
+  const kb = useKayitBildir();
+  const onay = useOnay();
+  const istekYaz = useYaz((a: { f: (l: Siparis[]) => Siparis[]; ne: string; x: Siparis }) => kaynak().kurumDegistir<Siparis>('siparis', a.f, { ne: a.ne, detay: `${a.x.malzeme} × ${a.x.adet} → ${a.x.ekip}`, kapsam: a.x.ekip || '' }), ['kurum']);
+  const istekIslem = async (x: Siparis, tur: 'onay' | 'sil') => {
+    if (tur === 'sil' && !(await onay({ baslik: 'İstek silinsin mi?', metin: `${x.malzeme} × ${x.adet} → ${x.ekip} isteği kaldırılır. Stok değişmez.`, evet: 'İsteği sil', tehlike: true }))) return;
+    const simdi = new Date().toISOString();
+    try {
+      await istekYaz.mutateAsync({ x, ne: tur === 'onay' ? 'Malzeme isteği onaylandı' : 'Malzeme isteği silindi', f: l => tur === 'onay' ? l.map(y => (y.id === x.id ? { ...y, durum: 'onayli', onaylayan: kullanici?.ad || '', onayDamga: simdi } : y)) : l.filter(y => y.id !== x.id) });
+      kb.basari(tur === 'onay' ? `${x.malzeme} isteği onaylandı. Operatör ekibe teslim edebilir.` : 'İstek silindi.');
+    } catch (e) { kb.hata(e); }
+  };
   const sutunlar: Sutun<StokOzet>[] = [
     { id: 'ad', ad: 'Malzeme', deger: s => s.ad, hucre: s => <span style={{ fontWeight: 550 }}>{s.ad}</span> },
     { id: 'kat', ad: 'Kategori', deger: s => s.kat, hucre: s => MALZEME_KAT[s.kat] || s.kat, ikincil: true },
@@ -33,9 +55,10 @@ export default function Ambar() {
     { id: 'durum', ad: 'Durum', deger: s => (s.kritik ? 0 : 1), hucre: s => s.kritik ? <Rozet ton="tehlike">Kritik</Rozet> : <Rozet ton="ok">Yeterli</Rozet> }
   ];
   return (
-    <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : hareket.length} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
+    <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : gorunum === 'istek' ? istekler.length : hareket.length}
+      eylem={hareketYetkisi ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setForm({})}>Hareket gir</Dugme> : undefined} altBaslik={`Stok değeri yaklaşık ${sayi(deger)} ₺ · ${stok.filter(s => s.kritik).length} malzeme kritik seviyede`}
       arac={<>
-        <Bolumlu etiket="Görünüm" deger={gorunum} degis={setGorunum} secenek={[{ id: 'stok', ad: 'Stok', ikon: <Package /> }, { id: 'hareket', ad: 'Hareketler', ikon: <ArrowDownLeft /> }]} />
+        <Bolumlu etiket="Görünüm" deger={gorunum} degis={setGorunum} secenek={[{ id: 'stok', ad: 'Stok', ikon: <Package /> }, { id: 'istek', ad: `İstekler${istekler.length ? ` (${istekler.length})` : ''}`, ikon: <ClipboardList /> }, { id: 'hareket', ad: 'Hareketler', ikon: <ArrowDownLeft /> }]} />
         {gorunum === 'stok' && <>
           <AramaKutusu className="arac-cubugu__arama" deger={q} degis={setQ} yer="Malzeme ara" />
           <div className="arac-cubugu__cipler">
@@ -58,11 +81,22 @@ export default function Ambar() {
             <div className="ozet-kutu"><span>Kritik eşik</span><b className="sayi">{secili.esik} {secili.birim}</b></div>
             <div className="ozet-kutu"><span>Birim fiyat</span><b className="sayi">{sayi(secili.fiyat)} ₺</b></div>
           </div>
+          {hareketYetkisi && <Dugme tam ikon={<Plus />} onClick={() => setForm({ malzeme: secili.ad })}>Bu malzeme için hareket gir</Dugme>}
           <Bolum baslik="Ambarlara göre"><dl className="ozellik-liste">{Object.entries(secili.ambarlar).map(([a, n]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd className="sayi">{n} {secili.birim}</dd></div>)}{!Object.keys(secili.ambarlar).length && <><dt>Ambar</dt><dd className="bos">Stok yok</dd></>}</dl></Bolum>
           <Bolum baslik="Son hareketler">{hareket.filter(h => h.malzeme === secili.ad).length ? <ol className="zaman-cizgisi">{hareket.filter(h => h.malzeme === secili.ad).slice(0, 12).map(h => <li key={h.id}><b>{HAREKET_AD[h.tur] || h.tur} · {h.adet} {secili.birim}</b><span>{goreli(h.damga)}</span><p>{[h.ekip, h.kim].filter(Boolean).join(' · ')}</p></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hareket yok.</p>}</Bolum>
         </AyrintiPanel>) : null}>
       <div className="icerik-kart">
-        {kurum.isLoading ? <ListeIskeleti /> : gorunum === 'stok' ? (
+        {kurum.isLoading ? <ListeIskeleti /> : gorunum === 'istek' ? (
+          istekler.length ? <div className="liste-sade" style={{ border: 0 }}>{istekler.map(x => (
+            <div key={x.id} className="liste-sade__oge" style={{ flexWrap: 'wrap' }}>
+              <span style={{ flex: 1, minWidth: 220 }}><b>{x.malzeme} × {x.adet} {x.birim} → {x.ekip}</b><small>{x.ambar} · {x.ekleyen} açtı, {goreli(x.damga)}{x.not ? ` · ${x.not}` : ''}{x.geriNot ? ` · geri gönderildi: ${x.geriNot}` : ''}</small></span>
+              {x.durum === 'istek' ? <Rozet ton="uyari">Müdür onayı bekliyor</Rozet> : <Rozet ton="ok">Onaylı · teslim bekliyor</Rozet>}
+              {x.durum === 'istek' && yetki('stokSiparisOnay') && <Dugme boy="kucuk" tur="ana" ikon={<Check />} onClick={() => istekIslem(x, 'onay')}>Onayla</Dugme>}
+              {x.durum === 'onayli' && yetki('stokZimmet') && <Dugme boy="kucuk" tur="ana" ikon={<Truck />} onClick={() => setForm({ tur: 'zimmet', malzeme: x.malzeme, ambar: x.ambar, ekip: x.ekip, adet: String(x.adet), not: x.not || '', istekId: x.id })}>Ekibe teslim et</Dugme>}
+              {(yetki('stokSiparisOnay') || x.ekleyen === kullanici?.ad) && <Dugme boy="kucuk" tur="sade" ikon={<X />} onClick={() => istekIslem(x, 'sil')}>Sil</Dugme>}
+            </div>))}</div>
+            : <BosDurum ikon={<ClipboardList />} baslik="Bekleyen istek yok" aciklama="Ekibe malzeme vermek için “Hareket gir › Ekibe malzeme ver” ile istek açılır; müdür onaylar, operatör teslim eder." />
+        ) : gorunum === 'stok' ? (
           <VeriTablosu etiket="Stok listesi" satirlar={liste} sutunlar={sutunlar} anahtar={s => s.ad} secili={sec} sec={s => setSec(s.ad)} varsayilanSira={{ id: 'durum', yon: 1 }}
             kart={s => ({ sol: <span className="tur-isaret" style={{ ['--tc' as string]: s.kritik ? 'var(--danger)' : 'var(--accent)' }}><Package /></span>, ust: s.ad, alt: `${sayi(s.toplam)} ${s.birim} ambarda${s.zimmette ? ` · ${s.zimmette} ekiplerde` : ''}`, sag: s.kritik ? <Rozet ton="tehlike">Kritik</Rozet> : undefined })}
             bos={<BosDurum ikon={<Package />} baslik="Malzeme bulunamadı" />} />
@@ -80,6 +114,7 @@ export default function Ambar() {
             bos={<BosDurum ikon={<ArrowDownLeft />} baslik="Hareket yok" />} />
         )}
       </div>
+      {form && <HareketPenceresi kapat={() => setForm(null)} baslangic={form} />}
     </Sayfa>
   );
 }

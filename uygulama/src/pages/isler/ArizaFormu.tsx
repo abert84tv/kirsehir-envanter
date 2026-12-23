@@ -14,6 +14,7 @@ import { ARIZA_GRUP, ONCELIK, TESIS_GRUP, TUR, type Oncelik } from '@/lib/sabitl
 import type { Ariza, Tesis } from '@/lib/tipler';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
+import { iyimserAriza } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { ILCELER } from '@/ortak/tesis';
@@ -24,16 +25,16 @@ const bos = (t?: Tesis | null): Ariza => ({
   koy: t?.koy || '', tesisKoy: t?.koy || null, nokta: null, oncelik: 'Normal', durum: 'acik', ekip: '', aciklama: '', malzeme: [], maliyet: null,
   acan: '', acildi: null, kapatan: null, kapandi: null, yazilabilir: true, ek: null
 });
-export function ArizaFormu({ acik, kapat, ariza, tesis }: { acik: boolean; kapat: () => void; ariza?: Ariza | null; tesis?: Tesis | null }) {
-  const [f, setF] = useState<Ariza>(() => ariza || bos(tesis));
+export function ArizaFormu({ acik, kapat, ariza, tesis, baslangic, kaydedildi }: { acik: boolean; kapat: () => void; ariza?: Ariza | null; tesis?: Tesis | null; baslangic?: Partial<Ariza>; kaydedildi?: () => void }) {
+  const [f, setF] = useState<Ariza>(() => ariza || { ...bos(tesis), ...baslangic });
   const [tq, setTq] = useState('');
   const [hata, setHata] = useState('');
   const tesisler = useVeri('tesisler', { enabled: acik });
   const kurum = useVeri('kurum', { enabled: acik });
   const { kullanici, yetki } = useOturum();
   const kb = useKayitBildir();
-  const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar']);
-  useEffect(() => { if (acik) { setF(ariza || bos(tesis)); setTq(''); setHata(''); } }, [acik, ariza, tesis]);
+  const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar'], x => ({ is: { tur: 'ariza', arg: x }, aciklama: `${x.no || 'Yeni arıza'} · ${x.tur} · ${x.koy || x.ilce}`, iyimser: iyimserAriza(x) }));
+  useEffect(() => { if (acik) { setF(ariza || { ...bos(tesis), ...baslangic }); setTq(''); setHata(''); } }, [acik, ariza, tesis]); // eslint-disable-line react-hooks/exhaustive-deps
   const grup = ARIZA_GRUP[f.grup || 'kuyu'];
   const degis = (fn: (x: Ariza) => Ariza) => { setF(fn); setHata(''); };
   const secTesis = tesisler.data?.find(t => t.dbId === f.tesisDbId) || null;
@@ -46,7 +47,7 @@ export function ArizaFormu({ acik, kapat, ariza, tesis }: { acik: boolean; kapat
     if (grup.sebeke && !f.koy) return setHata('Arızanın olduğu köyü yazın.');
     if (!f.tur) return setHata('“Sorun ne?” bölümünden bir seçenek seçin.');
     setHata('');
-    try { await yaz.mutateAsync({ ...f, acan: f.acan || kullanici?.ad || '' }); kb.basari(ariza ? `${f.no} kaydedildi.` : 'Arıza kaydı açıldı.'); kapat(); }
+    try { const d = await yaz.mutateAsync({ ...f, acan: f.acan || kullanici?.ad || '' }); kb.basari(ariza ? `${f.no} kaydedildi.` : 'Arıza kaydı açıldı.', d); kaydedildi?.(); kapat(); }
     catch (e) { kb.hata(e); }
   };
   return (

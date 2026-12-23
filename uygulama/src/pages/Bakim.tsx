@@ -1,23 +1,17 @@
+import { ara } from '@/ortak/arama';
 import { useMemo } from 'react';
 import { CalendarClock, CalendarCheck, CalendarX, Download } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu } from '@/ui/tablo';
 import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, TurIsaret, SayanSayi } from '@/ui/temel';
 import { useVeri } from '@/data/sorgular';
-import { BAKIM_PERIYOT_GUN, TUR } from '@/lib/sabitler';
-import type { Tesis } from '@/lib/tipler';
-import { gunFarki, norm, tarih } from '@/lib/bicim';
+import { TUR } from '@/lib/sabitler';
+import { bakimDurum, type BakimDurum as Durum } from '@/ortak/bakim';
+import { tarih } from '@/lib/bicim';
 import { sonBakim, csvIndir } from '@/ortak/tesis';
 import { useParam } from '@/ortak/param';
 import { TesisAyrinti } from './envanter/TesisAyrinti';
 
-type Durum = 'gecikmis' | 'yaklasan' | 'guncel' | 'kayityok';
-function bakimDurum(t: Tesis): { durum: Durum; kalan: number | null; sonraki: string | null } {
-  const b = sonBakim(t); if (!b) return { durum: 'kayityok', kalan: null, sonraki: null };
-  const per = BAKIM_PERIYOT_GUN[t.tur]; const gecen = gunFarki(b) ?? 0; const kalan = per - gecen;
-  const s = new Date(b); s.setDate(s.getDate() + per);
-  return { durum: kalan < 0 ? 'gecikmis' : kalan <= 30 ? 'yaklasan' : 'guncel', kalan, sonraki: s.toISOString().slice(0, 10) };
-}
 const AD: Record<Durum, [string, 'tehlike' | 'uyari' | 'ok' | 'notr']> = { gecikmis: ['Gecikmiş', 'tehlike'], yaklasan: ['30 gün içinde', 'uyari'], guncel: ['Güncel', 'ok'], kayityok: ['Kaydı yok', 'notr'] };
 
 export default function Bakim() {
@@ -27,7 +21,7 @@ export default function Bakim() {
   const [sec, setSec] = useParam('sec');
   const satirlar = useMemo(() => (tesis.data || []).filter(t => t.durum !== 'pasif').map(t => ({ t, ...bakimDurum(t) })), [tesis.data]);
   const say = (d: Durum) => satirlar.filter(s => s.durum === d).length;
-  const liste = satirlar.filter(s => (suz === 'hepsi' || s.durum === suz) && (!q || norm(`${s.t.kod} ${s.t.koy} ${s.t.ilce}`).includes(norm(q))));
+  const liste = satirlar.filter(s => (suz === 'hepsi' || s.durum === suz) && ara(q, s.t.kod, s.t.koy, s.t.ilce, s.t.tur));
   const secili = sec ? (tesis.data || []).find(t => t.id === sec) : null;
   return (
     <Sayfa baslik="Bakım" say={liste.length} altBaslik="Periyot: kuyu ve GES 6 ayda bir, depo, AG, baca ve vana yılda bir"

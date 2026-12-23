@@ -1,3 +1,4 @@
+import { onbellekMetin } from './arama';
 import { ALANLAR, TUR, type TesisTuru } from '@/lib/sabitler';
 import type { Tesis } from '@/lib/tipler';
 import { DISTRICTS } from '@kok/kirsehir-data.js';
@@ -29,3 +30,6 @@ export function siradakiKod(tur: TesisTuru, tesisler: { kod: string }[]): string
   for (const t of tesisler) { const k = String(t.kod || '').toUpperCase(); if (k.startsWith(on)) { const m = k.slice(on.length).match(/^(\d{1,6})$/); if (m) enb = Math.max(enb, +m[1]); } }
   return on + String(enb + 1).padStart(4, '0');
 }
+
+/** Tesis arama metni: kod, köy, ilçe, tür, durum, barkod ve not */
+export const tesisMetni = (t: Tesis) => onbellekMetin(t, x => [x.kod, x.koy, x.ilce, TUR[x.tur]?.ad, TUR[x.tur]?.tam, x.durum === 'ariza' ? 'arızalı' : x.durum, x.barkod, x.kaynak, x.d?.not, x.yil]);

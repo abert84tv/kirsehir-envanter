@@ -1,4 +1,5 @@
 // Yönetim: Windows "Ayarlar" gibi solda bölüm listesi, sağda içerik (telefonda liste → bölüm).
+import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2, SlidersHorizontal } from 'lucide-react';
@@ -74,7 +75,7 @@ function Kullanicilar() {
   const [q, setQ] = useState('');
   const [form, setForm] = useState<KullaniciFormu | null>(null);
   const yonetici = yetki('admin');
-  const l = (k.data || []).filter(u => !q || norm(`${u.ad} ${u.kullaniciAd} ${u.unvan}`).includes(norm(q)));
+  const l = (k.data || []).filter(u => ara(q, u.ad, u.kullaniciAd, u.unvan, ROL_AD[u.rol], u.bolge, u.ekip));
   return <div className="kart" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 400 }}>
     <div style={{ padding: 'var(--s-4)', display: 'flex', gap: 'var(--s-3)', alignItems: 'center', flexWrap: 'wrap' }}>
       <AramaKutusu deger={q} degis={setQ} yer="Kişi ara" className="arac-cubugu__arama" />
@@ -148,7 +149,7 @@ const ROL_ACIKLAMA: Record<Rol, string> = {
 function DenetimIzi() {
   const d = useVeri('denetim');
   const [q, setQ] = useState('');
-  const l = (d.data || []).filter(x => !q || norm(`${x.ne} ${x.kim} ${x.kapsam} ${x.detay}`).includes(norm(q)));
+  const l = (d.data || []).filter(x => ara(q, x.ne, x.kim, x.kapsam, x.detay));
   return <div className="kart" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 400 }}>
     <div style={{ padding: 'var(--s-4)' }}><AramaKutusu deger={q} degis={setQ} yer="Kişi, işlem veya kayıt ara" className="arac-cubugu__arama" /></div>
     {d.isLoading ? <ListeIskeleti /> : <VeriTablosu etiket="Denetim izi" satirlar={l} anahtar={x => String(x.id)} varsayilanSira={{ id: 'z', yon: -1 }}
@@ -189,7 +190,7 @@ function Koyler() {
   const anahtar = (a: unknown) => norm(a).replace(/[^a-z0-9]/g, '');
   const konum = useMemo(() => { const m = new Map<string, (typeof YERLESIM)[number][]>(); for (const y of YERLESIM) { const k = anahtar(y[0]); m.set(k, [...(m.get(k) || []), y]); } return m; }, []);
   const bul = (ad: string, ilce: string) => { const l = konum.get(anahtar(ad)); return l && (l.find(y => y[4] === ilce) || l.find(y => !y[4]) || l[0]); };
-  const l = resmi.filter(k => (!ilce || k.ilce === ilce) && (!q || norm(k.ad).includes(norm(q))));
+  const l = resmi.filter(k => (!ilce || k.ilce === ilce) && ara(q, k.ad, k.ilce));
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }}>
     <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'center' }}>
       <AramaKutusu deger={q} degis={setQ} yer="Köy ara" className="arac-cubugu__arama" />

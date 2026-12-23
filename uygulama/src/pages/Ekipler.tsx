@@ -1,4 +1,5 @@
 // Ekipler ve personel: aynı sayfada iki sekme. Ekleme/düzenleme pencereyle, kurallar ortak/ekip.ts'de.
+import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Users, Phone, Wrench, MapPin, Plus, Pencil, Trash2, UserPlus, UserRound, Info } from 'lucide-react';
@@ -15,7 +16,7 @@ import { acikMi, asama } from '@/ortak/ariza';
 import { ILCELER } from '@/ortak/tesis';
 import { bosEkip, bosPersonel, ekipBagli, ekipKaydet, ekipSil, ekiptenForm, gorevde, personelKaydet, personelSil, personeldenForm, yeniKimlik, type EkipFormu, type PersonelFormu } from '@/ortak/ekip';
 import { MESLEKLER, PERSONEL_DURUM, VARDIYALAR } from '@/lib/sabitler';
-import { basHarfler, norm } from '@/lib/bicim';
+import { basHarfler } from '@/lib/bicim';
 import type { Ariza, Ekip, Personel } from '@/lib/tipler';
 
 interface Yaz { anahtar: 'ekip' | 'personel'; f: (eski: never[]) => unknown[] | string; ne: string; detay: string; kapsam: string }
@@ -126,7 +127,7 @@ function EkipKartlari({ ekipler, personel, acik, yukleniyor, yonetir, duzenle, s
 function PersonelListesi({ personel, ekipler, yukleniyor, yonetir, duzenle, sil, ekle }: { personel: Personel[]; ekipler: Ekip[]; yukleniyor: boolean; yonetir: boolean; duzenle: (p: Personel) => void; sil: (p: Personel) => void; ekle: () => void }) {
   const [q, setQ] = useState('');
   const ekipAdi = (id: string) => ekipler.filter(e => (e.uyeIdler || []).includes(id)).map(e => e.ad).join(', ');
-  const l = personel.filter(p => !q || norm(`${p.ad} ${p.meslek} ${p.tel} ${ekipAdi(p.id)}`).includes(norm(q)));
+  const l = personel.filter(p => ara(q, p.ad, p.meslek, p.tel, ekipAdi(p.id)));
   if (yukleniyor) return <ListeIskeleti />;
   if (!personel.length) return <BosDurum ikon={<UserRound />} baslik="Henüz personel yok" aciklama="Kişileri buraya ekleyin, sonra ekiplere üye yapın." eylem={yonetir ? <Dugme tur="ana" ikon={<UserPlus />} onClick={ekle}>İlk kişiyi ekle</Dugme> : undefined} />;
   const durum = (p: Personel) => gorevde(p) ? <Rozet ton="ok">{PERSONEL_DURUM[p.durum || 'aktif'] || 'Görevde'}</Rozet> : <Rozet ton="uyari">{PERSONEL_DURUM[p.durum || ''] || p.durum}</Rozet>;
@@ -154,7 +155,7 @@ function EkipPenceresi({ form, personel, adKilitli, kapat, kaydet, bekliyor, sil
   const [q, setQ] = useState('');
   const d = (y: Partial<EkipFormu>) => { setG(x => ({ ...x, ...y })); setHata(null); };
   const uyeDegis = (id: string) => setG(x => { const var_ = x.uyeIdler.includes(id); return { ...x, uyeIdler: var_ ? x.uyeIdler.filter(i => i !== id) : [...x.uyeIdler, id], sefId: var_ && x.sefId === id ? '' : x.sefId }; });
-  const adaylar = personel.filter(p => !q || norm(p.ad).includes(norm(q)));
+  const adaylar = personel.filter(p => ara(q, p.ad, p.meslek));
   const gonder = () => setHata(kaydet(g));
   return (
     <Pencere acik kapat={kapat} baslik={form.eski ? `${form.eski} ekibini düzenle` : 'Yeni ekip'} ikon={<Users size={18} />} genis

@@ -102,7 +102,7 @@
   .sayfa-baslik h1 { font-size: var(--fs-xl); }
   .konum-yolu { display: none; }
   /* telefonda ana düğme yazısıyla kalır (yeni başlayan ne yapacağını görsün); ikincil düğmeler simgeye iner ama ekran okuyucu adını duyar */
-  .sayfa-baslik__eylem .btn:not(.btn--ana) > span:not(.yukleniyor) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sayfa-baslik__eylem .btn:not(.btn--ana):not(.btn--etiketli) > span:not(.yukleniyor) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sayfa-baslik__eylem .btn { padding: 0 var(--s-3); }
   .personel-ipucu { display: none; }
 }

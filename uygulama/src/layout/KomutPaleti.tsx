@@ -2,14 +2,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Search, CornerDownLeft, MapPin, AlertTriangle } from 'lucide-react';
+import { Search, CornerDownLeft, MapPin, AlertTriangle, Ruler, Compass } from 'lucide-react';
 import type { Sayfa } from './menu';
 import { koyAdresi, koyAra, koyIndeksiYukle, type Koy } from '@/ortak/koyAra';
 import { useVeri } from '@/data/sorgular';
 import { norm } from '@/lib/bicim';
+import { eslesir, kelimeler } from '@/ortak/arama';
+import { tesisMetni } from '@/ortak/tesis';
+import { arizaMetni } from '@/ortak/ariza';
 import { ARIZA_DURUM, TUR } from '@/lib/sabitler';
 import { TurIsaret } from '@/ui/temel';
 
+const ARACLAR = [
+  { ad: 'Hat kesiti', alt: 'Haritada mesafe ve yükseklik profili', ikon: Ruler, git: '/harita?arac=kesit', anahtar: ['hat kesiti', 'kesit', 'profil', 'mesafe', 'ölç', 'yükseklik', 'kot'] },
+  { ad: 'Koordinat dönüştür', alt: 'ITRF96, UTM, ED50, enlem-boylam', ikon: Compass, git: '/harita?arac=koord', anahtar: ['koordinat', 'dönüştür', 'dönüşüm', 'itrf', 'utm', 'ed50', 'turef', 'enlem'] }
+];
 type Sonuc = { id: string; grup: string; ad: string; alt?: string; ikon: React.ReactNode; git: string };
 export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: () => void; sayfalar: Sayfa[] }) {
   const [q, setQ] = useState('');
@@ -23,7 +30,7 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
   const listeRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (acik) { setQ(''); setI(0); } }, [acik]);
   const sonuclar = useMemo<Sonuc[]>(() => {
-    const n = norm(q.trim());
+    const n = norm(q.trim()); const k0 = kelimeler(q);
     const out: Sonuc[] = [];
     // Köyler önce: yazmaya başlayınca uygun köyler listelenir; soru sorulmaz, seçilen köye gidilir
     if (n.length >= 2) {
@@ -33,17 +40,19 @@ export function KomutPaleti({ acik, kapat, sayfalar }: { acik: boolean; kapat: (
         out.push({ id: 'y' + k.ad + k.ilce, grup: 'Köyler', ad: k.ad, alt: [k.ilce || (k.resmi ? '' : 'il dışı'), ts ? `${ts} tesis` : 'kayıtlı tesis yok', k.lat == null ? 'konum yok, listede açılır' : ''].filter(Boolean).join(' · '), ikon: <MapPin size={18} />, git: koyAdresi(k) });
       }
     }
+    // Araçlar: eski programdaki ölçüm sekmeleri de aranınca bulunur
+    for (const a of ARACLAR) if (!n || a.anahtar.some(x => norm(x).includes(n) || n.includes(norm(x)))) out.push({ id: 'a' + a.git, grup: 'Araçlar', ad: a.ad, alt: a.alt, ikon: <a.ikon size={18} />, git: a.git });
     for (const s of sayfalar) if (!n || norm(s.ad).includes(n) || norm(s.aciklama).includes(n)) out.push({ id: 's' + s.yol, grup: 'Sayfalar', ad: s.ad, alt: s.aciklama, ikon: <s.ikon size={18} />, git: s.yol });
     if (n.length >= 2) {
       let k = 0;
       for (const t of tesis.data || []) {
         if (k >= 8) break;
-        if (norm(t.kod).includes(n) || norm(t.koy).includes(n) || norm(t.ilce).includes(n) || norm(t.barkod).includes(n)) { out.push({ id: t.id, grup: 'Tesisler', ad: t.kod, alt: `${TUR[t.tur].ad} · ${t.koy || '—'} · ${t.ilce}`, ikon: <TurIsaret tur={t.tur} />, git: `/envanter?sec=${t.id}` }); k++; }
+        if (eslesir(tesisMetni(t), k0)) { out.push({ id: t.id, grup: 'Tesisler', ad: t.kod, alt: `${TUR[t.tur].ad} · ${t.koy || '—'} · ${t.ilce}`, ikon: <TurIsaret tur={t.tur} />, git: `/envanter?sec=${t.id}` }); k++; }
       }
       k = 0;
       for (const f of ariza.data || []) {
         if (k >= 6) break;
-        if (norm(f.no).includes(n) || norm(f.koy).includes(n) || norm(f.tur).includes(n) || norm(f.tesisKod).includes(n)) { out.push({ id: f.id, grup: 'Arızalar', ad: `${f.no} · ${f.tur}`, alt: `${ARIZA_DURUM[f.durum]?.ad} · ${f.koy || f.ilce}`, ikon: <AlertTriangle size={18} />, git: `/isler?gorunum=liste&sec=${f.id}` }); k++; }
+        if (eslesir(arizaMetni(f), k0)) { out.push({ id: f.id, grup: 'Arızalar', ad: `${f.no} · ${f.tur}`, alt: `${ARIZA_DURUM[f.durum]?.ad} · ${f.koy || f.ilce}`, ikon: <AlertTriangle size={18} />, git: `/isler?gorunum=liste&sec=${f.id}` }); k++; }
       }
     }
     return out;

@@ -1,3 +1,4 @@
+import { onbellekMetin } from './arama';
 import type { Ariza } from '@/lib/tipler';
 import { ARIZA_DURUM, KAPALI_DURUM, type ArizaDurum } from '@/lib/sabitler';
 import { gunFarki } from '@/lib/bicim';
@@ -35,3 +36,6 @@ export const SIRADAKI: Partial<Record<ArizaDurum, string>> = {
   kontrol: 'Operatör işi kontrol edip ön onay verecek.', mudur_onayi: 'Müdür son onayı verip kaydı kapatacak.',
   cozuldu: 'İş bitti ve kapandı.', iptal: 'Kayıt iptal edildi.'
 };
+
+/** Arıza arama metni: no, tür, yer, tesis kodu, ekip, açıklama, açan, durum ve öncelik */
+export const arizaMetni = (f: Ariza) => onbellekMetin(f, x => [x.no, x.tur, x.koy, x.ilce, x.tesisKod, x.ekip, x.aciklama, x.acan, ARIZA_DURUM[x.durum]?.ad, x.oncelik]);

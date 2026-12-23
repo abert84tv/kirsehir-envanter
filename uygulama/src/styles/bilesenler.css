@@ -260,7 +260,24 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .leaflet-control-attribution { background: color-mix(in srgb, var(--surface) 80%, transparent) !important; color: var(--fg-3) !important; font-size: 10px; }
 .leaflet-control-attribution a { color: var(--fg-3) !important; }
 .karo-koyu { filter: brightness(.6) invert(1) contrast(3) hue-rotate(200deg) saturate(.3) brightness(.7); }
-.ariza-isaret span { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--danger); border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(217,45,32,.45); animation: nabizBir 2s ease-out 3; }
+.ariza-isaret span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--danger); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35), 0 0 0 0 rgba(217,45,32,.45); animation: nabizBir 2s ease-out 3; }
+.ariza-isaret svg { width: 14px; height: 14px; }
+/* Tesis simgeleri: tür rengi zemin, beyaz tür simgesi */
+.ti { background: none; border: 0; }
+.ti__ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tc); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform var(--d) var(--ease), width var(--d), height var(--d); }
+.ti__ic svg { width: 14px; height: 14px; }
+.ti--vana .ti__ic, .ti--baca .ti__ic { border-radius: 7px; }
+.ti--pasif .ti__ic { opacity: .5; filter: grayscale(.6); }
+.ti--yaklasik .ti__ic { border-style: dashed; }
+.ti--ariza .ti__ic { box-shadow: 0 0 0 3px var(--danger), 0 1px 4px rgba(0,0,0,.35); }
+.ti__rozet { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--danger); color: #fff; font: 700 10px/16px var(--font, sans-serif); text-align: center; border: 1.5px solid #fff; }
+.ti--secili { z-index: 1000 !important; }
+.ti--secili .ti__ic { transform: scale(1.35); box-shadow: 0 0 0 3px #0f172a, 0 2px 8px rgba(0,0,0,.4); }
+.ti--secili.ti--ariza .ti__ic { box-shadow: 0 0 0 3px var(--danger), 0 0 0 6px #0f172a, 0 2px 8px rgba(0,0,0,.4); }
+.ti--buyuk .ti__ic { transform: scale(1.2); }
+.harita-uzak .ti__ic { width: 12px; height: 12px; border-width: 1.5px; margin: 7px; }
+.harita-uzak .ti__ic svg, .harita-uzak .ti__rozet { display: none; }
+.harita-uzak .ti--secili .ti__ic { transform: scale(1.6); }
 
 /* Form bölümleri */
 .form-bolum { border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-4); }
@@ -338,7 +355,11 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 .harita-lejant span { display: inline-flex; align-items: center; gap: 6px; }
 .harita-lejant .tur-isaret { width: 18px; height: 18px; border-radius: 5px; }
 .harita-lejant .tur-isaret svg { width: 11px; height: 11px; }
-@media (max-width: 899px) { .harita-lejant { display: none; } }
+@media (max-width: 899px) { .harita-lejant:not([data-acik]) { display: none; } .harita-lejant { bottom: 56px; } }
+.lejant-dugme { position: absolute; left: var(--s-3); bottom: var(--s-3); z-index: 500; display: none; }
+@media (max-width: 899px) { .lejant-dugme { display: inline-flex; } }
+.harita-lejant .lejant-ornek { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+.harita-lejant .lejant-ornek svg { width: 10px; height: 10px; }
 .asama-cizgisi { list-style: none; margin: 0; padding: 0; display: flex; gap: 0; }
 .asama-cizgisi li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--fg-3); position: relative; text-align: center; }
 .asama-cizgisi li::before { content: ''; position: absolute; top: 12px; left: -50%; right: 50%; height: 2px; background: var(--border); z-index: 0; }
@@ -439,3 +460,16 @@ select.giris { appearance: none; padding-right: 32px; background-image: url("dat
 /* Aranan köyün yeri: resim dosyası gerektirmeyen iğne */
 .odak-isaret span { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--accent); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); animation: yukselBelir var(--d-slow) var(--ease); }
 @media (max-width: 899px) { .palet > div:first-child { padding-top: 6px !important; } }
+.harita-cizim, .harita-cizim .leaflet-interactive { cursor: crosshair; }
+.cizim-etiket { background: #f97316; color: #fff; border: 0; padding: 0 5px; font-weight: 700; font-size: 11px; box-shadow: none; }
+.cizim-etiket::before { display: none; }
+.harita-ekran-liste { position: absolute; z-index: 500; top: 10px; right: 10px; box-shadow: var(--sh-2); }
+.harita-ipucu { position: absolute; z-index: 500; top: 10px; left: 50%; transform: translateX(-50%); display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; background: #f97316; color: #fff; font-size: var(--fs-sm); font-weight: 550; box-shadow: var(--sh-2); white-space: nowrap; }
+.harita-lejant i { font-style: normal; }
+.liste-sade__oge--dugme { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.liste-sade__oge--dugme:hover { background: var(--surface-hover); }
+@media (max-width: 899px) { .harita-ekran-liste { top: auto; bottom: var(--s-3); right: var(--s-3); } .harita-koy-oneri { left: 10px; width: calc(100% - 20px); } }
+.kesit-alt { position: absolute; z-index: 600; left: 0; right: 0; bottom: 0; max-height: 52%; display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.18); }
+.kesit-alt__ust { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.kesit-alt__ust span { flex: 1; color: var(--fg-3); }
+.kesit-alt__govde { overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }

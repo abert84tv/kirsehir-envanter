@@ -1,4 +1,5 @@
 // Araçlar: liste + ayrıntı paneli. Görev ver / teslim al / durum değiştir, araç ekle-düzenle-sil.
+import { ara } from '@/ortak/arama';
 import { useState } from 'react';
 import { Truck, CalendarX, Plus, Pencil, Trash2, LogOut, LogIn, Settings2 } from 'lucide-react';
 import { Sayfa, AyrintiPanel, Bolum } from '@/layout/Sayfa';
@@ -9,7 +10,7 @@ import { useVeri, useYaz } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
 import { kaynak } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
-import { gunFarki, goreli, norm, sayi, tarih } from '@/lib/bicim';
+import { gunFarki, goreli, sayi, tarih } from '@/lib/bicim';
 import { useParam } from '@/ortak/param';
 import { ARAC_DURUM, ARAC_TUR, aracKaydet, aracSil, aractanForm, bosArac, gorevIsle, type AracFormu, type AracVeri, type GorevFormu } from '@/ortak/arac';
 import type { Arac } from '@/lib/tipler';
@@ -30,7 +31,7 @@ export default function Araclar() {
   const onay = useOnay();
   const tanimlar = yetki('ekipYonet'), gorevVerir = yetki('assign') || tanimlar;
   const veri: AracVeri = (kurum.data?.arac as AracVeri) || { list: [], hareket: [] };
-  const list = veri.list.filter(a => !q || norm(`${a.ad} ${a.plaka} ${ARAC_TUR[a.tur || '']?.ad} ${a.ekip}`).includes(norm(q)));
+  const list = veri.list.filter(a => ara(q, a.ad, a.plaka, ARAC_TUR[a.tur || '']?.ad, a.ekip, a.surucu, a.marka, a.model));
   const secili = veri.list.find(a => a.id === sec) || null;
   const yaz = useYaz((y: Yaz) => kaynak().kurumDegistir<never>('arac', y.f as never, { ne: y.ne, detay: y.detay, kapsam: y.kapsam }), ['kurum']);
   const calistir = async (y: Yaz, mesaj: string, sonra?: () => void) => { try { await yaz.mutateAsync(y); kb.basari(mesaj); sonra?.(); } catch (e) { kb.hata(e); } };

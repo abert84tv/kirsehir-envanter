@@ -8,8 +8,9 @@ import { useVeri } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
 import { TESIS_DURUM, TESIS_TURLERI, TUR, type TesisTuru } from '@/lib/sabitler';
 import type { Tesis } from '@/lib/tipler';
-import { goreli, norm } from '@/lib/bicim';
-import { ILCELER, csvIndir, doluluk } from '@/ortak/tesis';
+import { goreli } from '@/lib/bicim';
+import { ILCELER, csvIndir, doluluk, tesisMetni } from '@/ortak/tesis';
+import { eslesir, kelimeler } from '@/ortak/arama';
 import { useParam } from '@/ortak/param';
 import { TesisAyrinti } from './envanter/TesisAyrinti';
 import { TesisFormu } from './envanter/TesisFormu';
@@ -30,10 +31,10 @@ export default function Envanter() {
   const tum = data || [];
   const turSay = useMemo(() => Object.fromEntries(TESIS_TURLERI.map(t => [t, tum.filter(x => x.tur === t).length])), [tum]);
   const liste = useMemo(() => {
-    const n = norm(q.trim());
+    const k = kelimeler(q);
     return tum.filter(t => (!tur || t.tur === tur) && (!ilce || t.ilce === ilce) && (!durum || t.durum === durum)
       && (!eksik || doluluk(t).oran < .5)
-      && (!n || norm(t.kod).includes(n) || norm(t.koy).includes(n) || norm(t.ilce).includes(n) || norm(t.barkod).includes(n)));
+      && (!k.length || eslesir(tesisMetni(t), k)));
   }, [tum, q, tur, ilce, durum, eksik]);
   const secili = sec ? tum.find(t => t.id === sec) : null;
   const sutunlar: Sutun<Tesis>[] = [

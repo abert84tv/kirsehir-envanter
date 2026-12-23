@@ -10,8 +10,9 @@ import { AcilirMenu } from '@/ui/katman';
 import { useOturum } from '@/data/oturum';
 import { ARIZA_DURUM, IS_ASAMA, ONCELIK, TALEP_KANAL, type Oncelik } from '@/lib/sabitler';
 import type { Ariza, IsEmri, Talep, Basvuru } from '@/lib/tipler';
-import { goreli, norm, tarih } from '@/lib/bicim';
-import { asama, slaDurum, yer, acikMi } from '@/ortak/ariza';
+import { goreli, tarih } from '@/lib/bicim';
+import { asama, slaDurum, yer, acikMi, arizaMetni } from '@/ortak/ariza';
+import { ara, eslesir, kelimeler } from '@/ortak/arama';
 import { useParam } from '@/ortak/param';
 import { ILCELER, csvIndir } from '@/ortak/tesis';
 import { useEkran } from '@/ui/ekran';
@@ -43,10 +44,10 @@ export default function Isler() {
   const A = ariza.data || [];
   const tesisKod = useMemo(() => new Map((tesis.data || []).map(t => [t.dbId, t])), [tesis.data]);
   const liste = useMemo(() => {
-    const n = norm(q.trim());
+    const n = kelimeler(q);
     return A.filter(f => (kapali || gorunum === 'pano' || acikMi(f)) && (!as || asama(f) === as) && (!ekip || f.ekip === ekip) && (!ilce || f.ilce === ilce) && (!onc || f.oncelik === onc)
       && (!bana || (kullanici?.ekip && f.ekip === kullanici.ekip))
-      && (!n || norm(f.no).includes(n) || norm(f.tur).includes(n) || norm(f.koy).includes(n) || norm(f.tesisKod).includes(n) || norm(f.ekip).includes(n) || norm(f.aciklama).includes(n) || norm(f.acan).includes(n) || norm(f.ilce).includes(n)));
+      && (!n.length || eslesir(arizaMetni(f), n)));
   }, [A, q, as, ekip, ilce, onc, bana, kapali, gorunum, kullanici]);
   const ieV = useVeri('isEmirleri');
   const [yeniIe, setYeniIe] = useState(false);
@@ -138,8 +139,7 @@ function IsEmirleri({ sec, setSec }: { sec: string; setSec: (s: string) => void 
   const ie = useVeri('isEmirleri');
   const [q, setQ] = useState('');
   const [kapali, setKapali] = useState(false);
-  const n = norm(q);
-  const liste = (ie.data || []).filter(x => (kapali || ACIK_DURUMLAR.includes(x.durum)) && (!n || norm(x.no).includes(n) || norm(x.koy).includes(n) || norm(x.ekip).includes(n) || norm(x.tesisKod).includes(n) || norm(x.aciklama).includes(n)));
+  const liste = (ie.data || []).filter(x => (kapali || ACIK_DURUMLAR.includes(x.durum)) && ara(q, x.no, x.koy, x.ilce, x.ekip, x.tesisKod, x.aciklama, IS_EMRI_DURUM[x.durum]?.[0], x.oncelik));
   const sutunlar: Sutun<IsEmri>[] = [
     { id: 'no', ad: 'No', deger: x => x.no, hucre: x => <span className="mono" style={{ fontWeight: 600 }}>{x.no}</span> },
     { id: 'tur', ad: 'İş', deger: x => x.tur, hucre: x => x.aciklama || x.tur },

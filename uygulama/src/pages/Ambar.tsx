@@ -1,3 +1,4 @@
+import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
 import { Package, PackagePlus, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X } from 'lucide-react';
 import { HareketPenceresi, izinliTurler } from './ambar/HareketPenceresi';
@@ -16,7 +17,7 @@ import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Bolumlu
 import { useVeri } from '@/data/sorgular';
 import { stokOzeti, MALZEME_KAT, HAREKET_AD, type StokOzet } from '@/ortak/ambar';
 import { useParam } from '@/ortak/param';
-import { goreli, norm, sayi, tarih } from '@/lib/bicim';
+import { goreli, sayi, tarih } from '@/lib/bicim';
 import { csvIndir } from '@/ortak/tesis';
 import type { AmbarHareket } from '@/lib/tipler';
 
@@ -30,7 +31,7 @@ export default function Ambar() {
   const [sec, setSec] = useParam('sec');
   const stok = useMemo(() => stokOzeti(kurum.data), [kurum.data]);
   const ambarlar = useMemo(() => [...new Set(stok.flatMap(s => Object.keys(s.ambarlar)))], [stok]);
-  const liste = stok.filter(s => (!kat || s.kat === kat) && (!kritik || s.kritik) && (!amb || s.ambarlar[amb]) && (!q || norm(s.ad).includes(norm(q))));
+  const liste = stok.filter(s => (!kat || s.kat === kat) && (!kritik || s.kritik) && (!amb || s.ambarlar[amb]) && ara(q, s.ad, MALZEME_KAT[s.kat], s.birim));
   const hareket: AmbarHareket[] = (kurum.data?.ambar?.hareket || []).slice().sort((a, b) => String(b.damga).localeCompare(String(a.damga)));
   const secili = sec ? stok.find(s => s.ad === sec) : null;
   const deger = stok.reduce((a, s) => a + s.toplam * s.fiyat, 0);

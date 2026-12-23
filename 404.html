@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayfa bulunamadı · Kırşehir Envanter</title>
+<script>
+  // Adres kopyalanırken sonuna fazladan yazı eklendiyse ya da büyük harfle yazıldıysa yeni programa yönlendir.
+  (function () {
+    var yol = decodeURIComponent(location.pathname || '').toLowerCase().replace(/^\/+/, '');
+    if (yol.indexOf('yeni') === 0) location.replace('/yeni/' + location.search + location.hash);
+  })();
+</script>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f6fa; color: #16202e; }
+  main { max-width: 420px; padding: 32px 24px; text-align: center; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { margin: 0 0 24px; color: #5a6577; }
+  a { display: block; padding: 14px 16px; margin: 0 0 12px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+  .ana { background: #1d63d8; color: #fff; }
+  .ikinci { background: #fff; color: #16202e; border: 1px solid #d6dbe4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bu adreste bir sayfa yok</h1>
+  <p>Adres eksik ya da fazla kopyalanmış olabilir. Aşağıdan programı açabilirsiniz.</p>
+  <a class="ana" href="/yeni/">Yeni programı aç</a>
+  <a class="ikinci" href="/">Eski programı aç</a>
+</main>
+</body>
+</html>

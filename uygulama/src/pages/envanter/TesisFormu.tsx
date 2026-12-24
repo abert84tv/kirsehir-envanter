@@ -1,4 +1,5 @@
 // Tesis düzenleme / yeni kayıt formu — bütün türler için tek form, gruplu ve katlanır.
+import { isoTarih } from '@/lib/bicim';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, LocateFixed } from 'lucide-react';
 import { Pencere } from '@/ui/katman';
@@ -121,7 +122,7 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu', konum }
                     <Alan key={k} etiket={ad} birim={birim}>{id =>
                       tip === 'uzun' ? <Metin id={id} value={String(v ?? '')} onChange={e => d(k, e.target.value)} rows={3} />
                       : tip === 'evet' ? <Secim id={id} value={v === true ? 'evet' : v === false ? 'hayir' : ''} onChange={e => d(k, e.target.value === '' ? '' : e.target.value === 'evet')}><option value="">—</option><option value="evet">Var</option><option value="hayir">Yok</option></Secim>
-                      : <Giris id={id} type={tip === 'tarih' ? 'date' : 'text'} inputMode={tip === 'sayi' ? 'decimal' : undefined} value={String(v ?? '')} onChange={e => d(k, e.target.value)} />}
+                      : <Giris id={id} type={tip === 'tarih' ? 'date' : 'text'} inputMode={tip === 'sayi' ? 'decimal' : undefined} value={tip === 'tarih' ? (isoTarih(v)?.slice(0, 10) || '') : String(v ?? '')} onChange={e => d(k, e.target.value)} />}
                     </Alan>);
                 })}
               </div>}

@@ -26,9 +26,12 @@ import { useBildir } from '@/ui/katman';
 import { yer } from '@/ortak/ariza';
 import { useParam } from '@/ortak/param';
 import { TesisFormu } from './TesisFormu';
+import { BakimSekmesi } from './BakimSekmesi';
+import { bakimKayitlari, bakimNotuMu } from '@/ortak/bakim';
+import { modulAcik } from '@/ortak/ayarlar';
 import { ArizaFormu } from '../isler/ArizaFormu';
 
-type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'foto' | 'gecmis';
+type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'bakim' | 'foto' | 'gecmis';
 const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok') : tip === 'tarih' ? tarih(String(v)) : String(v));
 
 /** kisa: haritada açılır; küçük harita gösterilmez, yalnız ilk bölümler görünür (kart haritayı kapatmasın) */
@@ -53,7 +56,11 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
   const notYaz = useYaz((m: string) => kaynak().notEkle(t.dbId!, m, kullanici?.ad || ''), ['notlar'], m => { const a = { tesisDbId: t.dbId!, metin: m, yazan: kullanici?.ad || '' }; return { is: { tur: 'not', arg: a }, aciklama: `${t.kod} notu`, iyimser: iyimserNot(a) }; });
   const benimAriza = useMemo(() => (arizalar.data || []).filter(f => f.tesisDbId === t.dbId).sort((a, b) => String(b.acildi).localeCompare(String(a.acildi))), [arizalar.data, t.dbId]);
   const benimOlcum = useMemo(() => (denemeler.data || []).filter(d => d.tesisDbId === t.dbId).sort((a, b) => a.tarih.localeCompare(b.tarih)), [denemeler.data, t.dbId]);
-  const benimNot = useMemo(() => (notlar.data || []).filter(n => n.tesisDbId === t.dbId), [notlar.data, t.dbId]);
+  const tumNot = useMemo(() => (notlar.data || []).filter(n => n.tesisDbId === t.dbId), [notlar.data, t.dbId]);
+  const benimNot = useMemo(() => tumNot.filter(n => !bakimNotuMu(n.metin)), [tumNot]);
+  const benimBakim = useMemo(() => bakimKayitlari(tumNot), [tumNot]);
+  const kurum = useVeri('kurum');
+  const bakimAcik = modulAcik(kurum.data?.modul, 'bakim');
   const dl = doluluk(t);
   const acikAriza = benimAriza.filter(f => !['cozuldu', 'iptal'].includes(f.durum)).length;
   const yazabilir = yetki('write') && t.yazilabilir;
@@ -62,6 +69,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
     { id: 'bilgi' as const, ad: 'Bilgi' },
     { id: 'ariza' as const, ad: 'Arızalar', say: benimAriza.length || undefined },
     ...(t.tur === 'kuyu' ? [{ id: 'olcum' as const, ad: 'Ölçümler', say: benimOlcum.length || undefined }] : []),
+    ...(bakimAcik ? [{ id: 'bakim' as const, ad: 'Bakım', say: benimBakim.length || undefined }] : []),
     { id: 'not' as const, ad: 'Notlar', say: benimNot.length || undefined },
     { id: 'foto' as const, ad: 'Fotoğraflar', say: t.foto || undefined },
     { id: 'gecmis' as const, ad: 'Geçmiş' }
@@ -143,7 +151,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
       {sekme === 'ariza' && (benimAriza.length ? (
         <div className="liste-sade">{benimAriza.map(f => (
           <button key={f.id} className="liste-sade__oge" onClick={() => git(`/isler?gorunum=liste&sec=${f.id}`)}>
-            <span style={{ flex: 1 }}><b>{f.tur}</b><small>{f.no} · {goreli(f.acildi)} · {f.ekip || 'Ekip yok'}</small></span>
+            <span style={{ flex: 1 }}><b>{f.tur}</b><small>{f.no} · açıldı {tarih(f.acildi)}{f.kapandi ? ` · kapandı ${tarih(f.kapandi)}` : ''} · {f.ekip || 'Ekip yok'}</small></span>
             <Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet>
           </button>))}</div>
       ) : <BosDurum ikon={<AlertTriangle />} baslik="Arıza kaydı yok" aciklama="Bu tesiste açılmış arıza bulunmuyor." eylem={yetki('arizaAc') ? <Dugme boy="kucuk" onClick={() => setArizaAc(true)}>Arıza aç</Dugme> : undefined} />)}
@@ -153,6 +161,8 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
         <Bolum baslik="Seviyeler (m)"><CizgiGrafik renk="var(--t-depo)" noktalar={benimOlcum.map(d => ({ x: d.tarih.slice(5), y: d.dinamik ?? 0 }))} birim=" m" etiket="Dinamik seviye" yukseklik={140} /></Bolum>
         <dl className="ozellik-liste">{benimOlcum.slice().reverse().map(d => <div key={d.id} style={{ display: 'contents' }}><dt>{tarih(d.tarih)}</dt><dd className="sayi">Debi {sayi(d.debi, 1)} L/s · Statik {sayi(d.statik, 1)} m · Dinamik {sayi(d.dinamik, 1)} m{d.ozgulDebi ? ` · Özgül ${sayi(d.ozgulDebi, 2)}` : ''}</dd></div>)}</dl>
       </> : <BosDurum ikon={<AlertTriangle />} baslik="Ölçüm yok" aciklama="Bu kuyuda pompa deneme (debi/seviye) ölçümü girilmemiş." />)}
+
+      {sekme === 'bakim' && <BakimSekmesi tesis={t} kayitlar={benimBakim} yazabilir={yazabilir && !!t.dbId} />}
 
       {sekme === 'not' && <>
         {yetki('foto') && t.dbId && (
@@ -192,6 +202,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
         <ol className="zaman-cizgisi">
           {t.guncellendi && <li><b>Son güncelleme</b><span>{tarih(t.guncellendi, true)}</span><p>{t.guncelleyen || '—'}</p></li>}
           {benimAriza.slice(0, 10).map(f => <li key={f.id}><b>Arıza: {f.tur}</b><span>{tarih(f.acildi, true)}</span><p>{f.no} · {ARIZA_DURUM[f.durum].ad} · {yer(f)}</p></li>)}
+          {benimBakim.slice(0, 10).map(b => <li key={`b${b.id}`}><b>Bakım</b><span>{tarih(b.tarih)}</span><p>{b.is}{b.ek ? ` · ${b.ek}` : ''}</p></li>)}
           {t.olusturuldu && <li><b>Kayıt açıldı</b><span>{tarih(t.olusturuldu, true)}</span><p>{t.olusturan || '—'} · {t.kaynak}</p></li>}
         </ol>)}
 

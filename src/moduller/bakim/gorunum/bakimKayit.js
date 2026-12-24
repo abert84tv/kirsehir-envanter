@@ -11,7 +11,7 @@
           note: 'Yap\u0131lan bak\u0131m\u0131 buraya yaz\u0131n: tarih, ne yap\u0131ld\u0131\u011f\u0131, kullan\u0131lan malzeme. Kaydetti\u011finizde tesisin son bak\u0131m tarihi bu tarihe \u00e7ekilir ve Bak\u0131m takvimi yeniden hesaplan\u0131r. Foto\u011fraf\u0131 Foto sekmesinden eklersiniz.',
           liste: liste.map((b, i) => ({
             tarih: b.tarih, kim: b.kim, is: b.is,
-            malzeme: b.malzeme || '\u2014', hasMalzeme: !!b.malzeme,
+            malzeme: b.malzeme || '\u2014', hasMalzeme: !!b.malzeme, silVar: !b.sunucu,
             sil: () => {
               this.setState(st => ({ bakimlar: { ...st.bakimlar, [sel.id]: (st.bakimlar[sel.id] || []).filter((_, k) => k !== i) } }));
               this.duyur(b.tarih + ' tarihli bak\u0131m kayd\u0131 silindi.', 4000);
@@ -37,8 +37,9 @@
             if (!g.is.trim()) return this.say('Yap\u0131lan i\u015fi yaz\u0131n.');
             const p = String(g.tarih || '').split('-');
             const trTarih = p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : this.damga().slice(0, 10);
-            const kayit = { tarih: trTarih, kim: me ? me.name : '\u2014', is: g.is.trim(), malzeme: (g.malzeme || '').trim(), notu: (g.notu || '').trim() };
-            const yeni = { ...sel, d: { ...sel.d, bakim: trTarih } };
+            const kayit = { tarih: trTarih, kim: me ? me.name : '\u2014', is: g.is.trim(), malzeme: (g.malzeme || '').trim(), notu: (g.notu || '').trim(), sunucu: !!sel.dbId };
+            // Son bakım tarihi 'bekliyor' işaretlenip kuyruktan gider: çevrimdışıyken de kaybolmaz
+            const yeni = { ...sel, d: { ...sel.d, bakim: trTarih }, ...(sel.dbId ? { sync: sel.sync === 'cakisma' ? 'cakisma' : 'pending' } : {}) };
             this.setState(st => ({
               bakimForm: null,
               bakimlar: { ...st.bakimlar, [sel.id]: [kayit, ...(st.bakimlar[sel.id] || [])] },
@@ -46,8 +47,15 @@
             }));
             this.iz(sel.id, 'Bak\u0131m yap\u0131ld\u0131', `${trTarih} \u00b7 ${kayit.is}${kayit.malzeme ? ' \u00b7 ' + kayit.malzeme : ''}`);
             if (sel.dbId && this._sb && this._sb.tokenOku()) {
-              this._sb.tesisKaydet(yeni).then(() => this.veriYenile(true));
-              this._sb.notEkle(sel.dbId, `BAKIM ${trTarih} \u2014 ${kayit.is}${kayit.malzeme ? ' \u00b7 Malzeme: ' + kayit.malzeme : ''}${kayit.notu ? ' \u00b7 ' + kayit.notu : ''}`);
+              const metin = `BAKIM ${trTarih} \u2014 ${kayit.is}${kayit.malzeme ? ' \u00b7 Malzeme: ' + kayit.malzeme : ''}${kayit.notu ? ' \u00b7 ' + kayit.notu : ''}`;
+              const beklet = () => this.notKuyrukYaz([...this.notKuyrukOku(), { dbId: sel.dbId, kod: sel.code, metin, t: Date.now() }]);
+              setTimeout(() => this.kuyrukGonder(true), 0);
+              if (this.state.offline) beklet();
+              else this._sb.notEkle(sel.dbId, metin).then(r => {
+                if (r && r.ok) this.veriYenile(true);
+                else if (r && r.cevrimdisi) beklet();
+                else this.say((r && r.err) || 'Bak\u0131m kayd\u0131 sunucuya yaz\u0131lamad\u0131.', true);
+              });
             }
             this.duyur(`${sel.code} bak\u0131m\u0131 i\u015flendi \u00b7 ${trTarih}. Sonraki bak\u0131m ${this.bakimPeriyot(sel.type)} ay sonra.`, 6000, 'iyi');
           }

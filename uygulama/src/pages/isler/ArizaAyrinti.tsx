@@ -23,6 +23,8 @@ import { useParam } from '@/ortak/param';
 import { useQueryClient } from '@tanstack/react-query';
 import { kipOku } from '@/lib/kip';
 import { arizaMesajTuru, arizaTalepBildir } from '@/data/talepMesaj';
+import { konumAlinsinMi, noktaAl } from '@/ortak/konum';
+import { useEkran } from '@/ui/ekran';
 import { AlertTriangle } from 'lucide-react';
 
 export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => void }) {
@@ -34,6 +36,8 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const [duzenle, setDuzenle] = useState(false);
   const [ekipSor, setEkipSor] = useState<Gecis | null>(null);
   const [ekip, setEkip] = useState(f.ekip);
+  const { telefon } = useEkran();
+  const [konumBekle, setKonumBekle] = useState(false);
   const { yetki, kullanici } = useOturum();
   const onay = useOnay();
   const kb = useKayitBildir();
@@ -55,7 +59,17 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const gecisler = (GECISLER[f.durum] || []).filter(g => yetki(g.yetki) && f.yazilabilir);
   const asamaNo = f.durum === 'cozuldu' ? IS_ASAMA.length : IS_ASAMA.findIndex(a => a.id === asama(f));
 
+  const konumluKaydet = async () => {
+    setKonumBekle(true); const n = await noktaAl(); setKonumBekle(false);
+    if (!n) return kb.hata('Konum alınamadı. Açık alanda, konum izni açıkken yeniden deneyin.');
+    await kaydet({ ...f, ...n }, `${f.no}: arıza noktası kaydedildi (±${n.noktaDogruluk} m)`);
+  };
   const kaydet = async (yeni: Ariza, mesaj: string) => {
+    // Ekip telefonla sahadayken arızanın yeri kendiliğinden yazılır; haritada ve tesis kartında görünür
+    if (telefon && konumAlinsinMi(f, yeni.durum)) {
+      setKonumBekle(true); const n = await noktaAl(); setKonumBekle(false);
+      if (n) yeni = { ...yeni, ...n };
+    }
     try {
       const d = await yaz.mutateAsync(yeni);
       // Liste yeniden gelene kadar ekranda yeni hâli görünsün; hızlı arka arkaya basışta eski kayıt (ör. eski ekip) geri yazılmasın
@@ -104,7 +118,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
       baslik={f.tur} alt={`${f.no} · ${yer(f)}`}
       rozetler={<><Rozet ton={ARIZA_DURUM[f.durum].ton}>{ARIZA_DURUM[f.durum].ad}</Rozet><Rozet ton={ONCELIK[f.oncelik]?.ton || 'notr'} noktasiz>{f.oncelik}</Rozet>{sla.gecikti && <Rozet ton="tehlike">Hedef süre aşıldı</Rozet>}</>}
       eylemler={<>
-        {gecisler.map(g => <Dugme key={g.hedef + g.ad} boy="kucuk" tur={g.ana ? 'ana' : g.tehlike ? 'tehlike-cizgi' : 'varsayilan'} yukleniyor={yaz.isPending && yaz.variables?.durum === g.hedef}
+        {gecisler.map(g => <Dugme key={g.hedef + g.ad} boy="kucuk" tur={g.ana ? 'ana' : g.tehlike ? 'tehlike-cizgi' : 'varsayilan'} yukleniyor={konumBekle || (yaz.isPending && yaz.variables?.durum === g.hedef)}
           onClick={() => (g.ekipIster ? (setEkip(f.ekip), setEkipSor(g)) : uygula(g))}>{g.ad}</Dugme>)}
         {yetki('write') && f.yazilabilir && <Dugme boy="kucuk" tur="sade" ikon={<Pencil />} onClick={() => setDuzenle(true)}>Düzenle</Dugme>}
         {(f.malzeme.length > 0 || hurda.length > 0) && <Dugme boy="kucuk" tur="sade" ikon={<Printer />} onClick={tutanakAc}>Tutanak</Dugme>}
@@ -135,6 +149,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
         {konum && <Bolum baslik="Yer" sag={<a className="btn btn--kucuk btn--sade" href={`https://www.google.com/maps/dir/?api=1&destination=${konum.lat},${konum.lon}`} target="_blank" rel="noopener"><Navigation size={14} /> Yol tarifi</a>}>
           <div className="mini-harita"><Harita kucuk tesisler={t ? [t] : []} arizalar={[f]} odak={{ lat: konum.lat, lon: konum.lon, z: 15 }} etiket="Arıza yeri" /></div>
           <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--fg-3)', marginTop: 6 }}><MapPin size={12} /> {koordinat(konum.lat, konum.lon)} {f.nokta ? '· sahada işaretlenen nokta' : '· tesis konumu'}</p>
+          {telefon && !f.nokta && f.yazilabilir && yetki('write') && !['cozuldu', 'iptal'].includes(f.durum) && <Dugme boy="kucuk" ikon={<MapPin />} yukleniyor={konumBekle} onClick={konumluKaydet}>Arıza noktasını al</Dugme>}
         </Bolum>}
       </>}
       {sekme === 'foto' && <>
@@ -150,7 +165,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
           <li><b>Arıza açıldı</b><span>{tarih(f.acildi, true)} · {goreli(f.acildi)}</span><p>{f.acan}</p></li>
         </ol>)}
       <ArizaFormu acik={duzenle} kapat={() => setDuzenle(false)} ariza={f} />
-      {kapanis && <KapanisPenceresi f={f} tesis={t} kanit={kanit} acik={kapanis} kapat={() => setKapanis(false)} yukleniyor={yaz.isPending} gonder={y => kaydet(y, `${f.no}: onaya gönderildi`)} />}
+      {kapanis && <KapanisPenceresi f={f} tesis={t} kanit={kanit} acik={kapanis} kapat={() => setKapanis(false)} yukleniyor={yaz.isPending || konumBekle} gonder={y => kaydet(y, `${f.no}: onaya gönderildi`)} />}
       <BeklemePenceresi f={f} acik={bekleme} kapat={() => setBekleme(false)} yukleniyor={yaz.isPending} sec={beklet} />
       <Pencere acik={!!ekipSor} kapat={() => setEkipSor(null)} baslik={`${f.no}: ${ekipSor?.ad || ''}`} ikon={<Users size={18} />}
         alt={<><Dugme onClick={() => setEkipSor(null)}>Vazgeç</Dugme><Dugme tur="ana" disabled={!ekip} yukleniyor={yaz.isPending} onClick={() => ekipSor && uygula(ekipSor, ekip)}>Ata</Dugme></>}>

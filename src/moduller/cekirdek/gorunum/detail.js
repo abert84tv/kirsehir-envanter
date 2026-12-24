@@ -184,7 +184,7 @@
         faults: (s.faults.filter(f => f.assetId === sel.id).length
           ? s.faults.filter(f => f.assetId === sel.id)
           : []).map(f => ({
-            type: f.type, line: `${f.no} · ${STATUS_LABEL[f.status]} · ${f.priority} · ${f.crew}`,
+            type: f.type, line: `${f.no} · ${STATUS_LABEL[f.status]} · ${f.priority} · ${f.crew}${f.opened ? ' · açıldı ' + f.opened.slice(0, 10) : ''}${f.closed ? ' · kapandı ' + f.closed.slice(0, 10) : ''}`,
             dot: priColor(f.priority), tap: () => this.setState({ panel: 'ariza', faultForm: { ...f } })
           })),
         // Açık arıza özeti: sekmeye girildiğinde ilk görülen şey bu

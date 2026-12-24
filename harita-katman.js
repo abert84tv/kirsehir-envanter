@@ -45,6 +45,7 @@ export const hatKm = v => v >= 1000 ? (v / 1000).toFixed(v < 10000 ? 2 : 1) + ' 
 
 const KAPALI = ['cozuldu', 'iptal'];
 const HAT_KEY = 'ks-hat-katman';
+const KAPALI_ARIZA_KEY = 'ks-kapali-ariza';
 const HAT_GIZLI_KEY = 'ks-hat-gizli';
 const ISU_ESIK_M = 30;
 const DOM_ZOOM = 12, DOM_SINIR = 260, ETIKET_ZOOM = 14;
@@ -64,6 +65,8 @@ export function katmanKur(map, o) {
   let sonFilter = null, wantLabels = true, hatVeri = [], hatAcik = true, base = 'street';
   let hatGizli = new Set();
   try { hatAcik = localStorage.getItem(HAT_KEY) !== '0'; } catch (e) { /* depolama kapalı */ }
+  let kapaliAcik = false, kapaliSayi = 0;
+  try { kapaliAcik = localStorage.getItem(KAPALI_ARIZA_KEY) === '1'; } catch (e) { /* depolama kapalı */ }
   try { hatGizli = new Set(JSON.parse(localStorage.getItem(HAT_GIZLI_KEY) || '[]')); } catch (e) { /* depolama kapalı */ }
 
   // ── zeminler
@@ -150,6 +153,7 @@ export function katmanKur(map, o) {
   // ── görünüm yöneticisi
   const goruntuKatman = L.layerGroup().addTo(map);
   const noktaLayer = L.layerGroup().addTo(map);
+  const kapaliLayer = L.layerGroup().addTo(map);
   let ogeler = [], canli = new Map(), ogeImza = '', gz = null;
 
   function ogeAcik() {
@@ -251,7 +255,30 @@ export function katmanKur(map, o) {
         .on('click', () => o.arizaAc(f))
         .addTo(noktaLayer);
     }
+    kapaliCiz();
     ogeleriKur();
+  }
+  // Kapanan (çözülen) arızalar: sahada alınan nokta, yoksa bağlı tesisin yeri. Katman istenince açılır.
+  function kapaliCiz() {
+    kapaliLayer.clearLayers(); kapaliSayi = 0;
+    const tesisler = new Map(assets.map(a => [a.id, a]));
+    for (const f of faults) {
+      if (!f || f.status !== 'cozuldu') continue;
+      const nk = f.nokta && konumGecerli(f.nokta.lat, f.nokta.lon) ? f.nokta : null;
+      const t = nk ? null : tesisler.get(f.assetId);
+      if (!nk && !t) continue;
+      kapaliSayi++;
+      if (!kapaliAcik) continue;
+      const koy = f.koy || f.tesisKoy || (t && t.village) || '';
+      L.marker([(nk || t).lat, (nk || t).lon], { keyboard: false, icon: L.divIcon({ className: 'ks-kapali-ariza',
+        html: '<span style="display:block;width:13px;height:13px;border-radius:50%;background:#1f8a4c;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></span>',
+        // tesisin yerine konan işaret, simgeyi ve sağ üstteki açık arıza noktasını örtmesin diye sol üst köşeye kaydırılır
+        iconSize: [18, 18], iconAnchor: nk ? [9, 9] : [21, 20] }) })
+        .bindPopup(`<b>${kacis(f.no || 'Arıza')}</b><br>${kacis(f.type || '')}<br>${kacis(koy ? koy + (f.district ? ' · ' + f.district : '') : (f.district || ''))}` +
+          `<br><i>Kapandı${f.closed ? ' ' + kacis(String(f.closed).slice(0, 10)) : ''} · ${nk ? 'arıza noktası' : 'tesisin yeri'}</i>`)
+        .on('click', () => o.arizaAc(f))
+        .addTo(kapaliLayer);
+    }
   }
   veriYaz();
 
@@ -271,6 +298,13 @@ export function katmanKur(map, o) {
       cizHatlar();
     },
     hatAcik: () => hatAcik,
+    kapaliKatman(on) {
+      kapaliAcik = !!on;
+      try { localStorage.setItem(KAPALI_ARIZA_KEY, kapaliAcik ? '1' : '0'); } catch (e) { /* depolama kapalı */ }
+      kapaliCiz();
+    },
+    kapaliAcik: () => kapaliAcik,
+    kapaliSay: () => kapaliSayi,
     // Hat projeleri (köy/tesis başına): { kod, ad, n, uz, bbox, acik, gruplar:[{ad, renk, n, uz, acik}] }
     hatProjeleri() {
       const pr = new Map();

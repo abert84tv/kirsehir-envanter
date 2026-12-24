@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { Tesis, Ariza, Hat } from '@/lib/tipler';
 import { HAT_TURU, TUR, KAPALI_DURUM, type TesisTuru } from '@/lib/sabitler';
-import { kacis } from '@/lib/bicim';
+import { kacis, tarih } from '@/lib/bicim';
 import { useTema } from '@/layout/tema';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -52,10 +52,14 @@ export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
   zemin?: Zemin; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
   /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
+  /** Haritada basılı tutulunca (masaüstünde sağ tık) */ uzunBas?: (lat: number, lon: number) => void;
+  /** Kapanan arızalar (yeri bilinenler ayrı simgeyle) */ kapananlar?: Ariza[]; arizaSec?: (f: Ariza) => void;
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
+  const uzunRef = useRef(uzunBas); uzunRef.current = uzunBas;
+  const arizaSecRef = useRef(arizaSec); arizaSecRef.current = arizaSec;
   const alanRef = useRef(alan); alanRef.current = alan;
   const kap = useRef<HTMLDivElement>(null);
   const harita = useRef<L.Map | null>(null);
@@ -80,8 +84,10 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const olcek = () => { const k = kap.current; if (!k) return; k.classList.toggle('harita-uzak', m.getZoom() < 11); k.dataset.yakinlik = String(m.getZoom()); };
     m.on('zoomend moveend viewreset', olcek); olcek();
     m.on('click', (e: L.LeafletMouseEvent) => tiklaRef.current?.(+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)));
+    // Dokunmatik ekranda basılı tutma, bilgisayarda sağ tık (Leaflet ikisini de 'contextmenu' olarak bildirir)
+    m.on('contextmenu', (e: L.LeafletMouseEvent) => uzunRef.current?.(+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)));
     const alanBildir = () => { const b = m.getBounds(); alanRef.current?.({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }); };
-    m.on('moveend', alanBildir); setTimeout(alanBildir, 0);
+    m.on('moveend', alanBildir); const ilkAlan = setTimeout(alanBildir, 0);
     katman.current = { h: L.layerGroup().addTo(m), s: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m), c: L.layerGroup().addTo(m) };
     harita.current = m;
     // Kullanıcı haritayı oynatana kadar boyut değişince kayıtlara yeniden sığdırılır
@@ -95,7 +101,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       else if (merkezTut.current) m.setView(merkezTut.current, m.getZoom(), { animate: false });
       else if (sonSinir.current && !oynatti) m.fitBounds(sonSinir.current, { padding: [30, 30], maxZoom: 13, animate: false });
     }); ro.observe(kap.current);
-    return () => { ro.disconnect(); m.remove(); harita.current = null; };
+    return () => { clearTimeout(ilkAlan); ro.disconnect(); m.remove(); harita.current = null; };
   }, [kucuk]);
 
   useEffect(() => {
@@ -128,7 +134,16 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       const lat = (t as { lat?: number | null })?.lat, lon = (t as { lon?: number | null })?.lon;
       if (lat == null || lon == null) continue;
       L.marker([lat, lon], { icon: L.divIcon({ className: 'ariza-isaret', html: `<span>${simge('ariza', AlertTriangle)}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] }), keyboard: false, zIndexOffset: 500 })
-        .bindTooltip(`<b>${kacis(f.no)}</b><br>${kacis(f.tur)}`, { direction: 'top', offset: [0, -12] }).addTo(k.a);
+        .bindTooltip(`<b>${kacis(f.no)}</b><br>${kacis(f.tur)}`, { direction: 'top', offset: [0, -12] }).on('click', () => arizaSecRef.current?.(f)).addTo(k.a);
+    }
+    // Kapananlar: ekibin sahada aldığı nokta, yoksa bağlı tesisin yeri (tesis simgesini örtmesin diye köşesine)
+    for (const f of kapananlar || []) {
+      const t = f.nokta ? null : tesisler.find(x => x.dbId === f.tesisDbId && f.tesisDbId != null);
+      const lat = f.nokta?.lat ?? t?.lat, lon = f.nokta?.lon ?? t?.lon;
+      if (lat == null || lon == null) continue;
+      L.marker([lat, lon], { icon: L.divIcon({ className: 'ariza-isaret ariza-isaret--kapali', html: `<span>${simge('ariza', AlertTriangle)}</span>`, iconSize: [22, 22], iconAnchor: f.nokta ? [11, 11] : [-4, 24] }), keyboard: false, zIndexOffset: 400 })
+        .bindTooltip(`<b>${kacis(f.no)}</b><br>${kacis(f.tur)}<br>${kacis(f.koy || f.tesisKoy || f.ilce)}${f.kapandi ? ` · kapandı ${kacis(tarih(f.kapandi))}` : ''}`, { direction: 'top', offset: [0, -12] })
+        .on('click', () => arizaSecRef.current?.(f)).addTo(k.a);
     }
     k.h.clearLayers();
     // Her hat kendi grubunun renginde (Hat 1 mavi, Hat 2 kırmızı …); altında beyaz kenar, zeminde okunur kalsın
@@ -152,7 +167,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       const t = tesisler.find(x => x.id === secili);
       if (t?.lat != null && ucusYapildi.current !== secili && harita.current && !kucuk) { ucusYapildi.current = secili; sonSinir.current = null; merkezTut.current = L.latLng(t.lat, t.lon!); harita.current.setView([t.lat, t.lon!], Math.max(harita.current.getZoom(), 14), { animate: false }); }
     }
-  }, [tesisler, arizalar, hatlar, kucuk, sinirla]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tesisler, arizalar, kapananlar, hatlar, kucuk, sinirla]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     for (const [id, mk] of isaretler.current) {

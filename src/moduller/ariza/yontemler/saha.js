@@ -9,9 +9,9 @@
       delete g.notEk;
     }
     this.setState(st => ({ faults: (st.faults || []).map(x => x.id === f.id ? g : x), sahaKapanis: null }));
-    // Sahaya varınca arıza noktası kendiliğinden alınır (izin yoksa uyarır)
-    // (yalnız telefonda: masaüstü bilgisayarın konumu arızanın yeri değildir)
-    if (yeni === 'sahada' && !f.nokta && this.state.device === 'phone') setTimeout(() => this.arizaNoktaAl(g, true), 300);
+    // Sahaya varınca, o sırada alınamadıysa iş biterken arıza noktası kendiliğinden alınır (izin yoksa uyarır).
+    // Yalnız telefonda ve ekibin saha adımında: ofisteki onayın konumu arızanın yeri değildir.
+    if (!f.nokta && this.state.device === 'phone' && (yeni === 'sahada' || (kapanis && f.status === 'sahada'))) setTimeout(() => this.arizaNoktaAl(g, true), 300);
     const a = (this.state.assets || []).find(x => x.id === f.assetId);
     this.denetimYaz('ariza', 'Saha: ' + (STATUS_LABEL[yeni] || yeni), (f.no || '') + ' · ' + (f.type || '')
       + ((g.malzeme || []).length && kapanis ? ' · ' + g.malzeme.map(m => m.ad + ' × ' + m.adet).join(', ') : ''), a ? a.code : '');

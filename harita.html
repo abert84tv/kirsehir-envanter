@@ -61,6 +61,7 @@ function yedekKatman(map) {
   return {
     TYPES: {}, setBase(k) { base = k; osm.remove(); uydu.remove(); (k === 'street' ? osm : uydu).addTo(map); }, base: () => base,
     setData() {}, setFilter() {}, setHat() {}, hatKatman(on) { hat = !!on; }, hatAcik: () => hat,
+    kapaliKatman() {}, kapaliAcik: () => false, kapaliSay: () => 0,
     setEtiket(on) { etiket = !!on; }, etiket: () => etiket, assets: () => [], bounds: () => L.latLngBounds([[38.76, 33.28], [39.8, 34.66]]),
     durum: () => ({ canli: 0, oge: 0 }), hatProjeleri: () => [], projeAc() {}, grupAc() {}
   };
@@ -167,6 +168,7 @@ function yedekKatman(map) {
     <div class="k-baslik">Haritada göster</div>
     <button class="arac kal" id="t-labels">Kayıt etiketleri</button>
     <button class="arac kal" id="t-hat">Hat güzergâhları</button>
+    <button class="arac kal" id="t-kapali">Kapanan arızalar</button>
     <div id="t-gruplar"></div>
   </div>
 </div>
@@ -263,6 +265,13 @@ document.getElementById('t-hat').onclick = () => {
   // Tercih uygulamada saklanır: kullanıcı kapattıysa bir dahaki girişte kapalı gelir
   try { parent.postMessage({ ks: 'hatKatman', on: K.hatAcik() }, '*'); } catch (e) { /* çerçeve yok */ }
 };
+function kapaliYaz() {
+  const d = document.getElementById('t-kapali');
+  d.classList.toggle('on', K.kapaliAcik());
+  d.textContent = 'Kapanan arızalar (' + K.kapaliSay() + ')';
+}
+kapaliYaz();
+document.getElementById('t-kapali').onclick = () => { K.kapaliKatman(!K.kapaliAcik()); kapaliYaz(); };
 // Kayıt türleri (Tümü, Kuyu … ISU): süzgeç uygulamada durur, güncel durum 'filter' iletisiyle geri gelir
 const turMenu = ksTurMenu(document.getElementById('t-turler'));
 { let f0 = null; try { f0 = JSON.parse(localStorage.getItem(SUZ_KEY) || 'null'); } catch (e) { /* depolama kapalı */ } turMenu.guncelle(f0 || { kuyu: true, depo: true, ag: true, ges: true, baca: true, vana: true, kaynak: true, memba: true, pasif: true }); }
@@ -561,7 +570,7 @@ const mesajIsle = e => {
   }
   // Ortak veritabanından gelen kayıtlar: işaretler yeniden çizilir, yoksa
   // programın kimlikleri ile haritanın kimlikleri uyuşmaz ve tıklama boşa gider
-  if (d.ks === 'assets' && Array.isArray(d.assets)) K.setData(d.assets, Array.isArray(d.faults) ? d.faults : null);
+  if (d.ks === 'assets' && Array.isArray(d.assets)) { K.setData(d.assets, Array.isArray(d.faults) ? d.faults : null); kapaliYaz(); }
   if (d.ks === 'hatlar' && Array.isArray(d.hatlar)) {
     K.setHat(d.hatlar);
     gruplariCiz();

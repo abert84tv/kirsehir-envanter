@@ -239,7 +239,9 @@
 <sc-if value="{{ b.hasMalzeme }}" hint-placeholder-val="{{ false }}">
 <div style="font:400 12.5px/1.45 var(--font-body);color:{{ ui.mut }};margin-top:4px">Malzeme: {{ b.malzeme }}</div>
 </sc-if>
+<sc-if value="{{ b.silVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ b.sil }}" title="Bu bakım kaydını sil" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:6px;min-height:44px;font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.mut }}" style-hover="color:var(--color-accent)">{{ ikonlar.copKucuk }} Kaydı sil</button>
+</sc-if>
 </div>
 </sc-for>
 <sc-if value="{{ bakimKayit.yazabilir }}" hint-placeholder-val="{{ true }}">

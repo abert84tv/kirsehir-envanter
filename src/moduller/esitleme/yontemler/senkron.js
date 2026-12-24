@@ -152,7 +152,7 @@
       const v = JSON.parse(JSON.stringify({
         user: s.session.user, assets: varlik,
         faults: (s.faults || []).map(f => ({ ...f, photos: (f.photos || []).filter(x => !x.file), sesler: [] })),
-        notes: s.notes || {}, isEmirleri: s.isEmirleri || [], zaman: s.sonEsitleme
+        notes: s.notes || {}, bakimlar: s.bakimlar || {}, isEmirleri: s.isEmirleri || [], zaman: s.sonEsitleme
       }));
       this._depo.anlikYaz('anlik', v);
     } catch (e) { /* yazılamadı — bir sonraki değişiklikte yeniden denenir */ }
@@ -224,6 +224,17 @@
       notes = { ...this.state.notes };
       for (const k in enYeni) notes[k] = enYeni[k].metin;
     }
+    // Bakım geçmişi de aynı notlardan kurulur; sunucuda henüz olmayan tesisin yerel kayıtları korunur
+    let bakimlar = this.state.bakimlar;
+    if (n && n.ok && this.bakimGecmisi) {
+      const kimlik = {};
+      assets.forEach(x => { if (x.dbId != null) kimlik[x.dbId] = x.id; });
+      bakimlar = this.bakimGecmisi(n.data, this.notKuyrukOku(), kimlik);
+      for (const [id, l] of Object.entries(this.state.bakimlar || {})) {
+        const yerelK = l.filter(b => !b.sunucu);
+        if (yerelK.length) bakimlar[id] = [...yerelK, ...(bakimlar[id] || [])];
+      }
+    }
     // Sunucuya henüz ulaşmamış yerel kayıtlar korunur; yoksa yenileme sırasında
     // ekrandan kaybolup sonra geri gelmiş gibi görünüyordu.
     const sunucuKod = new Set(assets.map(x => String(x.code || '').toUpperCase()));
@@ -232,14 +243,14 @@
     const birlesik = yerel.length ? [...yerel, ...assets] : assets;
     // Otomatik (30 sn) yenilemede veri değişmediyse ekran yeniden çizilmez, haritaya veri gitmez, cihaz kopyası yazılmaz
     const s0 = this.state;
-    const degismedi = periyodik && s0.sunucu && !yerel.length && this.ayniMi(birlesik, s0.assets) && this.ayniMi(faults, s0.faults) && this.ayniMi(notes, s0.notes);
+    const degismedi = periyodik && s0.sunucu && !yerel.length && this.ayniMi(birlesik, s0.assets) && this.ayniMi(faults, s0.faults) && this.ayniMi(notes, s0.notes) && this.ayniMi(bakimlar, s0.bakimlar);
     if (degismedi) {
       this.hatYenile(); this.ekKoyYenile();
       this.copYenile(); this.isEmriYenile(); this.basvuruYenile(); this.tesisOneriYenile();
       return;
     }
     this.yerelTesisYaz(yerel);
-    this.setState({ assets: birlesik, faults, notes, sunucu: true, sonEsitleme: this.damga() },
+    this.setState({ assets: birlesik, faults, notes, bakimlar, sunucu: true, sonEsitleme: this.damga() },
       () => { this.fotoNiyetGeriYukle(); this.hatYenile(); this.ekKoyYenile(); });
     if (yerel.length) {
       if (!sessiz) this.duyur(yerel.length + ' kayıt henüz sunucuya yazılmadı — bağlantı varken kendiliğinden gönderilir.', 6000);

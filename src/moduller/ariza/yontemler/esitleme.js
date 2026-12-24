@@ -8,7 +8,7 @@
   async arizaGonder(id) {
     const M = this._sb;
     if (!M || !M.tokenOku() || this.state.offline || !this.state.sunucu) return null;
-    const f = (this.state.faults || []).find(x => x.id === id);
+    let f = (this.state.faults || []).find(x => x.id === id);
     if (!f || f.sync !== 'pending') return null;
     const a = f.assetId ? (this.state.assets || []).find(x => x.id === f.assetId) : null;
     // Tesis henüz sunucuda değilse önce tesis kuyruğu gider; tesissiz
@@ -26,6 +26,8 @@
         faults: (st.faults || []).map(x => x.id === id ? { ...x, no } : x)
       }), res));
     }
+    // Numara alınırken kayıt değişmiş olabilir: gönderilecek hâl yeniden okunur
+    f = (this.state.faults || []).find(x => x.id === id) || f;
     const malT = (f.malzeme || []).reduce((t, mz) => t + (Number(mz.tutar) || 0) * (Number(mz.adet) || 1), 0);
     const saat = parseFloat(String(f.hours || '').replace(',', '.')) || 0;
     const isc = parseFloat(String(f.iscilik || '').replace(',', '.')) || saat * 320;
@@ -44,7 +46,11 @@
     const yeniId = f.dbId ? f.id : 'f' + dbId;
     // Cihazdaki geçici numara (AR-1xx) ile açılan iz satırları sunucu numarasına bağlansın
     if (!f.dbId && f.no && f.no !== no) this.denetimYaz('ariza', 'Arıza numarası verildi', f.no + ' → ' + no, no);
-    const yeni = { ...f, id: yeniId, dbId, no, tesisDbId: a ? a.dbId : null, grup: arizaGrubu(f, a), sync: 'synced' };
+    // Gönderim sürerken kayıt değiştiyse (arıza noktası geldiyse) yeni hâli korunur ve bir kez daha gönderilir
+    const simdiki = (this.state.faults || []).find(x => x.id === id) || f;
+    const degisti = simdiki !== f;
+    const yeni = { ...simdiki, id: yeniId, dbId, no, tesisDbId: a ? a.dbId : null, grup: arizaGrubu(simdiki, a), sync: degisti ? 'pending' : 'synced' };
+    if (degisti) setTimeout(() => this.arizaKuyrukGonder(), 1500);
     const ff = this.state.faultForm;
     // Talep, arızaya cihaz numarasıyla bağlanmıştı — sunucu numarasına çevrilir
     const tl = (this.state.talepler || []);
@@ -67,7 +73,7 @@
       if (d) { await d.medyaRefDegis(id, yeniId); this.medyaGonder(yeniId); }
     })();
     // Çevrimdışıyken çözülen arızanın bağlı iş emri şimdi kapanır
-    if (yeni.status === 'cozuldu') {
+    if (yeni.status === 'cozuldu' && !degisti) {
       // zimmet düşümü ve talep/başvuru kapanışı sunucuda yapıldı: ambar ve talep listesi sunucudan yenilenir
       setTimeout(() => this.modulleriYukle(true), 900);
       this.talepArizaKapandi(yeni);

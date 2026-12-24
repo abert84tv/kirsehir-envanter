@@ -4930,7 +4930,9 @@ Malzeme istekleri
 <sc-if value="{{ b.hasMalzeme }}" hint-placeholder-val="{{ false }}">
 <div style="font:400 12.5px/1.45 var(--font-body);color:{{ ui.mut }};margin-top:4px">Malzeme: {{ b.malzeme }}</div>
 </sc-if>
+<sc-if value="{{ b.silVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ b.sil }}" title="Bu bakım kaydını sil" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:6px;min-height:44px;font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.mut }}" style-hover="color:var(--color-accent)">{{ ikonlar.copKucuk }} Kaydı sil</button>
+</sc-if>
 </div>
 </sc-for>
 <sc-if value="{{ bakimKayit.yazabilir }}" hint-placeholder-val="{{ true }}">
@@ -9057,7 +9059,9 @@ Malzeme istekleri
 <sc-if value="{{ b.hasMalzeme }}" hint-placeholder-val="{{ false }}">
 <div style="font:400 12.5px/1.45 var(--font-body);color:{{ ui.mut }};margin-top:4px">Malzeme: {{ b.malzeme }}</div>
 </sc-if>
+<sc-if value="{{ b.silVar }}" hint-placeholder-val="{{ false }}">
 <button onClick="{{ b.sil }}" title="Bu bakım kaydını sil" style="all:unset;box-sizing:border-box;cursor:pointer;margin-top:8px;display:flex;align-items:center;gap:6px;min-height:44px;font:600 11.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ ui.mut }}" style-hover="color:var(--color-accent)">{{ ikonlar.copKucuk }} Kaydı sil</button>
+</sc-if>
 </div>
 </sc-for>
 <sc-if value="{{ bakimKayit.yazabilir }}" hint-placeholder-val="{{ true }}">
@@ -10934,7 +10938,7 @@ const ISTISNA_DISI = ['sil', 'admin', 'gor'];
 const SAYFA_ADLARI = { harita: 'Harita', profil: 'Hat kesiti', envanter: 'Liste', ozet: 'Özet', ayarlar: 'Ayarlar', denetim: 'Denetim izi', cop: 'Çöp kutusu', yerlesim: 'Köy listesi', aktarim: 'Aktarım', isPanosu: 'İş panosu', ekipPano: 'Ekipler', ambar: 'Stok', arac: 'Araç', telemetri: 'Telemetri', bakim: 'Bakım', gunluk: 'Bana atanan', islem: 'İşlem' };
 const sayfaAdi = tab => SAYFA_ADLARI[tab] || 'Geri';
 
-const SURUM = '2026.12.24-226';
+const SURUM = '2026.12.24-227';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';
@@ -12979,7 +12983,7 @@ class Component extends DCLogic {
   async arizaGonder(id) {
     const M = this._sb;
     if (!M || !M.tokenOku() || this.state.offline || !this.state.sunucu) return null;
-    const f = (this.state.faults || []).find(x => x.id === id);
+    let f = (this.state.faults || []).find(x => x.id === id);
     if (!f || f.sync !== 'pending') return null;
     const a = f.assetId ? (this.state.assets || []).find(x => x.id === f.assetId) : null;
     // Tesis henüz sunucuda değilse önce tesis kuyruğu gider; tesissiz
@@ -12997,6 +13001,8 @@ class Component extends DCLogic {
         faults: (st.faults || []).map(x => x.id === id ? { ...x, no } : x)
       }), res));
     }
+    // Numara alınırken kayıt değişmiş olabilir: gönderilecek hâl yeniden okunur
+    f = (this.state.faults || []).find(x => x.id === id) || f;
     const malT = (f.malzeme || []).reduce((t, mz) => t + (Number(mz.tutar) || 0) * (Number(mz.adet) || 1), 0);
     const saat = parseFloat(String(f.hours || '').replace(',', '.')) || 0;
     const isc = parseFloat(String(f.iscilik || '').replace(',', '.')) || saat * 320;
@@ -13015,7 +13021,11 @@ class Component extends DCLogic {
     const yeniId = f.dbId ? f.id : 'f' + dbId;
     // Cihazdaki geçici numara (AR-1xx) ile açılan iz satırları sunucu numarasına bağlansın
     if (!f.dbId && f.no && f.no !== no) this.denetimYaz('ariza', 'Arıza numarası verildi', f.no + ' → ' + no, no);
-    const yeni = { ...f, id: yeniId, dbId, no, tesisDbId: a ? a.dbId : null, grup: arizaGrubu(f, a), sync: 'synced' };
+    // Gönderim sürerken kayıt değiştiyse (arıza noktası geldiyse) yeni hâli korunur ve bir kez daha gönderilir
+    const simdiki = (this.state.faults || []).find(x => x.id === id) || f;
+    const degisti = simdiki !== f;
+    const yeni = { ...simdiki, id: yeniId, dbId, no, tesisDbId: a ? a.dbId : null, grup: arizaGrubu(simdiki, a), sync: degisti ? 'pending' : 'synced' };
+    if (degisti) setTimeout(() => this.arizaKuyrukGonder(), 1500);
     const ff = this.state.faultForm;
     // Talep, arızaya cihaz numarasıyla bağlanmıştı — sunucu numarasına çevrilir
     const tl = (this.state.talepler || []);
@@ -13038,7 +13048,7 @@ class Component extends DCLogic {
       if (d) { await d.medyaRefDegis(id, yeniId); this.medyaGonder(yeniId); }
     })();
     // Çevrimdışıyken çözülen arızanın bağlı iş emri şimdi kapanır
-    if (yeni.status === 'cozuldu') {
+    if (yeni.status === 'cozuldu' && !degisti) {
       // zimmet düşümü ve talep/başvuru kapanışı sunucuda yapıldı: ambar ve talep listesi sunucudan yenilenir
       setTimeout(() => this.modulleriYukle(true), 900);
       this.talepArizaKapandi(yeni);
@@ -13103,9 +13113,9 @@ class Component extends DCLogic {
       delete g.notEk;
     }
     this.setState(st => ({ faults: (st.faults || []).map(x => x.id === f.id ? g : x), sahaKapanis: null }));
-    // Sahaya varınca arıza noktası kendiliğinden alınır (izin yoksa uyarır)
-    // (yalnız telefonda: masaüstü bilgisayarın konumu arızanın yeri değildir)
-    if (yeni === 'sahada' && !f.nokta && this.state.device === 'phone') setTimeout(() => this.arizaNoktaAl(g, true), 300);
+    // Sahaya varınca, o sırada alınamadıysa iş biterken arıza noktası kendiliğinden alınır (izin yoksa uyarır).
+    // Yalnız telefonda ve ekibin saha adımında: ofisteki onayın konumu arızanın yeri değildir.
+    if (!f.nokta && this.state.device === 'phone' && (yeni === 'sahada' || (kapanis && f.status === 'sahada'))) setTimeout(() => this.arizaNoktaAl(g, true), 300);
     const a = (this.state.assets || []).find(x => x.id === f.assetId);
     this.denetimYaz('ariza', 'Saha: ' + (STATUS_LABEL[yeni] || yeni), (f.no || '') + ' · ' + (f.type || '')
       + ((g.malzeme || []).length && kapanis ? ' · ' + g.malzeme.map(m => m.ad + ' × ' + m.adet).join(', ') : ''), a ? a.code : '');
@@ -13210,7 +13220,9 @@ class Component extends DCLogic {
   }
   bakimPeriyot(t) { return t === 'kuyu' ? 6 : 12; }
   bakimDurum(a) {
-    const p = String(a.d.bakim || '').split('.');
+    // Yeni arayüz 'yyyy-aa-gg', bu program 'gg.aa.yyyy' yazar: ikisi de okunur
+    const ham = String(a.d.bakim || ''), iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(ham);
+    const p = iso ? [iso[3], iso[2], iso[1]] : ham.split('.');
     const per = this.bakimPeriyot(a.type);
     if (p.length !== 3) return { gecikme: null, gun: null, label: 'Bakım kaydı yok', sev: 2, sort: -1 };
     const son = new Date(+p[2], +p[1] - 1, +p[0]);
@@ -13221,10 +13233,32 @@ class Component extends DCLogic {
       gun,
       label: gun < 0 ? `${-gun} gün gecikti` : (gun <= 30 ? `${gun} gün kaldı` : `${gun} gün kaldı`),
       sev: gun < 0 ? 2 : (gun <= 30 ? 1 : 0),
-      son: a.d.bakim, hedef: `${String(hedef.getDate()).padStart(2, '0')}.${String(hedef.getMonth() + 1).padStart(2, '0')}.${hedef.getFullYear()}`,
+      son: p.join('.'), hedef: `${String(hedef.getDate()).padStart(2, '0')}.${String(hedef.getMonth() + 1).padStart(2, '0')}.${hedef.getFullYear()}`,
       sort: gun
     };
   }
+  // Yapılan bakımlar tesisin saha notlarında 'BAKIM gg.aa.yyyy — iş · …' biçiminde durur. Liste her yenilemede
+  // sunucudaki notlardan (ve gönderilmeyi bekleyenlerden) kurulur: bakım hangi cihazda girilirse girilsin
+  // tesisin kartında görünür. kimlik: { tesisDbId: programdaki kayıt kimliği }
+  bakimGecmisi(notlar, bekleyen, kimlik) {
+    const hepsi = [
+      ...(bekleyen || []).map(x => ({ tesis_id: x.dbId, metin: x.metin, yazildi: new Date(x.t || Date.now()).toISOString(), yazan: 'gönderilecek' })),
+      ...(notlar || [])
+    ];
+    const cikti = {};
+    for (const r of hepsi) {
+      const metin = String(r.metin || ''), id = kimlik[r.tesis_id];
+      if (!id || !metin.startsWith('BAKIM ')) continue;
+      const [ilk, ...ek] = metin.slice(6).split(' · ');
+      const [gun, ...is] = ilk.split(' — ');
+      const mal = ek[0] && ek[0].startsWith('Malzeme: ') ? ek.shift().slice(9) : '';
+      (cikti[id] = cikti[id] || []).push({ tarih: gun.trim(), is: is.join(' — '), malzeme: mal, notu: ek.join(' · '), kim: r.yazan || '—', sunucu: true });
+    }
+    const sira = t => String(t).split('.').reverse().join('');
+    for (const id in cikti) cikti[id].sort((a, b) => sira(b.tarih).localeCompare(sira(a.tarih)));
+    return cikti;
+  }
+
   // ── web başvuruları (bildirim.html): vatandaş / muhtar formundan gelenler
   async basvuruYenile() {
     const M = this._sb;
@@ -14940,7 +14974,7 @@ class Component extends DCLogic {
       const v = JSON.parse(JSON.stringify({
         user: s.session.user, assets: varlik,
         faults: (s.faults || []).map(f => ({ ...f, photos: (f.photos || []).filter(x => !x.file), sesler: [] })),
-        notes: s.notes || {}, isEmirleri: s.isEmirleri || [], zaman: s.sonEsitleme
+        notes: s.notes || {}, bakimlar: s.bakimlar || {}, isEmirleri: s.isEmirleri || [], zaman: s.sonEsitleme
       }));
       this._depo.anlikYaz('anlik', v);
     } catch (e) { /* yazılamadı — bir sonraki değişiklikte yeniden denenir */ }
@@ -15012,6 +15046,17 @@ class Component extends DCLogic {
       notes = { ...this.state.notes };
       for (const k in enYeni) notes[k] = enYeni[k].metin;
     }
+    // Bakım geçmişi de aynı notlardan kurulur; sunucuda henüz olmayan tesisin yerel kayıtları korunur
+    let bakimlar = this.state.bakimlar;
+    if (n && n.ok && this.bakimGecmisi) {
+      const kimlik = {};
+      assets.forEach(x => { if (x.dbId != null) kimlik[x.dbId] = x.id; });
+      bakimlar = this.bakimGecmisi(n.data, this.notKuyrukOku(), kimlik);
+      for (const [id, l] of Object.entries(this.state.bakimlar || {})) {
+        const yerelK = l.filter(b => !b.sunucu);
+        if (yerelK.length) bakimlar[id] = [...yerelK, ...(bakimlar[id] || [])];
+      }
+    }
     // Sunucuya henüz ulaşmamış yerel kayıtlar korunur; yoksa yenileme sırasında
     // ekrandan kaybolup sonra geri gelmiş gibi görünüyordu.
     const sunucuKod = new Set(assets.map(x => String(x.code || '').toUpperCase()));
@@ -15020,14 +15065,14 @@ class Component extends DCLogic {
     const birlesik = yerel.length ? [...yerel, ...assets] : assets;
     // Otomatik (30 sn) yenilemede veri değişmediyse ekran yeniden çizilmez, haritaya veri gitmez, cihaz kopyası yazılmaz
     const s0 = this.state;
-    const degismedi = periyodik && s0.sunucu && !yerel.length && this.ayniMi(birlesik, s0.assets) && this.ayniMi(faults, s0.faults) && this.ayniMi(notes, s0.notes);
+    const degismedi = periyodik && s0.sunucu && !yerel.length && this.ayniMi(birlesik, s0.assets) && this.ayniMi(faults, s0.faults) && this.ayniMi(notes, s0.notes) && this.ayniMi(bakimlar, s0.bakimlar);
     if (degismedi) {
       this.hatYenile(); this.ekKoyYenile();
       this.copYenile(); this.isEmriYenile(); this.basvuruYenile(); this.tesisOneriYenile();
       return;
     }
     this.yerelTesisYaz(yerel);
-    this.setState({ assets: birlesik, faults, notes, sunucu: true, sonEsitleme: this.damga() },
+    this.setState({ assets: birlesik, faults, notes, bakimlar, sunucu: true, sonEsitleme: this.damga() },
       () => { this.fotoNiyetGeriYukle(); this.hatYenile(); this.ekKoyYenile(); });
     if (yerel.length) {
       if (!sessiz) this.duyur(yerel.length + ' kayıt henüz sunucuya yazılmadı — bağlantı varken kendiliğinden gönderilir.', 6000);
@@ -15784,7 +15829,7 @@ class Component extends DCLogic {
       const kod = new Set((v.assets || []).map(x => String(x.code || '').toUpperCase()));
       const yerel = this.yerelTesisOku().filter(x => !kod.has(String(x.code || '').toUpperCase()));
       await new Promise(res => this.setState({
-        assets: [...yerel, ...(v.assets || [])], faults, notes: { ...this.state.notes, ...(v.notes || {}) },
+        assets: [...yerel, ...(v.assets || [])], faults, notes: { ...this.state.notes, ...(v.notes || {}) }, bakimlar: { ...this.state.bakimlar, ...(v.bakimlar || {}) },
         isEmirleri: v.isEmirleri || [], sonEsitleme: v.zaman || this.damga()
       }, res));
     }
@@ -18907,7 +18952,7 @@ class Component extends DCLogic {
         faults: (s.faults.filter(f => f.assetId === sel.id).length
           ? s.faults.filter(f => f.assetId === sel.id)
           : []).map(f => ({
-            type: f.type, line: `${f.no} · ${STATUS_LABEL[f.status]} · ${f.priority} · ${f.crew}`,
+            type: f.type, line: `${f.no} · ${STATUS_LABEL[f.status]} · ${f.priority} · ${f.crew}${f.opened ? ' · açıldı ' + f.opened.slice(0, 10) : ''}${f.closed ? ' · kapandı ' + f.closed.slice(0, 10) : ''}`,
             dot: priColor(f.priority), tap: () => this.setState({ panel: 'ariza', faultForm: { ...f } })
           })),
         // Açık arıza özeti: sekmeye girildiğinde ilk görülen şey bu
@@ -20883,7 +20928,7 @@ class Component extends DCLogic {
           note: 'Yap\u0131lan bak\u0131m\u0131 buraya yaz\u0131n: tarih, ne yap\u0131ld\u0131\u011f\u0131, kullan\u0131lan malzeme. Kaydetti\u011finizde tesisin son bak\u0131m tarihi bu tarihe \u00e7ekilir ve Bak\u0131m takvimi yeniden hesaplan\u0131r. Foto\u011fraf\u0131 Foto sekmesinden eklersiniz.',
           liste: liste.map((b, i) => ({
             tarih: b.tarih, kim: b.kim, is: b.is,
-            malzeme: b.malzeme || '\u2014', hasMalzeme: !!b.malzeme,
+            malzeme: b.malzeme || '\u2014', hasMalzeme: !!b.malzeme, silVar: !b.sunucu,
             sil: () => {
               this.setState(st => ({ bakimlar: { ...st.bakimlar, [sel.id]: (st.bakimlar[sel.id] || []).filter((_, k) => k !== i) } }));
               this.duyur(b.tarih + ' tarihli bak\u0131m kayd\u0131 silindi.', 4000);
@@ -20909,8 +20954,9 @@ class Component extends DCLogic {
             if (!g.is.trim()) return this.say('Yap\u0131lan i\u015fi yaz\u0131n.');
             const p = String(g.tarih || '').split('-');
             const trTarih = p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : this.damga().slice(0, 10);
-            const kayit = { tarih: trTarih, kim: me ? me.name : '\u2014', is: g.is.trim(), malzeme: (g.malzeme || '').trim(), notu: (g.notu || '').trim() };
-            const yeni = { ...sel, d: { ...sel.d, bakim: trTarih } };
+            const kayit = { tarih: trTarih, kim: me ? me.name : '\u2014', is: g.is.trim(), malzeme: (g.malzeme || '').trim(), notu: (g.notu || '').trim(), sunucu: !!sel.dbId };
+            // Son bakım tarihi 'bekliyor' işaretlenip kuyruktan gider: çevrimdışıyken de kaybolmaz
+            const yeni = { ...sel, d: { ...sel.d, bakim: trTarih }, ...(sel.dbId ? { sync: sel.sync === 'cakisma' ? 'cakisma' : 'pending' } : {}) };
             this.setState(st => ({
               bakimForm: null,
               bakimlar: { ...st.bakimlar, [sel.id]: [kayit, ...(st.bakimlar[sel.id] || [])] },
@@ -20918,8 +20964,15 @@ class Component extends DCLogic {
             }));
             this.iz(sel.id, 'Bak\u0131m yap\u0131ld\u0131', `${trTarih} \u00b7 ${kayit.is}${kayit.malzeme ? ' \u00b7 ' + kayit.malzeme : ''}`);
             if (sel.dbId && this._sb && this._sb.tokenOku()) {
-              this._sb.tesisKaydet(yeni).then(() => this.veriYenile(true));
-              this._sb.notEkle(sel.dbId, `BAKIM ${trTarih} \u2014 ${kayit.is}${kayit.malzeme ? ' \u00b7 Malzeme: ' + kayit.malzeme : ''}${kayit.notu ? ' \u00b7 ' + kayit.notu : ''}`);
+              const metin = `BAKIM ${trTarih} \u2014 ${kayit.is}${kayit.malzeme ? ' \u00b7 Malzeme: ' + kayit.malzeme : ''}${kayit.notu ? ' \u00b7 ' + kayit.notu : ''}`;
+              const beklet = () => this.notKuyrukYaz([...this.notKuyrukOku(), { dbId: sel.dbId, kod: sel.code, metin, t: Date.now() }]);
+              setTimeout(() => this.kuyrukGonder(true), 0);
+              if (this.state.offline) beklet();
+              else this._sb.notEkle(sel.dbId, metin).then(r => {
+                if (r && r.ok) this.veriYenile(true);
+                else if (r && r.cevrimdisi) beklet();
+                else this.say((r && r.err) || 'Bak\u0131m kayd\u0131 sunucuya yaz\u0131lamad\u0131.', true);
+              });
             }
             this.duyur(`${sel.code} bak\u0131m\u0131 i\u015flendi \u00b7 ${trTarih}. Sonraki bak\u0131m ${this.bakimPeriyot(sel.type)} ay sonra.`, 6000, 'iyi');
           }

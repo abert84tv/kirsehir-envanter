@@ -14,7 +14,7 @@ export interface Tesis {
 export interface Ariza {
   id: string; dbId: number | null; no: string; tesisDbId: number | null; tesisKod: string | null; ilce: string;
   tur: string; grup: string | null; koy: string | null; tesisKoy: string | null;
-  nokta: { lat: number; lon: number } | null; oncelik: Oncelik; durum: ArizaDurum; ekip: string; aciklama: string;
+  nokta: { lat: number; lon: number } | null; noktaDogruluk?: number | null; oncelik: Oncelik; durum: ArizaDurum; ekip: string; aciklama: string;
   malzeme: { ad: string; adet: number; birim?: string }[]; maliyet: number | null;
   acan: string; acildi: string | null; kapatan: string | null; kapandi: string | null; yazilabilir: boolean;
   ek?: { slaGun: number | null; planli: string | null; beklemeNeden: string; anaId: number | null } | null;

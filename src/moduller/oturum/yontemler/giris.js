@@ -53,7 +53,7 @@
       const kod = new Set((v.assets || []).map(x => String(x.code || '').toUpperCase()));
       const yerel = this.yerelTesisOku().filter(x => !kod.has(String(x.code || '').toUpperCase()));
       await new Promise(res => this.setState({
-        assets: [...yerel, ...(v.assets || [])], faults, notes: { ...this.state.notes, ...(v.notes || {}) },
+        assets: [...yerel, ...(v.assets || [])], faults, notes: { ...this.state.notes, ...(v.notes || {}) }, bakimlar: { ...this.state.bakimlar, ...(v.bakimlar || {}) },
         isEmirleri: v.isEmirleri || [], sonEsitleme: v.zaman || this.damga()
       }, res));
     }

@@ -10,6 +10,8 @@ Bu klasördeki dosyalar canlı veritabanına **uygulanmadı** ve sunucuya **yay�
 | `2026-12-24-izleme-eksikler.sql` | Su izleme ayarları (kalite sınırı, klor hedefi, SMS kuralları, uyarı → arıza), tesis tanımı kaydı, abone, sayaç okuma, tarife ve fatura; yetkiler `izleme_yetkisi` ile |
 | `2026-12-24-izleme-eksikler-GERI.sql` | Yukarıdakini geri alır |
 | `mesaj-gonder/index.ts` | Talep sahibine bekleyen bilgi mesajlarını SMS (Netgsm) ya da WhatsApp Business ile gönderen sunucu işlevi |
+| `2026-12-24-numara-3-hane.sql` (+`-GERI`) | Talep/arıza/iş emri numarası yılda 999'u geçince kesiliyordu; yeni arayüzden bağımsız, tek başına uygulanabilir |
+| `2026-12-24-deneme-temizligi.sql` (+`-GERI`) | Canlıda kalan deneme kayıtları (48 kuyu, 4 AG, 6 açık arıza, 1 köy, 17 hesap) — **onaysız çalıştırılmaz** |
 
 Bugün canlıda değişiklik gerekmeden çalışanlar: talep kanal/tip/mesaj izni kaydı (talep listesi JSON), muhtar rehberi (`muhtar` anahtarı zaten var),
 herkese açık bildirim formu (`basvuru_ekle`, `basvuru_durum` zaten var), bilgi mesajı ayarları (`modul.mesaj`).

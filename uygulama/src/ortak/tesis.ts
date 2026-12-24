@@ -1,3 +1,4 @@
+import { isoTarih } from '@/lib/bicim';
 import { onbellekMetin } from './arama';
 import { ALANLAR, TUR, type TesisTuru } from '@/lib/sabitler';
 import type { Tesis } from '@/lib/tipler';
@@ -14,7 +15,7 @@ export function doluluk(t: Tesis) {
 export const tesisAdi = (t: Tesis) => `${TUR[t.tur]?.ad || t.tur} · ${t.koy || t.ilce}`;
 export const turAdi = (t: TesisTuru) => TUR[t]?.ad || t;
 // Son bakım tarihi (alan 'bakim'), yoksa null
-export function sonBakim(t: Tesis): string | null { const b = t.d?.bakim; return typeof b === 'string' && b ? b : null; }
+export function sonBakim(t: Tesis): string | null { return isoTarih(t.d?.bakim); }
 export function csvIndir(ad: string, basliklar: string[], satirlar: (string | number | null | undefined)[][]) {
   const kac = (v: unknown) => { const s = v == null ? '' : String(v); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const metin = '\ufeff' + [basliklar, ...satirlar].map(r => r.map(kac).join(';')).join('\r\n');

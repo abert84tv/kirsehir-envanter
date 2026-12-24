@@ -22,6 +22,12 @@ export function goreli(iso?: string | null): string {
   if (s < 86400 * 365) return f(s / 86400 / 30, 'ay');
   return f(s / 86400 / 365, 'yıl');
 }
+/** Tarih alanını ISO'ya çevirir: eski program 'gg.aa.yyyy' yazar, yeni arayüzün tarih kutusu 'yyyy-aa-gg' */
+export function isoTarih(v: unknown): string | null {
+  const s = String(v ?? '').trim(); const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s : null;
+}
 export const gunFarki = (iso?: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 // Türkçe harf duyarsız arama anahtarı
 export const norm = (s: unknown) => String(s ?? '').toLocaleLowerCase(tr)

@@ -7,7 +7,7 @@ import { Pencere } from '@/ui/katman';
 import { Alan, Dugme, Rozet, Secim, Serit } from '@/ui/temel';
 import { Harita } from '@/ui/harita';
 import { useVeri, useYaz } from '@/data/sorgular';
-import { kaynak } from '@/data/kaynak';
+import { kaynak, hatGuncelle } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { TesisSecici } from '@/ortak/TesisSecici';
 import { HAT_TURU } from '@/lib/sabitler';
@@ -87,7 +87,7 @@ export function ProjeYukle({ kapat, tesis: ilkTesis }: { kapat: () => void; tesi
 
   const yaz = useYaz(async () => {
     const hataL: string[] = []; let tesisSay = 0;
-    const r = await kaynak().hatKaydet(tesis!.dbId!, [...mevcut.map(hattanGirdi), ...eklenecek.map(p => ({ tur: turu(p.grup), noktalar: p.noktalar, aciklama: parcaAciklama(p, tablo?.malzeme || ''), grup: p.grup }))]);
+    const r = await hatGuncelle(tesis!.dbId!, guncel => [...guncel.map(hattanGirdi), ...eklenecek.filter(p => !parcaVarMi(guncel.map(h => h.aciklama), p)).map(p => ({ tur: turu(p.grup), noktalar: p.noktalar, aciklama: parcaAciklama(p, tablo?.malzeme || ''), grup: p.grup }))]);
     if (!r.ok) return r;
     const sanal = [...TT];
     for (const b of yeniTesis) {

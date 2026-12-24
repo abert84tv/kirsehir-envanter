@@ -3,7 +3,7 @@
 // sekme görünürken 2 dk'da bir ve pencereye dönünce yenilenir; ekranlar yalnız kendi verisini ister.
 import { QueryClient, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import { kuyrugaEkle, kuyrukDinle, kuyrukOku, type KuyrukIs } from './kuyruk';
+import { kuyrugaEkle, kuyrukDinle, kuyrukOku, sirada, type KuyrukIs, type KuyrukKayit } from './kuyruk';
 import { yazmaAcik } from '@/lib/kip';
 import { get, set, keys, del } from 'idb-keyval';
 import { kaynak, type VeriKaynagi } from './kaynak';
@@ -40,6 +40,15 @@ export async function onbellekTemizle(kip?: string) {
   istemci.clear();
 }
 
+// Cihazdaki canlı kopya kimin oturumuyla alındıysa yalnız ona gösterilir.
+const SAHIP_KEY = 'ks2-onbellek-sahibi';
+export async function onbellekSahibi(kullaniciAd: string) {
+  let eski: string | null = null;
+  try { eski = localStorage.getItem(SAHIP_KEY); } catch { /* yok */ }
+  if (eski !== kullaniciAd) await onbellekTemizle('canli');
+  try { localStorage.setItem(SAHIP_KEY, kullaniciAd); } catch { /* yok */ }
+}
+
 type Liste = { [K in keyof VeriKaynagi]: VeriKaynagi[K] extends () => Promise<Sonuc<unknown>> ? K : never }[keyof VeriKaynagi];
 export function useVeri<K extends Liste>(ad: K, secenek: { enabled?: boolean } = {}) {
   type T = VeriKaynagi[K] extends () => Promise<Sonuc<infer U>> ? U : never;
@@ -67,16 +76,17 @@ export function useArizaFotolar(arizaDbId: number | null | undefined) {
   });
 }
 // Yazma: hata olursa ekranda "yazıldı" DENMEZ; çağıran sonuç nesnesine göre bildirir.
-export interface KuyrukTarifi { is: KuyrukIs; aciklama: string; iyimser?: (qc: QueryClient) => void }
+export interface KuyrukTarifi { is: KuyrukIs; aciklama: string; iyimser?: (qc: QueryClient, kayit: KuyrukKayit) => void }
 export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[], kuyruk?: (a: A) => KuyrukTarifi) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: A): Promise<unknown> => {
+      const kuyrukAcik = !!kuyruk && kipOku() === 'canli' && yazmaAcik();
+      const sirala = () => { const k = kuyruk!(a); k.iyimser?.(qc, kuyrugaEkle(k.is, k.aciklama)); return { kuyrukta: true }; };
+      // Kaydın gönderilmemiş bir hâli sıradaysa bu değişiklik de arkasına girer (sunucuda ikinci kayıt açılmasın)
+      if (kuyrukAcik && sirada(kuyruk!(a).is)) return sirala();
       const r = await fn(a);
-      if (!r.ok && r.cevrimdisi && kuyruk && kipOku() === 'canli' && yazmaAcik()) {
-        const k = kuyruk(a); kuyrugaEkle(k.is, k.aciklama); k.iyimser?.(qc);
-        return { kuyrukta: true };
-      }
+      if (!r.ok && r.cevrimdisi && kuyrukAcik) return sirala();
       if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt);
       return r.data;
     },

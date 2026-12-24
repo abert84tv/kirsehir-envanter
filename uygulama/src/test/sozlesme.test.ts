@@ -21,7 +21,9 @@ const IMZA: Record<string, string> = {
   is_emri_kaydet: 'p_token,p_id,p_no,p_talep_id,p_ariza_id,p_tesis_id,p_tur,p_alt_sistem,p_oncelik,p_aciklama,p_ekip,p_araclar,p_durum,p_planlanan_malzeme,p_surum',
   telemetri_kural_kaydet: 'p_token,p_id,p_cihaz_id,p_kanal,p_op,p_esik,p_onem,p_aciklama,p_aktif', telemetri_kural_listesi: 'p_token', telemetri_kural_sil: 'p_token,p_id',
   yetki_kaydet: 'p_token,p_id,p_sayfa_yetki,p_yetki_istisna', yetki_listesi: 'p_token', veri_hepsi: 'p_token', veri_hepsi_surumlu: 'p_token', veri_yaz_surumlu: 'p_token,p_anahtar,p_veri,p_surum',
-  basvuru_ekle: 'p_ad,p_tel,p_sifat,p_ilce,p_koy,p_konu,p_aciklama,p_lat,p_lon,p_kvkk,p_bal', basvuru_durum: 'p_takip', basvuru_guncelle: 'p_token,p_id,p_durum,p_sonuc,p_talep_no'
+  basvuru_ekle: 'p_ad,p_tel,p_sifat,p_ilce,p_koy,p_konu,p_aciklama,p_lat,p_lon,p_kvkk,p_bal', basvuru_durum: 'p_takip', basvuru_guncelle: 'p_token,p_id,p_durum,p_sonuc,p_talep_no',
+  // sunucu-hazirlik/2026-12-24-muhtar-ve-mesaj.sql ile gelecek; muhtar rolü de o dosyayla açılır (henüz uygulanmadı)
+  muhtar_talepleri: 'p_token', muhtar_talep_ekle: 'p_token,p_konu,p_aciklama,p_oncelik,p_tip'
 };
 const ENUM = { ariza_durum: 'acik,atandi,sahada,cozuldu,bilgi,bekleme,yonlendirildi,kontrol,yeniden,iptal,mudur_onayi', ariza_oncelik: 'Acil,Yüksek,Normal,Düşük', rol: 'yonetici,mudur,muhendis,sef,personel,operator,izleyici', tesis_durum: 'aktif,ariza,pasif', tesis_turu: 'kuyu,depo,ag,ges,baca,vana' };
 const AMBAR_ANAHTAR = ['id', 'tur', 'malzeme', 'adet', 'birim', 'ambar', 'ekip', 'not', 'assetId'];

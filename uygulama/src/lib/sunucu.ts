@@ -1,7 +1,7 @@
 // Sunucu katmanı — eski programın supabase-baglanti.js'iyle aynı RPC'leri çağırır (veritabanı değişmez).
 // Fark: her çağrıda zaman aşımı var, ağ hatası ile sunucu hatası ayrılır, salt okunur kip yazmayı sunucuya göndermeden durdurur.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Ariza, Basvuru, CopOge, Denetim, Deneme, Foto, Hat, IsEmri, KurumVeri, Kullanici, SahaNotu, Sonuc, TelemetriAlarm, TelemetriCihaz, Tesis } from './tipler';
+import type { Ariza, Basvuru, CopOge, Denetim, Deneme, Foto, Hat, IsEmri, KurumVeri, Kullanici, SahaNotu, Sonuc, Talep, TelemetriAlarm, TelemetriCihaz, Tesis } from './tipler';
 import type { ArizaDurum, Oncelik, Rol, TesisDurum, TesisTuru } from './sabitler';
 import { yazmaAcik } from './kip';
 
@@ -59,7 +59,9 @@ export function tesisSuret(r: Satir): Tesis {
   const v = r.veri || {};
   return {
     id: 't' + r.id, dbId: r.id, surum: r.surum ?? null, tur: r.tur as TesisTuru, kod: r.kod, durum: (r.durum || 'aktif') as TesisDurum,
-    ilce: r.ilce || '', koy: r.koy || '', lat: r.lat, lon: r.lon, konumYaklasik: !!r.konum_yaklasik, kaynak: r.kaynak || '',
+    ilce: r.ilce || '', koy: r.koy || '', lat: r.lat, lon: r.lon,
+    // tesis_kaydet bu iki bilgi için parametre almıyor; kaydın d alanında "_" ile başlayan adlarla saklanır
+    konumYaklasik: v.d?._konumYaklasik != null ? String(v.d._konumYaklasik) === 'true' : !!r.konum_yaklasik, kaynak: v.d?._kaynak || r.kaynak || '',
     yil: r.yapim_yili ? String(r.yapim_yili) : '', barkod: r.barkod || '', foto: v.photos || 0, d: v.d || {},
     yazilabilir: r.yazilabilir !== false, olusturan: r.olusturan, olusturuldu: r.olusturuldu, guncelleyen: r.guncelleyen, guncellendi: r.guncellendi
   };
@@ -161,12 +163,17 @@ export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
   } };
 }
 
+// Muhtar hesabı kurum verisini okuyamaz; yalnız kendi taleplerini bu iki işlevle görür ve açar.
+export const muhtarTalepleri = () => cagir<Talep[]>('muhtar_talepleri', tk());
+export const muhtarTalepEkle = (g: { konu: string; aciklama: string; oncelik: string; tip: string }) =>
+  yaz<Talep>('muhtar_talep_ekle', { ...tk(), p_konu: g.konu, p_aciklama: g.aciklama, p_oncelik: g.oncelik, p_tip: g.tip });
+
 // ── yazanlar (hepsi yaz() kapısından geçer)
 export function tesisKaydet(a: Tesis) {
   return yaz<number>('tesis_kaydet', {
     ...tk(), p_id: a.dbId, p_kod: a.kod, p_tur: a.tur, p_durum: a.durum, p_ilce: a.ilce, p_koy: a.koy || null,
     p_lat: a.lat, p_lon: a.lon, p_yapim_yili: a.yil ? parseInt(a.yil, 10) || null : null, p_barkod: a.barkod || null, p_direk_barkod: null,
-    p_veri: { d: a.d || {}, photos: a.foto || 0 }, p_surum: a.surum
+    p_veri: { d: { ...(a.d || {}), _konumYaklasik: !!a.konumYaklasik, ...(a.kaynak && a.kaynak !== 'Program girişi' ? { _kaynak: a.kaynak } : {}) }, photos: a.foto || 0 }, p_surum: a.surum
   });
 }
 export function arizaKaydet(f: Ariza) {

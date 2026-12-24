@@ -5,7 +5,8 @@ import * as S from '@/lib/sunucu';
 import { kipOku, kipYaz, type Kip } from '@/lib/kip';
 import type { Kullanici } from '@/lib/tipler';
 import { ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
-import { istemci, onbellekTemizle, onbellekYukle } from './sorgular';
+import { istemci, onbellekSahibi, onbellekTemizle, onbellekYukle } from './sorgular';
+import { kuyrukSahibiAyarla } from './kuyruk';
 import { denemeTemizle } from './kaynak';
 
 const PROFIL_KEY = 'ks2-profil'; // yalnız ad/rol — internetsiz açılış için; şifre YOK
@@ -32,6 +33,8 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   const [kullanici, setKullanici] = useState<Kullanici | null>(null);
   const [kip, setKip] = useState<Kip>(kipOku());
   const [cevrimdisiAcildi, setCevrimdisi] = useState(false);
+  // Bekleyen kayıtlar kişiye özel (bkz. kuyruk.ts)
+  kuyrukSahibiAyarla(kullanici?.kullaniciAd);
   const sonKullanici = (() => { try { return localStorage.getItem(KULLANICI_KEY) || ''; } catch { return ''; } })();
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       if (!S.tokenOku()) { if (!iptal) setDurum('giris'); return; }
       const r = await Promise.race([S.oturumAc(), new Promise<{ ok: false; cevrimdisi: true; err: string }>(res => setTimeout(() => res({ ok: false, cevrimdisi: true, err: '' }), 7000))]);
       if (iptal) return;
-      if (r.ok) { setKullanici(r.data); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); setDurum('acik'); return; }
+      if (r.ok) { await onbellekSahibi(r.data.kullaniciAd); setKullanici(r.data); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); setDurum('acik'); return; }
       if (r.cevrimdisi) {
         try { const p = JSON.parse(localStorage.getItem(PROFIL_KEY) || 'null'); if (p) { setKullanici(p); setCevrimdisi(true); setDurum('acik'); return; } } catch { /* bozuk */ }
       }
@@ -62,6 +65,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     if (r.data.ilkGiris) { bekleyenRef.current = { k: r.data, hatirla }; return 'ILK_GIRIS'; }
     try { hatirla ? localStorage.setItem(KULLANICI_KEY, r.data.kullaniciAd) : localStorage.removeItem(KULLANICI_KEY); localStorage.setItem(PROFIL_KEY, JSON.stringify(r.data)); } catch { /* yok */ }
     kipYaz('canli'); setKip('canli');
+    await onbellekSahibi(r.data.kullaniciAd);
     setKullanici(r.data); setCevrimdisi(false); setDurum('acik');
     return null;
   }, []);
@@ -74,7 +78,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     if (!r.ok) return r.salt ? 'Bu önizleme salt okunur; ilk şifrenizi eski ekrandan belirleyin.' : r.err;
     const k = { ...b.k, ilkGiris: false };
     try { b.hatirla ? localStorage.setItem(KULLANICI_KEY, k.kullaniciAd) : localStorage.removeItem(KULLANICI_KEY); localStorage.setItem(PROFIL_KEY, JSON.stringify(k)); } catch { /* yok */ }
-    kipYaz('canli'); setKip('canli'); setKullanici(k); setCevrimdisi(false); setDurum('acik'); bekleyenRef.current = null;
+    kipYaz('canli'); setKip('canli'); await onbellekSahibi(k.kullaniciAd); setKullanici(k); setCevrimdisi(false); setDurum('acik'); bekleyenRef.current = null;
     return null;
   }, []);
   const denemeyeGir = useCallback(async (rol: Rol = 'mudur') => {

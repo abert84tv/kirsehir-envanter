@@ -15,6 +15,15 @@ import { enYakinKoy, koyIndeksiYukle } from '@/ortak/koyAra';
 
 const bosTesis = (tur: TesisTuru): Tesis => ({ id: 'yeni', dbId: null, surum: null, tur, kod: '', durum: 'aktif', ilce: 'Merkez', koy: '', lat: null, lon: null, konumYaklasik: false, kaynak: 'Program girişi', yil: '', barkod: '', foto: 0, d: {}, yazilabilir: true });
 
+// Yazılan metin ayrı tutulur: sayıya her tuşta çevrilirse "39." yazılırken nokta kaybolur.
+const sayiya = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
+function DereceGiris({ id, deger, degis }: { id: string; deger: number | null; degis: (v: number | null) => void }) {
+  const [metin, setMetin] = useState(() => String(deger ?? ''));
+  // Değer başka yerden değiştiyse (cihaz konumu, koordinat dönüşümü) kutu ona uyar
+  useEffect(() => { setMetin(m => (Object.is(sayiya(m), deger) ? m : deger == null || Number.isNaN(deger) ? '' : String(deger))); }, [deger]);
+  return <Giris id={id} inputMode="decimal" value={metin} onChange={e => { setMetin(e.target.value); degis(sayiya(e.target.value)); }} />;
+}
+
 export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu', konum }: { acik: boolean; kapat: () => void; tesis?: Tesis | null; varsayilanTur?: TesisTuru; /** Haritadan eklerken: dokunulan nokta, bulunduğu yer ya da girilen koordinat */ konum?: { lat: number; lon: number; yaklasik?: boolean; kaynak?: string } | null }) {
   const [t, setT] = useState<Tesis>(() => tesis || bosTesis(varsayilanTur));
   const [acikGrup, setAcikGrup] = useState<Record<string, boolean>>({});
@@ -58,6 +67,7 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu', konum }
   const kaydet = async () => {
     if (!t.ilce) return setHata('İlçe seçin.');
     if (!t.koy.trim()) return setHata('Köy ya da yerleşim adını yazın.');
+    if (Number.isNaN(t.lat) || Number.isNaN(t.lon)) return setHata('Enlem/boylam sayı olmalı (ör. 39.1458).');
     if (t.lat != null && (t.lat < 38.5 || t.lat > 40 || (t.lon ?? 0) < 33 || (t.lon ?? 0) > 35.2)) return setHata('Konum Kırşehir sınırlarının dışında görünüyor. Enlem/boylamı kontrol edin.');
     setHata('');
     const kayit = yeni && !t.kod ? { ...t, kod: onerilenKod, koy: t.koy.trim() } : t;
@@ -89,8 +99,8 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu', konum }
             </>}
           </div>
           <div className="alan-izgara" style={{ marginTop: 'var(--s-3)' }}>
-            <Alan etiket="Enlem">{id => <Giris id={id} inputMode="decimal" value={t.lat ?? ''} onChange={e => setT(x => ({ ...x, lat: e.target.value === '' ? null : +e.target.value.replace(',', '.') }))} />}</Alan>
-            <Alan etiket="Boylam">{id => <Giris id={id} inputMode="decimal" value={t.lon ?? ''} onChange={e => setT(x => ({ ...x, lon: e.target.value === '' ? null : +e.target.value.replace(',', '.') }))} />}</Alan>
+            <Alan etiket="Enlem">{id => <DereceGiris id={id} deger={t.lat} degis={lat => setT(x => ({ ...x, lat, konumYaklasik: false }))} />}</Alan>
+            <Alan etiket="Boylam">{id => <DereceGiris id={id} deger={t.lon} degis={lon => setT(x => ({ ...x, lon, konumYaklasik: false }))} />}</Alan>
             <div style={{ display: 'flex', alignItems: 'flex-end' }}><Dugme ikon={<LocateFixed />} onClick={konumAl} yukleniyor={konumBekle} tam>Bulunduğum yeri al</Dugme></div>
           </div>
           {koySecimi && <p className="alan__ipucu" style={{ marginTop: 'var(--s-2)' }}>En yakın yerleşim: <b>{koySecimi}</b>. Köy ve ilçe buna göre yazıldı; farklıysa yukarıdan değiştirin.</p>}

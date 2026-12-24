@@ -32,3 +32,5 @@ export const karsilastir = (a: unknown, b: unknown) => {
 };
 export const basHarfler = (ad: string) => ad.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]?.toLocaleUpperCase(tr)).join('');
 export const koordinat = (lat?: number | null, lon?: number | null) => (lat == null || lon == null ? '—' : `${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+/** Haritanın balonu ve yazdırma penceresi HTML yorumlar: kayıttan gelen metin önce buradan geçer */
+export const kacis = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

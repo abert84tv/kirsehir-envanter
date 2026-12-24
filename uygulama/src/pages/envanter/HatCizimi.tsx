@@ -5,7 +5,8 @@ import { Route, Undo2, Trash2, Satellite, Map as MapIcon } from 'lucide-react';
 import { Pencere, useOnay } from '@/ui/katman';
 import { Alan, Bolumlu, Dugme, Giris, IkonDugme, Secim, Serit } from '@/ui/temel';
 import { useVeri, useYaz } from '@/data/sorgular';
-import { kaynak } from '@/data/kaynak';
+import { hatGuncelle } from '@/data/kaynak';
+import { kacis } from '@/lib/bicim';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { HAT_TURU, TUR } from '@/lib/sabitler';
 import { HAT_MALZEME, hatAciklama, hatKontrol, hattanGirdi, uzunluk, uzunlukYaz, hatGorunumleri, grupRenk, sonrakiGrup } from '@/ortak/hat';
@@ -36,7 +37,7 @@ export function HatCizimi({ tesis, kapat }: { tesis: Tesis; kapat: () => void })
   const zeminK = useRef<L.TileLayer | null>(null);
   const kb = useKayitBildir();
   const onay = useOnay();
-  const yaz = useYaz((l: HatGirdi[]) => kaynak().hatKaydet(tesis.dbId!, l), ['hatlar']);
+  const yaz = useYaz((f: (mevcut: Hat[]) => HatGirdi[] | string) => hatGuncelle(tesis.dbId!, f), ['hatlar']);
 
   useEffect(() => {
     if (!kap.current) return;
@@ -51,8 +52,8 @@ export function HatCizimi({ tesis, kapat }: { tesis: Tesis; kapat: () => void })
   useEffect(() => { const m = harita.current; if (!m) return; zeminK.current?.remove(); zeminK.current = L.tileLayer(ZEMIN[zemin], { maxZoom: 20, maxNativeZoom: zemin === 'uydu' ? 18 : 19, attribution: zemin === 'uydu' ? 'Görüntü © Esri' : '© OpenStreetMap' }).addTo(m); }, [zemin]);
   useEffect(() => {
     const k = katman.current; if (!k) return; k.clearLayers();
-    for (const h of mevcut) if (h.noktalar.length > 1) { const g = gor.get(h.id); L.polyline(h.noktalar, { color: g?.renk || HAT_TURU[h.tur]?.renk || '#64748b', weight: 4, opacity: .9 }).bindTooltip(`${g?.ad || HAT_TURU[h.tur]?.ad || h.tur} · ${uzunlukYaz(uzunluk(h.noktalar))}`).addTo(k); }
-    if (tesis.lat != null) L.circleMarker([tesis.lat, tesis.lon!], { radius: 8, color: '#fff', weight: 2, fillColor: '#1366d6', fillOpacity: 1 }).bindTooltip(tesis.kod).addTo(k);
+    for (const h of mevcut) if (h.noktalar.length > 1) { const g = gor.get(h.id); L.polyline(h.noktalar, { color: g?.renk || HAT_TURU[h.tur]?.renk || '#64748b', weight: 4, opacity: .9 }).bindTooltip(kacis(`${g?.ad || HAT_TURU[h.tur]?.ad || h.tur} · ${uzunlukYaz(uzunluk(h.noktalar))}`)).addTo(k); }
+    if (tesis.lat != null) L.circleMarker([tesis.lat, tesis.lon!], { radius: 8, color: '#fff', weight: 2, fillColor: '#1366d6', fillOpacity: 1 }).bindTooltip(kacis(tesis.kod)).addTo(k);
     if (noktalar.length) {
       L.polyline(noktalar, { color: cizRenk, weight: 5, dashArray: '8 6' }).addTo(k);
       noktalar.forEach((p, i) => L.circleMarker(p, { radius: i === noktalar.length - 1 ? 7 : 5, color: '#fff', weight: 2, fillColor: cizRenk, fillOpacity: 1 }).addTo(k));
@@ -60,15 +61,15 @@ export function HatCizimi({ tesis, kapat }: { tesis: Tesis; kapat: () => void })
   }, [mevcut, noktalar, cizRenk, gor, tesis]);
 
   // Kayıtta numaralar sabitlensin: grubu boş olan hatlar ekrandaki adlarıyla (Hat 1, Hat 2) saklanır, silince renkler kaymaz
-  const girdi = (h: Hat): HatGirdi => { const ad = gor.get(h.id)?.ad; return { ...hattanGirdi(h), grup: h.grup || (ad && /^Hat \d+$/.test(ad) ? ad : null) }; };
+  const girdiler = (l: Hat[]): HatGirdi[] => { const g = hatGorunumleri(l); return l.map(h => { const ad = g.get(h.id)?.ad; return { ...hattanGirdi(h), grup: h.grup || (ad && /^Hat \d+$/.test(ad) ? ad : null) }; }); };
   const kaydet = async () => {
     const h = hatKontrol(noktalar, cap); if (h) return setHata(h);
     const yeni: HatGirdi = { tur, noktalar, aciklama: hatAciklama(cap, malz, not), grup: grupAd.slice(0, 30) };
-    try { await yaz.mutateAsync([...mevcut.map(girdi), yeni]); kb.basari(`${grupAd} · ${HAT_TURU[tur].ad} kaydedildi (${uzunlukYaz(uzunluk(noktalar))}).`); setNoktalar([]); setNot(''); setGrup(''); } catch (e) { kb.hata(e); }
+    try { await yaz.mutateAsync(guncel => [...girdiler(guncel), yeni]); kb.basari(`${grupAd} · ${HAT_TURU[tur].ad} kaydedildi (${uzunlukYaz(uzunluk(noktalar))}).`); setNoktalar([]); setNot(''); setGrup(''); } catch (e) { kb.hata(e); }
   };
   const sil = async (h: Hat) => {
     if (!(await onay({ baslik: 'Hat silinsin mi?', metin: `${HAT_TURU[h.tur]?.ad || h.tur} · ${uzunlukYaz(uzunluk(h.noktalar))} haritadan kaldırılır.`, evet: 'Hattı sil', tehlike: true }))) return;
-    try { await yaz.mutateAsync(mevcut.filter(x => x.id !== h.id).map(girdi)); kb.basari('Hat silindi.'); } catch (e) { kb.hata(e); }
+    try { await yaz.mutateAsync(guncel => (guncel.some(x => x.id === h.id) ? girdiler(guncel).filter((_, i) => guncel[i].id !== h.id) : 'Hat listesi bu arada değişmiş; pencereyi kapatıp yeniden açın.')); kb.basari('Hat silindi.'); } catch (e) { kb.hata(e); }
   };
   const boy = uzunluk(noktalar);
   return (

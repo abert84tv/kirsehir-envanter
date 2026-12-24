@@ -4,7 +4,7 @@ import type { Ariza, Basvuru, CopOge, Deneme, Denetim, Foto, Hat, IsEmri, KurumV
 import { kipOku } from '@/lib/kip';
 import type { DenemeVerisi } from './deneme-verisi';
 import { hareketUygula, type AmbarIslem } from '@/ortak/ambar';
-import { talepKaydi, talepMesajiEkle, type MesajAyar, type TalepFormu } from '@/ortak/talep';
+import { talepKaydi, talepMesajiEkle, mesajAyarOku, type MesajAyar, type TalepFormu } from '@/ortak/talep';
 
 export interface VeriKaynagi {
   tesisler(): Promise<Sonuc<Tesis[]>>;
@@ -34,6 +34,8 @@ export interface VeriKaynagi {
   /** ekip/personel listesini değiştirir; f hata metni döndürürse hiçbir şey yazılmaz */
   ambarHareket(islemler: AmbarIslem[]): Promise<Sonuc<unknown>>;
   talepEkle(g: TalepFormu, alan: string, ayar?: MesajAyar): Promise<Sonuc<Talep>>;
+  muhtarTalepleri(): Promise<Sonuc<Talep[]>>;
+  muhtarTalepEkle(g: TalepFormu, alan: string): Promise<Sonuc<Talep>>;
   basvuruEkle(b: S.BasvuruGirdi): Promise<Sonuc<string>>;
   basvuruDurum(takip: string): Promise<Sonuc<{ takip: string; durum: string; konu: string; koy: string; olusma: string; guncelleme: string | null; sonuc: string | null }[]>>;
   basvuruGuncelle(id: number, durum: string, sonuc: string, talepNo: string): Promise<Sonuc<unknown>>;
@@ -57,7 +59,9 @@ export const canliKaynak: VeriKaynagi = {
   basvurular: S.basvuruListesi, telemetriCihaz: S.telemetriCihazListesi, telemetriAlarm: () => S.telemetriAlarmListesi(30),
   fotolar: S.fotoListesi, arizaFotolar: S.arizaFotoListesi, arizaEkKaydet: (id, ek) => S.arizaEkKaydet(id, ek), tesisKaydet: S.tesisKaydet,
   async arizaKaydet(a) {
-    if (!a.dbId && !a.no) { const n = await S.numaraAl('ariza'); if (!n.ok) return n; a = { ...a, no: String(n.data) }; }
+    // Numara nesnenin üstünde kalır: bağlantı tam gönderirken koparsa sonraki deneme aynı numarayla gider
+    // (sunucu ikinci kaydı numara tekrarı diye reddeder, iki arıza açılmaz)
+    if (!a.dbId && !a.no) { const n = await S.numaraAl('ariza'); if (!n.ok) return n; a.no = String(n.data); }
     const r = await S.arizaKaydet(a);
     // Numara çağırana döner (talepten açılan arızada talebe yazılır; kapanınca talep de kapanır)
     return r.ok ? { ok: true, data: { id: r.data, no: a.no } } : r;
@@ -67,6 +71,8 @@ export const canliKaynak: VeriKaynagi = {
   ambarHareket: i => S.ambarHareket(i),
   basvuruEkle: S.basvuruEkle, basvuruDurum: S.basvuruDurum, basvuruGuncelle: S.basvuruGuncelle,
   fotoYukle: (d, t, a, arizaDbId) => S.fotoYukle(d, t.dbId, t.kod, a, arizaDbId),
+  muhtarTalepleri: S.muhtarTalepleri,
+  muhtarTalepEkle: g => S.muhtarTalepEkle(g),
   async talepEkle(g, alan, ayar) {
     // Numara ancak kayıt kesinleşince sunucudan alınır (hatalı denemede numara yanmasın)
     const n = await S.numaraAl('talep');
@@ -178,6 +184,13 @@ export const denemeKaynak: VeriKaynagi = {
     v.denetim.unshift({ id: Date.now(), olusma: new Date().toISOString(), kim: 'Deneme kullanıcısı', sinif: 'ambar', ne: 'Ambar hareketi', detay: islemler.map(i => `${i.malzeme} × ${i.adet}`).join(', '), kapsam: islemler[0]?.ambar || islemler[0]?.ekip || '', nereden: 'Yeni arayüz' } as never);
     sakla(); return { ok: true, data: null };
   },
+  async muhtarTalepleri() {
+    const r = await ok(v => v.kurum.talep.filter(t => t.sifat === 'muhtar' && t.koy === 'Eşrefli'));
+    if (!r.ok) return r;
+    const arizalar = (await veri()).arizalar;
+    return { ok: true, data: r.data.map(t => { const f = t.arizaNo ? arizalar.find(x => x.no === t.arizaNo) : null; return f ? { ...t, arizaDurum: f.durum, arizaEkip: f.ekip } : t; }) };
+  },
+  async muhtarTalepEkle(g, alan) { const v = await veri(); return this.talepEkle(g, alan, mesajAyarOku(v.kurum.modul as Record<string, unknown> | undefined)); },
   async talepEkle(g, alan, ayar) {
     await bekle(350); const v = await veri();
     const y = new Date().getFullYear(); const n = v.kurum.talep.filter(t => String(t.no).includes(`-${y}-`)).length + 1;
@@ -248,3 +261,12 @@ export const denemeKaynak: VeriKaynagi = {
 };
 
 export const kaynak = (): VeriKaynagi => (kipOku() === 'deneme' ? denemeKaynak : canliKaynak);
+
+// Hat yazmak o tesisin bütün hatlarını baştan yazar. Bu yüzden liste her kayıttan hemen önce sunucudan okunur:
+// okunamazsa hiçbir şey yazılmaz (eski ya da boş listeyle var olan hatlar silinmesin).
+export async function hatGuncelle(tesisDbId: number, f: (mevcut: Hat[]) => S.HatGirdi[] | string): Promise<Sonuc<unknown>> {
+  const r = await kaynak().hatlar();
+  if (!r.ok) return r;
+  const yeni = f(r.data.filter(h => h.tesisDbId === tesisDbId));
+  return typeof yeni === 'string' ? { ok: false, err: yeni } : kaynak().hatKaydet(tesisDbId, yeni);
+}

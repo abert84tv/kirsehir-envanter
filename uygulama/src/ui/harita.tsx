@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { Tesis, Ariza, Hat } from '@/lib/tipler';
 import { HAT_TURU, TUR, KAPALI_DURUM, type TesisTuru } from '@/lib/sabitler';
+import { kacis } from '@/lib/bicim';
 import { useTema } from '@/layout/tema';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -46,7 +47,6 @@ const ZEMIN: Record<Zemin, { url: string; atif: string; max: number }> = {
   uydu: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', atif: 'Görüntü © Esri', max: 18 }
 };
 export const EN_YAKIN = 20;
-const kacis = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;

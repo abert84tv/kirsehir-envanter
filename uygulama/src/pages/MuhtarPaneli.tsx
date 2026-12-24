@@ -8,38 +8,36 @@ import { useVeri, useYaz } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
 import { kaynak } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
-import { bosTalep, mesajAyarOku, MESAJ_TUR_AD } from '@/ortak/talep';
+import { bosTalep, MESAJ_TUR_AD } from '@/ortak/talep';
 import { ONCELIK, TALEP_KONU, MESAJ_KANAL, type Oncelik } from '@/lib/sabitler';
 import { goreli, tarih } from '@/lib/bicim';
-import type { Ariza, Talep } from '@/lib/tipler';
+import type { Talep } from '@/lib/tipler';
 
 const ASAMALAR = ['Alındı', 'İnceleniyor', 'Ekip görevlendirildi', 'Ekip sahada', 'Tamamlandı'];
-function asamaNo(t: Talep, f?: Ariza | null) {
-  if (t.durum === 'cozuldu' || f?.durum === 'cozuldu') return 4;
-  if (f && ['sahada', 'kontrol', 'mudur_onayi'].includes(f.durum)) return 3;
-  if (t.durum === 'arizaya' || f) return 2;
+function asamaNo(t: Talep) {
+  if (t.durum === 'cozuldu' || t.arizaDurum === 'cozuldu') return 4;
+  if (t.arizaDurum && ['sahada', 'kontrol', 'mudur_onayi'].includes(t.arizaDurum)) return 3;
+  if (t.durum === 'arizaya' || t.arizaDurum) return 2;
   if (t.durum === 'incelemede') return 1;
   return 0;
 }
 export default function MuhtarPaneli() {
   const { kullanici } = useOturum();
-  const kurum = useVeri('kurum');
-  const ariza = useVeri('arizalar');
+  const talepler = useVeri('muhtarTalepleri');
   const [koy, ilce] = (kullanici?.bolge || '').split('/').map(x => x.trim());
   const [yeni, setYeni] = useState(false);
-  const benim = useMemo(() => (kurum.data?.talep || []).filter(t => (t.koy === koy && (t.sifat === 'muhtar' || t.alan === kullanici?.ad)) || t.alan === kullanici?.ad)
-    .sort((a, b) => String(b.acilis || b.tarih).localeCompare(String(a.acilis || a.tarih))), [kurum.data, koy, kullanici]);
+  const benim = useMemo(() => [...(talepler.data || [])].sort((a, b) => String(b.acilis || b.tarih).localeCompare(String(a.acilis || a.tarih))), [talepler.data]);
   return (
     <Sayfa baslik="Taleplerim" altBaslik={`${koy || ''}${ilce ? ` · ${ilce}` : ''} muhtarlığı · ${kullanici?.ad || ''}`} dolgulu
       eylem={<Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni talep</Dugme>}>
       <div className="muhtar-panel">
         <Serit ton="bilgi">Köyünüzle ilgili arıza ya da isteği buradan bildirin. Talep alınınca, ekip işe başlayınca ve iş bitince telefonunuza bilgi gelir.</Serit>
-        {kurum.isLoading ? <ListeIskeleti /> : benim.length ? benim.map(t => {
-          const f = t.arizaNo ? (ariza.data || []).find(x => x.no === t.arizaNo) : null; const n = asamaNo(t, f);
+        {talepler.isError ? <Serit ton="tehlike">Talepleriniz okunamadı: {talepler.error.message}</Serit> : talepler.isLoading ? <ListeIskeleti /> : benim.length ? benim.map(t => {
+          const n = asamaNo(t);
           return (
             <article key={t.id} className="kart muhtar-talep">
               <header><b>{t.konu}</b><Rozet ton={n === 4 ? 'ok' : t.durum === 'red' ? 'notr' : n >= 2 ? 'vurgu' : 'uyari'}>{t.durum === 'red' ? 'Karşılanamıyor' : ASAMALAR[n]}</Rozet></header>
-              <small>{t.no} · {goreli(t.acilis || t.tarih)}{f?.ekip && f.ekip !== 'Atanmadı' ? ` · ${f.ekip}` : ''}</small>
+              <small>{t.no} · {goreli(t.acilis || t.tarih)}{t.arizaEkip && t.arizaEkip !== 'Atanmadı' ? ` · ${t.arizaEkip}` : ''}</small>
               <p>{t.aciklama}</p>
               {t.durum !== 'red' && <ol className="muhtar-asama" aria-label="Aşama">{ASAMALAR.map((a, i) => <li key={a} data-durum={i < n ? 'bitti' : i === n ? 'simdi' : 'bekliyor'}>{a}</li>)}</ol>}
               {t.sonuc && <Serit ton="ok">{t.sonuc}</Serit>}
@@ -55,12 +53,10 @@ export default function MuhtarPaneli() {
 
 function MuhtarTalepPenceresi({ kapat, koy, ilce }: { kapat: () => void; koy: string; ilce: string }) {
   const { kullanici } = useOturum();
-  const kurum = useVeri('kurum');
   const kb = useKayitBildir();
   const [konu, setKonu] = useState(TALEP_KONU[0]); const [aciklama, setAciklama] = useState(''); const [oncelik, setOncelik] = useState<Oncelik>('Normal');
   const [hata, setHata] = useState('');
-  const ayar = mesajAyarOku(kurum.data?.modul as Record<string, unknown> | undefined);
-  const yaz = useYaz(() => kaynak().talepEkle({ ...bosTalep(), ad: kullanici?.ad || '', tel: kullanici?.tel || '', sifat: 'muhtar', kanal: 'muhtar', tip: /istek|genişletme/i.test(konu) ? 'istek' : /şikâyet/i.test(konu) ? 'sikayet' : 'ariza', ilce, koy, konu, oncelik, aciklama: aciklama.trim(), kvkkOnay: true, mesajIzni: true, mesajKanal: 'sms' }, kullanici?.ad || '', ayar), ['kurum']);
+  const yaz = useYaz(() => kaynak().muhtarTalepEkle({ ...bosTalep(), ad: kullanici?.ad || '', tel: kullanici?.tel || '', sifat: 'muhtar', kanal: 'muhtar', tip: /istek|genişletme/i.test(konu) ? 'istek' : /şikâyet/i.test(konu) ? 'sikayet' : 'ariza', ilce, koy, konu, oncelik, aciklama: aciklama.trim(), kvkkOnay: true, mesajIzni: true, mesajKanal: 'sms' }, kullanici?.ad || ''), ['muhtarTalepleri']);
   const gonder = async () => {
     if (aciklama.trim().length < 10) return setHata('Sorunu bir iki cümleyle anlatın.');
     try { const t = await yaz.mutateAsync(undefined) as { no?: string }; kb.basari(`${t?.no || 'Talep'} alındı. Gelişmeleri size bildireceğiz.`); kapat(); } catch (e) { kb.hata(e); }

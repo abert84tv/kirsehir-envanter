@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/yeni/')) return;
   if (e.request.mode === 'navigate') {
     // Sayfa: önce ağ (yeni sürüm hemen gelsin), yoksa saklı kabuk
-    e.respondWith(fetch(e.request).then(r => { const k = r.clone(); caches.open(SURUM).then(c => c.put('/yeni/', k)); return r; }).catch(() => caches.match('/yeni/')));
+    e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(SURUM).then(c => c.put('/yeni/', k)); } return r; }).catch(() => caches.match('/yeni/')));
     return;
   }
   if (u.pathname.startsWith('/yeni/assets/')) {

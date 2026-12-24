@@ -7,7 +7,7 @@ import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { Alan, Dugme, Secim, Serit } from '@/ui/temel';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
-import { kaynak } from '@/data/kaynak';
+import { hatGuncelle } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { TesisSecici } from '@/ortak/TesisSecici';
 import { HAT_TURU } from '@/lib/sabitler';
@@ -35,7 +35,7 @@ export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt, imlec }: { 
     try { setProfil(await rakimGetir(orneklem(noktalar))); } catch (e) { setHata(e instanceof Error && /servis/.test(e.message) ? e.message : 'Yükseklik alınamadı; internet bağlantısını kontrol edin. Mesafe yine de doğrudur.'); }
     finally { setYukleniyor(false); }
   };
-  const yaz = useYaz((a: { t: Tesis; tur: string }) => kaynak().hatKaydet(a.t.dbId!, [...(hatlar.data || []).filter(h => h.tesisDbId === a.t.dbId).map(hattanGirdi), { tur: a.tur, noktalar, aciklama: `${HAT_TURU[a.tur]?.ad || 'Hat'} · hat kesitinde çizildi · ${uzunlukYaz(boy)}`, grup: null }]), ['hatlar']);
+  const yaz = useYaz((a: { t: Tesis; tur: string }) => hatGuncelle(a.t.dbId!, guncel => [...guncel.map(hattanGirdi), { tur: a.tur, noktalar, aciklama: `${HAT_TURU[a.tur]?.ad || 'Hat'} · hat kesitinde çizildi · ${uzunlukYaz(boy)}`, grup: null }]), ['hatlar']);
   const icerik = (<>
       <div className="ozet-kutular">
         <div className="ozet-kutu"><span>Nokta</span><b className="sayi">{noktalar.length}</b></div>

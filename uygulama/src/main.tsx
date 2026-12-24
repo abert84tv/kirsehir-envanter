@@ -12,5 +12,5 @@ createRoot(document.getElementById('kok')!).render(<StrictMode><Uygulama /></Str
 
 // Çevrimdışı açılış için hizmet çalışanı (yalnız yayın sürümünde)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  addEventListener('load', () => { navigator.serviceWorker.register('/yeni/sw.js', { scope: '/yeni/' }).catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('/yeni/sw.js', { scope: '/yeni' }).catch(() => {}); });
 }

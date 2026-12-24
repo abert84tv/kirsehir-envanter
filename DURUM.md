@@ -1,6 +1,11 @@
 # Kırşehir Su ve Elektrik Tesisleri Envanteri — Durum Raporu
 4 Eylül 2026 · programın bütünü gözden geçirildi
 
+## Yayın düzeni (24 Aralık 2026, sürüm 229)
+- Ana adres yeni programdır: `/` → `/yeni` (vercel.json yönlendirmesi + eski hizmet çalışanı).
+- Eski program silinmedi: `/eski` adresinde yedek (derlemede `index.html` → `eski.html`). `/bildirim` ve diğer eski sayfalar duruyor.
+- Eski haritadaki "ISU referans noktası" katmanı (66 eşleşmeyen kaynak noktası) yeni programda yok; envanter sayısı ikisinde de 925.
+
 ## 1. Ne var — çalışan yapı
 
 ### Giriş ve yetki

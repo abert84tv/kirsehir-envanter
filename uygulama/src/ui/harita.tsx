@@ -31,7 +31,7 @@ const simge = (ad: string, _B?: unknown) => SVG[ad] || '';
 
 // Her tür kendi biçiminde ve renginde: uzaktan da birbirine karışmasın (kuyu daire, depo kare, AG panosu dik dikdörtgen,
 // GES altıgen, baca baklava, vana sekizgen). Renkler programın tür renkleriyle aynıdır (tokens.css --t-*).
-export const TUR_RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#ea580c', ges: '#eab308', baca: '#7c3aed', vana: '#db2777', memba: '#15803d' };
+export const TUR_RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#ea580c', ges: '#eab308', baca: '#7c3aed', vana: '#db2777', memba: '#92400e' };
 const SEKIL: Record<TesisTuru, string> = {
   kuyu: '<circle cx="14" cy="14" r="12"/>',
   depo: '<rect x="2.5" y="2.5" width="23" height="23" rx="5"/>',

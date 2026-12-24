@@ -47,6 +47,9 @@ export function Sayfa({ baslik, yol = [], say, altBaslik, eylem, arac, suzgecler
   );
 }
 
+/** Kapanan kartın bekleyen "geçmişte geri git" işi */
+let geriAlma: ReturnType<typeof setTimeout> | undefined;
+
 interface AyrintiOz { baslik: ReactNode; alt?: ReactNode; ikon?: ReactNode; rozetler?: ReactNode; eylemler?: ReactNode; sekmeler?: ReactNode; kapat: () => void; children: ReactNode; etiket: string }
 export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, kapat, children, etiket }: AyrintiOz) {
   const { telefon } = useEkran();
@@ -62,10 +65,13 @@ export function AyrintiPanel({ baslik, alt, ikon, rozetler, eylemler, sekmeler, 
   useEffect(() => {
     if (!telefon) return;
     // Telefonda geri tuşu paneli kapatır (sayfadan çıkmaz)
-    history.pushState({ ayrinti: 1 }, '');
+    clearTimeout(geriAlma);
+    if (!history.state?.ayrinti) history.pushState({ ayrinti: 1 }, '');
     const geri = () => kapatRef.current();
     addEventListener('popstate', geri);
-    return () => { removeEventListener('popstate', geri); if (history.state?.ayrinti) history.back(); };
+    // back() olayı sonradan gelir ve o sırada açılmış yeni kartı kapatırdı. Bu yüzden geri alma bir adım ertelenir:
+    // aynı anda başka bir kart açılıyorsa (ya da aynısı yeniden kuruluyorsa) iptal edilir, geçmiş kaydı ona kalır.
+    return () => { removeEventListener('popstate', geri); geriAlma = setTimeout(() => { if (history.state?.ayrinti) history.back(); }); };
   }, [telefon]);
   if (gizli && !telefon) return (
     <button type="button" className="ayrinti-sekme" onClick={() => setGizli(false)} aria-label={`${etiket}: kartı göster`} title="Kartı göster">

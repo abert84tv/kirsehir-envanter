@@ -1,13 +1,16 @@
 {
-  "buildCommand": "node build.js && npm --prefix uygulama ci --no-audit --no-fund && npm --prefix uygulama run build",
+  "buildCommand": "node build.js && cp index.html eski.html && npm --prefix uygulama ci --no-audit --no-fund && npm --prefix uygulama run build",
   "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
-      "destination": "/index.html"
-    },
+      "destination": "/yeni",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
     {
       "source": "/harita",
       "destination": "/harita.html"
@@ -77,7 +80,7 @@
         },
         {
           "key": "Service-Worker-Allowed",
-          "value": "/yeni/"
+          "value": "/yeni"
         }
       ]
     }

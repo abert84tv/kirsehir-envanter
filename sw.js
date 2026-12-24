@@ -1,6 +1,6 @@
 // Çevrimdışı çalışma: uygulama kabuğunu cihaza kaydeder, internet yokken oradan açar.
 // Veritabanı (Supabase) istekleri buradan GEÇMEZ; kayıt kuyruğu uygulamanın kendi içindedir.
-const SURUM = 'ks-2026.12.24-228';
+const SURUM = 'ks-2026.12.24-229';
 const KABUK = SURUM + '-kabuk';
 const HARITA = 'ks-harita-karo-2';
 // Uydu karoları 20-40 KB: 3000 karo ≈ 60-100 MB. Eskiden 900'dü; bir köyü gezmek bile sığmıyor, karolar sürekli silinip yeniden iniyordu.
@@ -8,7 +8,7 @@ const KARO_LIMIT = 3000;
 let karoSay = 0;
 
 const ON_YUKLE = [
-  '/', '/harita', '/hat', '/profil', '/ozet-harita.html',
+  '/eski', '/harita', '/hat', '/profil', '/ozet-harita.html',
   '/support.js', '/supabase-baglanti.js', '/kirsehir-data.js', '/envanter.js', '/koyler.js', '/cihaz-depo.js',
   '/kuyular.js', '/isu-katmanlar.js', '/harita-ortak.js', '/harita-katman.js', '/harita-ortak.css',
   '/_ds/modernist-803f2872-3d47-4f54-a490-6b99844264cd/styles.css',
@@ -32,7 +32,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const ad of await caches.keys()) {
-      if (ad !== KABUK && ad !== HARITA) await caches.delete(ad);
+      if (ad !== KABUK && ad !== HARITA && !ad.startsWith('ks2-')) await caches.delete(ad); // ks2-: yeni programın önbelleği
     }
     await self.clients.claim();
   })());
@@ -115,7 +115,9 @@ self.addEventListener('fetch', e => {
   if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { e.respondWith(ikincil(r)); return; }
   if (u.origin !== self.location.origin) return;
   if (u.pathname === '/sw.js') return;
-  if (u.pathname.startsWith('/yeni/')) return; // yeni arayüzün kendi hizmet çalışanı var
+  if (u.pathname === '/yeni' || u.pathname.startsWith('/yeni/')) return; // yeni arayüzün kendi hizmet çalışanı var
+  // Ana adres yeni programdır (internet yokken de); eski program /eski adresinde
+  if (r.mode === 'navigate' && u.pathname === '/') { e.respondWith(Response.redirect('/yeni', 302)); return; }
   // sayfalar ve yazılım dosyaları: önce ağ (3 sn), olmazsa cihazdaki kopya
   e.respondWith(agOnce(r, r.mode === 'navigate' ? 3000 : 4000).catch(() => Response.error()));
 });

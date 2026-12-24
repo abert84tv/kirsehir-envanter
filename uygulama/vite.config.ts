@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
-// Yeni ön yüz /yeni/ altında yayınlanır; eski program kökte aynen çalışır.
+// Ön yüz /yeni altında yayınlanır ve ana adres buraya yönlenir; eski program /eski adresinde yedek olarak durur.
 export default defineConfig({
   base: '/yeni/',
   plugins: [react()],

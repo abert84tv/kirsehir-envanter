@@ -1,4 +1,4 @@
-const SURUM = '2026.12.24-228';
+const SURUM = '2026.12.24-229';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';

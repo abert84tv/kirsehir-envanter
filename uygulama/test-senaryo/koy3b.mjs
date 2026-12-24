@@ -81,6 +81,44 @@ await adim('Depo yapı tipi: gömülü + manevra odası seçilir, 2 × 25 m³ ka
   await bol.getByRole('button', { name: 'Yapıyı kaydet' }).click();
   await s.locator('.bildirim').filter({ hasText: 'depo yapısı kaydedildi' }).first().waitFor({ timeout: 5000 });
 });
+let bagOnce = 0, yakin;
+await adim('Harita: su bağlantıları çizgi olarak görünür, açıklamada türleri var', async () => {
+  await s.goto(K + '/harita', { waitUntil: 'networkidle' });
+  if (!tel) { const cip = s.getByRole('button', { name: /Su bağlantıları/ }).first(); await cip.waitFor();
+    bagOnce = Number((await cip.textContent()).replace(/\D/g, '')); if (bagOnce < 5) throw new Error('bağlantı sayısı ' + bagOnce); }
+  if (!(await s.locator('.harita-lejant').getByText('Terfi (pompayla)').isVisible())) await s.getByRole('button', { name: 'Simgeler' }).click();
+  await s.locator('.harita-lejant').getByText('Terfi (pompayla)').waitFor();
+});
+await adim('Harita: kuyuya, sonra depoya dokunarak bağlanır', async () => {
+  const koyAd = (await (async () => { await s.goto(K + '/koy-3b', { waitUntil: 'networkidle' }); const l = s.getByTestId('koy3b-liste'); await l.waitFor();
+    return (await l.locator('button', { hasText: 'Bağlantı yok' }).filter({ hasText: 'kuyu' }).filter({ hasText: 'depo' }).nth(1).locator('b').textContent()).trim(); })());
+  await s.goto(K + '/harita', { waitUntil: 'networkidle' });
+  await s.getByPlaceholder('Köy, tesis kodu ya da tür ara').fill(koyAd);
+  await s.locator('.harita-koy-oneri button', { hasText: koyAd }).first().click(); await s.waitForTimeout(1500);
+  await s.getByRole('button', { name: /^(Depoya bağla|Bağla)$/ }).first().click();
+  const bar = s.getByTestId('harita-bagla'); await bar.waitFor();
+  yakin = async on => s.evaluate(on => { const kap = document.querySelector('.harita-kap').getBoundingClientRect(); const ox = kap.x + kap.width / 2, oy = kap.y + kap.height / 2;
+    return [...document.querySelectorAll(`.ti[data-kod^="${on}"]`)].map(e => { const r = e.getBoundingClientRect(); return { kod: e.dataset.kod, m: Math.hypot(r.x + r.width / 2 - ox, r.y + r.height / 2 - oy) }; }).sort((a, b) => a.m - b.m).map(x => x.kod); }, on);
+  const kuyu = (await yakin('KS-KUY'))[0]; if (!kuyu) throw new Error('kuyu görünmüyor');
+  await s.locator(`.ti[data-kod="${kuyu}"]`).click({ force: true });
+  await bar.getByText(kuyu).waitFor();
+  for (const d of await yakin('KS-DEP')) { await s.locator(`.ti[data-kod="${d}"]`).click({ force: true }); await s.waitForTimeout(200); if (await bar.getByRole('button', { name: 'Bağla', exact: true }).count()) break; }
+  await bar.getByRole('button', { name: 'Bağla', exact: true }).click();
+  await s.getByText(/bağlantısı eklendi/).first().waitFor();
+  if (await bar.count()) throw new Error('bağlama çubuğu kapanmadı');
+  await foto('06-haritada-baglandi');
+  if (!tel) { const say = Number((await s.getByRole('button', { name: /Su bağlantıları/ }).first().textContent()).replace(/\D/g, ''));
+    if (say !== bagOnce + 1) throw new Error(`bağlantı sayısı ${say}, beklenen ${bagOnce + 1}`); }
+});
+await adim('Harita: depo olmayan tesise bağlanmaz, uyarı verir', async () => {
+  await s.getByRole('button', { name: /^(Depoya bağla|Bağla)$/ }).first().click();
+  const bar = s.getByTestId('harita-bagla'); await bar.waitFor();
+  const [k1, k2] = await yakin('KS-KUY'); if (!k2) throw new Error('iki kuyu görünmüyor');
+  await s.locator(`.ti[data-kod="${k1}"]`).click({ force: true }); await bar.getByText(k1).waitFor();
+  await s.locator(`.ti[data-kod="${k2}"]`).click({ force: true });
+  await bar.getByText(/depo değil/).waitFor();
+  await bar.getByRole('button', { name: 'Vazgeç' }).click();
+});
 await gir('İzleyici');
 await adim('İzleyici: sayfayı görür, bağlantı ekleyemez', async () => {
   await s.goto(K + '/koy-3b', { waitUntil: 'networkidle' });
@@ -88,6 +126,8 @@ await adim('İzleyici: sayfayı görür, bağlantı ekleyemez', async () => {
   await s.getByTestId('koy3b-hazirlik').getByRole('link', { name: /Bağla|düzenle/ }).first().click();
   const bol = s.getByTestId('baglanti-bolumu'); await bol.waitFor();
   if (await bol.getByRole('button', { name: 'Bağla', exact: true }).count()) throw new Error('izleyici bağlayabiliyor');
+  await s.goto(K + '/harita', { waitUntil: 'networkidle' });
+  if (await s.getByRole('button', { name: /^(Depoya bağla|Bağla)$/ }).count()) throw new Error('izleyicide haritada bağla düğmesi var');
 });
 await gir('Muhtar');
 await adim('Muhtar: Köy 3B sayfası kapalı', async () => {

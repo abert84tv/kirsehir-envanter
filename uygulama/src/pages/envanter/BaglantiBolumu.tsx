@@ -2,7 +2,7 @@
 // Bağlantılar tesis kaydında tutulur; köy bağlandıkça Köy 3B benzetim sayfası o köyü kendiliğinden kurar.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, Plus, X } from 'lucide-react';
+import { Boxes, MousePointerClick, Plus, X } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { Bolum } from '@/layout/Sayfa';
 import { Alan, Dugme, Giris, IkonDugme, Secim } from '@/ui/temel';
@@ -16,10 +16,18 @@ import { agTuru, BAG_TUR, baglantilar, baglantiYaz, DEPO_TIP, varsayilanTur, typ
 
 const UZAK_M = 25_000;
 
-export function BaglantiBolumu({ t, yazabilir }: { t: Tesis; yazabilir: boolean }) {
-  const tesisler = useVeri('tesisler');
+/** Bağlantı kaydı (tesis kartı ve haritadan bağlama aynı yolu kullanır; internetsizken kuyruğa girer) */
+export function useBaglantiYaz() {
   const kb = useKayitBildir();
   const yaz = useYaz((x: Tesis) => kaynak().tesisKaydet(x), ['tesisler'], x => ({ is: { tur: 'tesis', arg: x }, aciklama: `${x.kod} su ağı bağlantısı`, iyimser: iyimserTesis(x) }));
+  const kaydet = async (x: Tesis, metin: string) => { try { const d = await yaz.mutateAsync(x); kb.basari(metin, d); return true; } catch (e) { kb.hata(e); return false; } };
+  return { kaydet, bekliyor: yaz.isPending };
+}
+
+export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yazabilir: boolean; haritadaBagla?: () => void }) {
+  const tesisler = useVeri('tesisler');
+  const { kaydet, bekliyor } = useBaglantiYaz();
+  const yaz = { isPending: bekliyor };
   const [hedef, setHedef] = useState('');
   const [tur, setTur] = useState<BagTur>(varsayilanTur(t));
   const [tip, setTip] = useState<string>(String(t.d?.yapiTip || ''));
@@ -33,7 +41,6 @@ export function BaglantiBolumu({ t, yazabilir }: { t: Tesis; yazabilir: boolean 
   const adaylar = useMemo(() => l.filter(x => x.tur === 'depo' && x.kod !== t.kod && !cikan.some(b => b.hedef === x.kod) && (x.koy === t.koy || mesafe(x) < UZAK_M))
     .sort((a, b) => Number(b.koy === t.koy) - Number(a.koy === t.koy) || mesafe(a) - mesafe(b)).slice(0, 40), [l, t.kod, t.koy, cikan.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!agTuru(t)) return null;
-  const kaydet = async (x: Tesis, metin: string) => { try { const d = await yaz.mutateAsync(x); kb.basari(metin, d); } catch (e) { kb.hata(e); } };
   const ekle = () => { if (!hedef) return; void kaydet(baglantiYaz(t, [...cikan, { hedef, tur }]), `${t.kod} → ${hedef} bağlantısı eklendi.`); setHedef(''); };
   const kaldir = (kod: string) => void kaydet(baglantiYaz(t, cikan.filter(b => b.hedef !== kod)), `${t.kod} → ${kod} bağlantısı kaldırıldı.`);
   const depoKaydet = () => void kaydet({ ...t, d: { ...t.d, yapiTip: tip || null, gozSayisi: goz ? Number(goz) : null, gozHacim: gozH ? Number(gozH.replace(',', '.')) : null } }, `${t.kod} depo yapısı kaydedildi.`);
@@ -62,6 +69,7 @@ export function BaglantiBolumu({ t, yazabilir }: { t: Tesis; yazabilir: boolean 
             <Dugme boy="kucuk" ikon={<Plus />} disabled={!hedef || yaz.isPending} onClick={ekle}>Bağla</Dugme>
           </div>
           : <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--fg-3)' }}>25 km içinde bağlanabilecek depo yok.</p>)}
+        {haritadaBagla && <Dugme boy="kucuk" tur="sade" ikon={<MousePointerClick />} onClick={haritadaBagla} style={{ justifySelf: 'start' }}>Haritada depoya dokunarak bağla</Dugme>}
         {t.tur === 'depo' && <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Alan etiket="Yapı tipi">{id => <Secim id={id} value={tip} disabled={!yazabilir} onChange={e => setTip(e.target.value)}><option value="">Seçilmedi (prefabrik sayılır)</option>{(Object.keys(DEPO_TIP) as DepoTip[]).map(k => <option key={k} value={k}>{DEPO_TIP[k]}</option>)}</Secim>}</Alan>
           <Alan etiket="Göz sayısı">{id => <Giris id={id} inputMode="numeric" value={goz} disabled={!yazabilir} onChange={e => setGoz(e.target.value.replace(/\D/g, ''))} style={{ width: 90 }} />}</Alan>

@@ -137,3 +137,18 @@ export function koyOzetleri(tesisler: Tesis[]): KoyOzeti[] {
   }
   return [...m.values()].sort((a, b) => Number(b.hazir) - Number(a.hazir) || b.baglanti - a.baglanti || a.koy.localeCompare(b.koy, 'tr'));
 }
+
+/** Haritada çizilecek bağlantılar: konumu bilinen iki tesis arasında düz çizgi */
+export const BAG_RENK: Record<BagTur, string> = { terfi: '#7c3aed', cazibe: '#0891b2', isale: '#16a34a' };
+export function haritaBaglari(tesisler: Tesis[]) {
+  const kod = new Map(tesisler.map(t => [t.kod, t]));
+  const l: { a: [number, number]; b: [number, number]; renk: string; ipucu: string; kaynak: string; hedef: string }[] = [];
+  for (const t of tesisler) {
+    if (t.lat == null || t.lon == null) continue;
+    for (const b of baglantilar(t)) {
+      const h = kod.get(b.hedef); if (!h || h.lat == null || h.lon == null) continue;
+      l.push({ a: [t.lat, t.lon], b: [h.lat, h.lon], renk: BAG_RENK[b.tur], ipucu: `${t.kod} → ${h.kod} · ${BAG_TUR[b.tur].ad}`, kaynak: t.kod, hedef: h.kod });
+    }
+  }
+  return l;
+}

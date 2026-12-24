@@ -63,9 +63,10 @@ export interface HaritaOz {
   /** Bu noktaların hepsi görünecek biçimde yakınlaştır */ sigdir?: [number, number][] | null;
   /** Haritada basılı tutulunca (masaüstünde sağ tık) */ uzunBas?: (lat: number, lon: number) => void;
   /** Kapanan arızalar (yeri bilinenler ayrı simgeyle) */ kapananlar?: Ariza[]; arizaSec?: (f: Ariza) => void;
+  /** Su ağı bağlantıları (kuyu/kaynak → depo); kesik: henüz kaydedilmemiş */ baglar?: { a: [number, number]; b: [number, number]; renk: string; ipucu: string; kesik?: boolean }[];
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir, baglar }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const uzunRef = useRef(uzunBas); uzunRef.current = uzunBas;
   const arizaSecRef = useRef(arizaSec); arizaSecRef.current = arizaSec;
@@ -73,7 +74,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
   const kap = useRef<HTMLDivElement>(null);
   const harita = useRef<L.Map | null>(null);
   const zeminK = useRef<L.TileLayer | null>(null);
-  const katman = useRef<{ t: L.LayerGroup; a: L.LayerGroup; h: L.LayerGroup; o: L.LayerGroup; c: L.LayerGroup; s: L.LayerGroup } | null>(null);
+  const katman = useRef<{ t: L.LayerGroup; a: L.LayerGroup; h: L.LayerGroup; o: L.LayerGroup; c: L.LayerGroup; s: L.LayerGroup; b: L.LayerGroup } | null>(null);
   const isaretler = useRef(new Map<string, L.Marker>());
   const secRef = useRef(sec); secRef.current = sec;
   const sonSinir = useRef<L.LatLngBounds | null>(null);
@@ -97,7 +98,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     m.on('contextmenu', (e: L.LeafletMouseEvent) => uzunRef.current?.(+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)));
     const alanBildir = () => { const b = m.getBounds(); alanRef.current?.({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }); };
     m.on('moveend', alanBildir); const ilkAlan = setTimeout(alanBildir, 0);
-    katman.current = { h: L.layerGroup().addTo(m), s: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m), c: L.layerGroup().addTo(m) };
+    katman.current = { h: L.layerGroup().addTo(m), b: L.layerGroup().addTo(m), s: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m), c: L.layerGroup().addTo(m) };
     harita.current = m;
     // Kullanıcı haritayı oynatana kadar boyut değişince kayıtlara yeniden sığdırılır
     let oynatti = false;
@@ -133,7 +134,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
       const mk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: sinif, html: `${simgeHtml(t.tur)}${ar ? `<b class="ti__rozet">${ar}</b>` : ''}`, iconSize: [28, 28], iconAnchor: [14, 14] }), keyboard: false, riseOnHover: true });
       mk.bindTooltip(`<b>${kacis(t.kod)}</b><br>${kacis(TUR[t.tur].ad)} · ${kacis(t.koy || t.ilce)}${ar ? `<br><span style="color:#d92d20">${ar} açık arıza</span>` : t.durum === 'pasif' ? '<br>Pasif' : ''}`, { direction: 'top', offset: [0, -12] });
       mk.on('click', () => secRef.current?.(t.id));
-      mk.addTo(k.t); isaretler.current.set(t.id, mk);
+      mk.addTo(k.t); mk.getElement()?.setAttribute('data-kod', t.kod); isaretler.current.set(t.id, mk);
     }
     k.a.clearLayers();
     for (const f of arizalar) {
@@ -225,6 +226,18 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const b = L.latLngBounds(sigdir); sonSinir.current = null; merkezTut.current = b.getCenter();
     m.invalidateSize({ pan: false }); m.fitBounds(b, { padding: [40, 40], maxZoom: 17, animate: false });
   }, [sigdirAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Su ağı bağlantıları: tesisten depoya düz çizgi, ortasında akış yönünü gösteren ok
+  const bagAnahtar = baglar ? baglar.map(x => `${x.a}|${x.b}|${x.renk}|${x.kesik ? 1 : 0}`).join(';') : '';
+  useEffect(() => {
+    const k = katman.current; if (!k) return; k.b.clearLayers();
+    for (const x of baglar || []) {
+      L.polyline([x.a, x.b], { color: '#fff', weight: 6, opacity: .75, interactive: false }).addTo(k.b);
+      L.polyline([x.a, x.b], { color: x.renk, weight: 3, opacity: .95, dashArray: x.kesik ? '6 6' : undefined }).bindTooltip(kacis(x.ipucu), { sticky: true }).addTo(k.b);
+      const orta: [number, number] = [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2];
+      const aci = Math.atan2(x.b[0] - x.a[0], x.b[1] - x.a[1]) * -180 / Math.PI;
+      L.marker(orta, { icon: L.divIcon({ className: 'bag-ok', html: `<span style="transform:rotate(${aci.toFixed(0)}deg);color:${x.renk}">➤</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false }).addTo(k.b);
+    }
+  }, [bagAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ölçüm / kesit çizgisi
   useEffect(() => {
     const k = katman.current; if (!k) return; k.c.clearLayers();

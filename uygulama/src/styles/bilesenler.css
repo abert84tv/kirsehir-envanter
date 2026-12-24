@@ -707,3 +707,8 @@ details summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: 
 .kh-harita__eksen small { font-size: 10px; color: var(--fg-3); }
 .kapali-sayfa { max-width: 520px; margin: 12vh auto; padding: var(--s-6); text-align: center; display: flex; flex-direction: column; gap: var(--s-3); align-items: center; }
 .kapali-sayfa h2 { margin: 0; font-size: var(--fs-lg); } .kapali-sayfa p { margin: 0; color: var(--fg-2); }
+
+/* Haritadan bağlama: çubuk sarılır, çizgi ortasında akış yönü oku */
+.harita-bagla { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.bag-ok span { display: block; font-size: 13px; line-height: 16px; text-align: center; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.harita-uzak .bag-ok { display: none; }

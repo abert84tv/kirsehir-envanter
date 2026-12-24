@@ -38,7 +38,7 @@ type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'bakim' | 'foto' | 'gecmis';
 const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok') : tip === 'tarih' ? tarih(String(v)) : String(v));
 
 /** kisa: haritada açılır; küçük harita gösterilmez, yalnız ilk bölümler görünür (kart haritayı kapatmasın) */
-export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: () => void; kisa?: boolean }) {
+export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: Tesis; kapat: () => void; kisa?: boolean; haritadaBagla?: () => void }) {
   const [tumu, setTumu] = useState(!kisa);
   const [sekmeP, setSekmeP] = useParam('sekme', 'bilgi');
   const [fotoBekle, setFotoBekle] = useState(0);
@@ -131,7 +131,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
         </div>
         {t.lat != null && !kisa && <div className="mini-harita"><Harita kucuk tesisler={[t]} hatlar={hatlarim} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
         {(hatlarim.length > 0 || (yetki('create') && t.dbId)) && <div className="satir-bilgi"><Route size={15} aria-hidden /><span>{hatlarim.length ? `${hatlarim.length} hat çizili` : 'Bu tesise bağlı hat çizilmemiş'}</span>{yetki('create') && t.dbId && <Dugme boy="kucuk" onClick={() => setHatAc(true)}>{hatlarim.length ? 'Hatları düzenle' : 'Hat çiz'}</Dugme>}</div>}
-        <BaglantiBolumu t={t} yazabilir={yazabilir && !!t.dbId} />
+        <BaglantiBolumu t={t} yazabilir={yazabilir && !!t.dbId} haritadaBagla={yazabilir && t.dbId ? haritadaBagla : undefined} />
         <dl className="ozellik-liste">
           <dt>Koordinat</dt><dd className="mono">{koordinat(t.lat, t.lon)}</dd>
           <dt>Kaynak</dt><dd>{t.kaynak || '—'}</dd>

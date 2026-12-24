@@ -1,5 +1,5 @@
--- 2026-12-24 aktarımını geri alır. Aktarım SQL'i koordinat listesi içerdiği için depoya konmadı
--- (kaynak: kurumdaki ISU_ISUDEPO.kml ve ISU_MEMBA.kml dosyaları).
+-- 2026-12-24 aktarımını geri alır. Aktarılan: 283 depo + 344 cazibeli kaynak; noktalar yayındaki
+-- isu-katmanlar.js'ten (ISU_ISUDEPO, ISU_MEMBA) alındı, köy/ilçe en yakın resmî köyden yazıldı.
 -- Aktarılan tesis kayıtları `kaynak` alanından tanınır; sonradan üzerinde çalışılan (güncellenen,
 -- fotoğraf, arıza, hat ya da not eklenen) kayıtlar silinmez.
 update tesis t set silindi = now(), surum = t.surum + 1

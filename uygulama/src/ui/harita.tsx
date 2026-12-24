@@ -52,9 +52,9 @@ export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
   zemin?: Zemin; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
   /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
-  /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
+  /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const alanRef = useRef(alan); alanRef.current = alan;
   const kap = useRef<HTMLDivElement>(null);
@@ -191,6 +191,14 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     if (cizim.length > 1) L.polyline(cizim, { color: '#f97316', weight: 4, dashArray: '8 6' }).addTo(k.c);
     cizim.forEach((p, i) => L.circleMarker(p, { radius: i === 0 || i === cizim.length - 1 ? 7 : 5, color: '#fff', weight: 2, fillColor: '#f97316', fillOpacity: 1, interactive: false }).bindTooltip(String(i + 1), { permanent: cizim.length < 12, direction: 'right', className: 'cizim-etiket', offset: [6, 0] }).addTo(k.c));
   }, [cizim]);
+  // Kesit profilinde gezinilen yer
+  const imlecK = useRef<L.CircleMarker | null>(null);
+  useEffect(() => {
+    const m = harita.current; if (!m) return;
+    if (!imlec) { imlecK.current?.remove(); imlecK.current = null; return; }
+    if (!imlecK.current) imlecK.current = L.circleMarker(imlec, { radius: 8, color: '#fff', weight: 3, fillColor: '#1366d6', fillOpacity: 1, interactive: false }).addTo(m);
+    else imlecK.current.setLatLng(imlec);
+  }, [imlec]);
   useEffect(() => { kap.current?.classList.toggle('harita-cizim', !!tikla); }, [tikla]);
 
   return <div ref={kap} className="harita-kap" role="application" aria-label={etiket} />;

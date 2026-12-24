@@ -635,3 +635,13 @@ details summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: 
 .proje-yukle__tablo { max-height: 320px; overflow: auto; }
 .proje-yukle__sutun summary { cursor: pointer; font-weight: 500; }
 @media (max-width: 640px) { .proje-yukle__harita { height: 200px; } .proje-yukle__adim > li { padding-left: 30px; } }
+.harita-ipucu--eylem { background: var(--surface); color: var(--fg-1); border: 1px solid var(--border); white-space: normal; max-width: calc(100% - 24px); }
+/* Hat kesiti etkileşimli profil */
+.profil { display: flex; flex-direction: column; gap: var(--s-2); width: 100%; }
+.profil .eksen-yazi { font-size: 11px; fill: var(--fg-3); }
+.profil-ipucu { font-size: 12px; fill: var(--fg-1); }
+.profil-not { margin: 0; font-size: var(--fs-sm); color: var(--fg-2); min-height: 1.4em; }
+.profil-olcum { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-sunken); }
+.profil-olcum span { display: flex; flex-direction: column; } .profil-olcum small { color: var(--fg-3); font-size: var(--fs-xs); }
+.profil-tablo { max-height: 220px; overflow: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

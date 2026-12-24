@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Ruler, Undo2, Trash2, Mountain, Save, FolderOpen } from 'lucide-react';
 import { DisaAktarDugmesi } from '@/ui/rapor';
+import { ProfilGrafik } from './ProfilGrafik';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { Alan, Dugme, Secim, Serit } from '@/ui/temel';
 import { useVeri, useYaz } from '@/data/sorgular';
@@ -14,7 +15,7 @@ import { hattanGirdi, uzunluk, uzunlukYaz } from '@/ortak/hat';
 import { kesitOzet, kesitRaporu, orneklem, rakimGetir, type Ornek } from '@/ortak/kesit';
 import type { Tesis } from '@/lib/tipler';
 
-export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktalar: [number, number][]; setNoktalar: (f: (n: [number, number][]) => [number, number][]) => void; kapat: () => void; kompakt?: boolean }) {
+export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt, imlec }: { noktalar: [number, number][]; setNoktalar: (f: (n: [number, number][]) => [number, number][]) => void; kapat: () => void; kompakt?: boolean; /** Profilde gezinilen yer haritada işaretlenir */ imlec?: (p: [number, number] | null) => void }) {
   const [profil, setProfil] = useState<Ornek[] | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState('');
@@ -59,7 +60,7 @@ export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktala
       </Bolum>}
       {kaynakAd && <Serit ton="bilgi">Kesit: {kaynakAd}</Serit>}
       {hata && <Serit ton="uyari">{hata}</Serit>}
-      {profil && ozet && <Bolum baslik="Yükseklik profili"><ProfilGrafik o={profil} />
+      {profil && ozet && <Bolum baslik="Yükseklik profili"><ProfilGrafik o={profil} noktalar={noktalar} imlec={imlec} />
         <dl className="ozellik-liste">
           <dt>Toplam çıkış</dt><dd className="sayi">{Math.round(ozet.cikis)} m</dd>
           <dt>Toplam iniş</dt><dd className="sayi">{Math.round(ozet.inis)} m</dd>
@@ -87,24 +88,5 @@ export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktala
       baslik="Hat kesiti" alt="Haritada güzergâh boyunca sırayla dokunun">
       {icerik}
     </AyrintiPanel>
-  );
-}
-
-function ProfilGrafik({ o }: { o: Ornek[] }) {
-  const h = o.filter(x => x.h != null) as (Ornek & { h: number })[];
-  const G = 320, Y = 140, P = 28;
-  const dMax = h[h.length - 1].d || 1, hMin = Math.min(...h.map(x => x.h)), hMax = Math.max(...h.map(x => x.h)), aralik = Math.max(hMax - hMin, 5);
-  const x = (d: number) => P + (d / dMax) * (G - P - 6), y = (v: number) => 8 + (1 - (v - hMin) / aralik) * (Y - 30);
-  const yol = h.map((p, i) => `${i ? 'L' : 'M'}${x(p.d).toFixed(1)},${y(p.h).toFixed(1)}`).join(' ');
-  return (
-    <svg viewBox={`0 0 ${G} ${Y}`} role="img" aria-label={`Yükseklik profili: ${Math.round(hMin)} ile ${Math.round(hMax)} metre arası, ${uzunlukYaz(dMax)}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-      <path d={`${yol} L${x(dMax)},${Y - 22} L${P},${Y - 22} Z`} fill="color-mix(in srgb, #f97316 18%, transparent)" />
-      <path d={yol} fill="none" stroke="#f97316" strokeWidth={2} />
-      <line x1={P} x2={G - 6} y1={Y - 22} y2={Y - 22} stroke="var(--border)" />
-      <text x={2} y={12} fontSize={10} fill="var(--fg-3)">{Math.round(hMax)} m</text>
-      <text x={2} y={Y - 26} fontSize={10} fill="var(--fg-3)">{Math.round(hMin)} m</text>
-      <text x={P} y={Y - 8} fontSize={10} fill="var(--fg-3)">0</text>
-      <text x={G - 6} y={Y - 8} fontSize={10} fill="var(--fg-3)" textAnchor="end">{uzunlukYaz(dMax)}</text>
-    </svg>
   );
 }

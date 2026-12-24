@@ -1,0 +1,24 @@
+// Örnek veri kipinde eklenen özelliklerin görünür olduğunu doğrular (Müdür rolü, masaüstü)
+import { chromium } from 'playwright';
+const sp = (await import('@sparticuz/chromium')).default;
+const b = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args.filter(a => !a.includes('single-process')), headless: true });
+const c = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' }); const s = await c.newPage();
+await c.route(/tile\.openstreetmap|arcgisonline|open-meteo/, r => r.abort());
+const K = 'http://localhost:4173/yeni'; let n = 0, ok = 0;
+const bak = async (ad, f) => { n++; try { await f(); ok++; console.log('✓', ad); } catch (e) { console.log('✗', ad, String(e.message).split('\n')[0]); } };
+const git = async y => { await s.goto(K + y, { waitUntil: 'networkidle' }); await s.waitForTimeout(500); };
+await s.goto(K + '/', { waitUntil: 'networkidle' }); await s.evaluate(() => localStorage.clear()); await s.goto(K + '/', { waitUntil: 'networkidle' });
+await s.getByRole('button', { name: 'Örnek veriyle dene' }).click(); await s.getByRole('button', { name: 'Müdür', exact: true }).click(); await s.waitForTimeout(1200);
+const menu = async (dugme, ogeler) => { await s.getByRole('button', { name: dugme }).first().click(); for (const o of ogeler) await s.getByRole('menuitem', { name: o }).waitFor({ timeout: 4000 }); await s.keyboard.press('Escape'); };
+await bak('Sol menüde Raporlar', async () => { await git('/'); await s.getByRole('link', { name: 'Raporlar' }).first().waitFor(); });
+await bak('Raporlar: 17 rapor, tarih aralığı, Dışa aktar', async () => { await git('/raporlar'); await s.getByRole('button', { name: 'Son 30 gün' }).waitFor(); await s.getByRole('button', { name: 'Dışa aktar' }).first().waitFor(); });
+await bak('Envanter → İçe aktar: tesis listesi ve şebeke projesi', async () => { await git('/envanter'); await menu('İçe aktar', [/Tesis listesi/, /Şebeke projesi/]); });
+await bak('Envanter, Bakım, Ambar, İşler listelerinde Dışa aktar', async () => { for (const y of ['/envanter', '/bakim', '/ambar', '/isler?gorunum=liste']) { await git(y); await s.getByRole('button', { name: 'Dışa aktar' }).first().waitFor({ timeout: 5000 }); } });
+await bak('Harita → Ölçüm araçları: hat kesiti, koordinat al, koordinat dönüştür', async () => { await git('/harita'); await menu('Ölçüm araçları', [/Hat kesiti/, /Koordinat al/, /Koordinat dönüştür/]); });
+await bak('Harita → Tesis ekle: işaretle, bulunduğum yer, koordinat yazarak', async () => { await git('/harita'); await menu('Tesis ekle', [/Haritada yerini işaretle/, /Bulunduğum yere/, /Koordinat yazarak/]); });
+await bak('İşler → Talepler: talep, gelen başvurular, giden mesajlar, muhtar rehberi', async () => { await git('/isler?gorunum=talep'); for (const t of ['Gelen başvurular', 'Giden mesajlar', 'Muhtar rehberi']) await s.getByRole('button', { name: new RegExp(t) }).or(s.getByRole('tab', { name: new RegExp(t) })).first().waitFor({ timeout: 4000 }); });
+await bak('Yönetim → Ayarlar: talep sahibine bilgi mesajları', async () => { await git('/yonetim?b=ayarlar'); await s.getByText(/bilgi mesaj/i).first().waitFor(); });
+await bak('Ambar → Hareketler: tarih aralığı ve süzgeç', async () => { await git('/ambar?gorunum=hareket'); await s.getByLabel('Son kaç gün').first().waitFor(); });
+await bak('Herkese açık bildirim formu (/bildir)', async () => { await git('/bildir'); await s.getByText(/Vatandaşım|Muhtarım/).first().waitFor(); });
+await bak('Rol değiştirme menüsünde Muhtar (muhtar paneli)', async () => { await git('/'); await s.getByRole('button', { name: 'Kullanıcı menüsü' }).click(); await s.getByRole('menuitem', { name: /Muhtar/ }).waitFor(); await s.keyboard.press('Escape'); });
+console.log(`\n${ok}/${n} açık`); await b.close();

@@ -1,6 +1,6 @@
 // Koordinat al: haritaya dokunulan ya da telefonun bulduğu noktanın bütün sistemlerdeki koordinatı; tek dokunuşla kopyalanır.
 import { useState } from 'react';
-import { Copy, Crosshair, LocateFixed, Compass, Trash2 } from 'lucide-react';
+import { Copy, Crosshair, LocateFixed, Compass, Trash2, Plus } from 'lucide-react';
 import { AyrintiPanel } from '@/layout/Sayfa';
 import { Dugme, IkonDugme, Serit } from '@/ui/temel';
 import { useBildir } from '@/ui/katman';
@@ -8,7 +8,7 @@ import { DisaAktarDugmesi } from '@/ui/rapor';
 import { donustur } from '@/ortak/koordinat';
 import type { Rapor } from '@/lib/rapor';
 
-export function NoktaPaneli({ noktalar, setNoktalar, kapat, kompakt, donusturucu }: { noktalar: [number, number][]; setNoktalar: (f: (n: [number, number][]) => [number, number][]) => void; kapat: () => void; kompakt?: boolean; donusturucu: (p: { lat: number; lon: number }) => void }) {
+export function NoktaPaneli({ noktalar, setNoktalar, kapat, kompakt, donusturucu, tesisEkle }: { noktalar: [number, number][]; setNoktalar: (f: (n: [number, number][]) => [number, number][]) => void; kapat: () => void; kompakt?: boolean; donusturucu: (p: { lat: number; lon: number }) => void; tesisEkle?: (p: { lat: number; lon: number }) => void }) {
   const bildir = useBildir();
   const [konumHata, setKonumHata] = useState('');
   const [bul, setBul] = useState(false);
@@ -30,6 +30,7 @@ export function NoktaPaneli({ noktalar, setNoktalar, kapat, kompakt, donusturucu
     {!son && <Serit ton="bilgi" ikon={<Crosshair size={16} />}>Haritada koordinatını almak istediğiniz yere dokunun ya da bulunduğunuz yeri alın. Her dokunuş yeni nokta ekler.</Serit>}
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       <Dugme ikon={<LocateFixed />} yukleniyor={bul} onClick={konum}>Bulunduğum yer</Dugme>
+      {son && tesisEkle && <Dugme tur="ana" ikon={<Plus />} onClick={() => tesisEkle({ lat: son[0], lon: son[1] })}>Bu noktaya tesis ekle</Dugme>}
       {son && <Dugme tur="sade" ikon={<Compass />} onClick={() => donusturucu({ lat: son[0], lon: son[1] })}>Dönüştürücüde aç</Dugme>}
       {noktalar.length > 0 && <Dugme tur="sade" ikon={<Trash2 />} onClick={() => setNoktalar(() => [])}>Temizle</Dugme>}
       {noktalar.length > 0 && <DisaAktarDugmesi etiket="Noktaları dışa aktar" rapor={rapor} />}

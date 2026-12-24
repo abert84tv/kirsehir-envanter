@@ -39,3 +39,9 @@ export function koyIndeksiYukle(): Promise<Koy[]> {
     koyIndeksi(y.YERLESIM, d.DISTRICTS, d.VILLAGES, id => d.DISTRICTS.find(x => x.id === id)?.name || id));
   return bellek;
 }
+/** Bir noktaya en yakın yerleşim (haritadan tesis eklerken köy ve ilçe kendiliğinden yazılır) */
+export function enYakinKoy(indeks: Koy[], lat: number, lon: number): { koy: Koy; m: number } | null {
+  const c = Math.cos(lat * Math.PI / 180); let en: Koy | null = null, d = Infinity;
+  for (const k of indeks) { if (k.lat == null || k.lon == null) continue; const dd = (k.lat - lat) ** 2 + ((k.lon - lon) * c) ** 2; if (dd < d) { d = dd; en = k; } }
+  return en ? { koy: en, m: Math.sqrt(d) * 111320 } : null;
+}

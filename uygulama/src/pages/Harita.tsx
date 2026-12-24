@@ -1,7 +1,7 @@
 // Harita: tesisler tür simgeleriyle, süzgeçler, köy arama, ekrandaki tesislerin listesi ve ölçüm araçları (hat kesiti, koordinat dönüştür)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, List, Info, X, Waves } from 'lucide-react';
+import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, Plus, LocateFixed, List, Info, X, Waves } from 'lucide-react';
 import { useSuDurumuHalkalari, SU_HALKA_LEJANT } from '@/izleme/haritaKatmani';
 import { Sayfa, AyrintiPanel } from '@/layout/Sayfa';
 import { Harita as HaritaBilesen, simgeHtml, type Zemin } from '@/ui/harita';
@@ -20,6 +20,8 @@ import { TesisAyrinti } from './envanter/TesisAyrinti';
 import { useEkran } from '@/ui/ekran';
 import { KesitPaneli } from './harita/KesitPaneli';
 import { NoktaPaneli } from './harita/NoktaPaneli';
+import { TesisFormu } from './envanter/TesisFormu';
+import { useOturum } from '@/data/oturum';
 import { KoordinatPenceresi } from './harita/KoordinatPenceresi';
 import type { Tesis } from '@/lib/tipler';
 
@@ -44,7 +46,15 @@ export default function Harita() {
   const [koyler, setKoyler] = useState<Koy[]>([]);
   const [kesit, setKesit] = useState<[number, number][]>([]);
   const [nokta, setNokta] = useState<[number, number][]>([]);
+  const [imlec, setImlec] = useState<[number, number] | null>(null);
   const [koordBas, setKoordBas] = useState<{ lat: number; lon: number } | undefined>();
+  // Haritadan tesis ekleme: dokunulan nokta, bulunduğu yer ya da yazılan koordinat
+  const [yeniKonum, setYeniKonum] = useState<{ lat?: number; lon?: number; yaklasik?: boolean; kaynak?: string; yok?: boolean } | null>(null);
+  const [konumHata, setKonumHata] = useState('');
+  const { yetki } = useOturum();
+  const bulunduguYer = () => { setKonumHata(''); if (!navigator.geolocation) { setKonumHata('Bu cihaz konum vermiyor.'); return; }
+    navigator.geolocation.getCurrentPosition(p => setYeniKonum({ lat: p.coords.latitude, lon: p.coords.longitude, yaklasik: p.coords.accuracy > 30, kaynak: 'Haritadan eklendi (telefon konumu)' }),
+      e => setKonumHata(e.code === 1 ? 'Konum izni verilmedi. Tarayıcı ayarlarından bu siteye konum izni verin.' : 'Konum bulunamadı; açık alanda tekrar deneyin.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); };
   const [koord, setKoord_] = useState(() => new URLSearchParams(location.search).get('arac') === 'koord');
   useEffect(() => { if (arac === 'koord') setKoord_(true); }, [arac]);
   const setKoord = (v: boolean) => { setKoord_(v); if (!v && arac === 'koord') setArac(''); };
@@ -83,25 +93,30 @@ export default function Harita() {
   const temizle = () => setArama(p => { const y = new URLSearchParams(p); for (const k of ['tur', 'durum', 'ilce', 'ozel']) y.delete(k); return y; });
   const kesitAcik = arac === 'kesit';
   const noktaAcik = arac === 'nokta';
-  const cizimAcik = kesitAcik || noktaAcik;
+  const ekleAcik = arac === 'ekle';
+  const cizimAcik = kesitAcik || noktaAcik || ekleAcik;
   // Kesit kipinde tesise dokunmak noktayı tam tesisin üstüne koyar
-  const tesisSec = (id: string) => { if (cizimAcik) { const t = T.find(x => x.id === id); if (t?.lat != null) (kesitAcik ? setKesit : setNokta)(n => [...n, [t.lat!, t.lon!]]); return; } setArac(''); setSec(id); };
+  const tesisSec = (id: string) => { if (ekleAcik) return; if (cizimAcik) { const t = T.find(x => x.id === id); if (t?.lat != null) (kesitAcik ? setKesit : setNokta)(n => [...n, [t.lat!, t.lon!]]); return; } setArac(''); setSec(id); };
   const noktaKapat = () => { setArac(''); setNokta([]); };
   const donusturucu = (p: { lat: number; lon: number }) => { setKoordBas(p); setKoord(true); };
   const konumsuz = T.filter(t => t.lat == null).length;
 
-  const ayrinti = kesitAcik ? (telefon ? null : <KesitPaneli noktalar={kesit} setNoktalar={setKesit} kapat={() => { setArac(''); setKesit([]); }} />)
-    : noktaAcik ? (telefon ? null : <NoktaPaneli noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} />)
+  const ayrinti = kesitAcik ? (telefon ? null : <KesitPaneli noktalar={kesit} setNoktalar={setKesit} imlec={setImlec} kapat={() => { setArac(''); setKesit([]); setImlec(null); }} />)
+    : noktaAcik ? (telefon ? null : <NoktaPaneli noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} tesisEkle={yetki('create') ? p => setYeniKonum({ ...p, kaynak: 'Haritadan eklendi (alınan koordinat)' }) : undefined} />)
     : secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} kisa />
     : arac === 'liste' ? <EkrandakiListe liste={ekranda} sec={tesisSec} kapat={() => setArac('')} arizali={arizaliDb} /> : null;
 
   return (
     <Sayfa yanPanel baslik="Harita" say={gorunen.length} altBaslik={`${gorunen.length} tesis haritada${konumsuz ? ` · ${konumsuz} tesisin konumu yok` : ''}`}
-      eylem={<AcilirMenu sag tetik={ac => <Dugme className="btn--etiketli" ikon={<Wrench />} onClick={ac}>{telefon ? 'Ölçüm' : 'Ölçüm araçları'}</Dugme>} ogeler={[
+      eylem={<><AcilirMenu sag tetik={ac => <Dugme className="btn--etiketli" ikon={<Wrench />} onClick={ac}>{telefon ? 'Ölçüm' : 'Ölçüm araçları'}</Dugme>} ogeler={[
         { ad: 'Hat kesiti: mesafe ve yükseklik', ikon: <Ruler />, tik: () => { setSec(''); setArac('kesit'); } },
         { ad: 'Koordinat al: haritaya dokun ya da konumunu bul', ikon: <Crosshair />, tik: () => { setSec(''); setArac('nokta'); } },
         { ad: 'Koordinat dönüştür', ikon: <Compass />, tik: () => { setKoordBas(undefined); setKoord(true); } }
-      ]} />}
+      ]} />{yetki('create') && <AcilirMenu sag tetik={ac => <Dugme tur="ana" className="btn--etiketli" ikon={<Plus />} onClick={ac}>{telefon ? 'Ekle' : 'Tesis ekle'}</Dugme>} ogeler={[
+        { ad: 'Haritada yerini işaretle', ikon: <MapPin />, tik: () => { setSec(''); setArac('ekle'); } },
+        { ad: 'Bulunduğum yere ekle', ikon: <LocateFixed />, tik: bulunduguYer },
+        { ad: 'Koordinat yazarak ekle (ITRF96, ED50, UTM, enlem-boylam)', ikon: <Compass />, tik: () => setYeniKonum({ yok: true }) }
+      ]} />}</>}
       arac={<>
         <AramaKutusu className="arac-cubugu__arama" deger={q} degis={setQ} yer="Köy, tesis kodu ya da tür ara" />
         <div className="arac-cubugu__cipler">
@@ -124,9 +139,11 @@ export default function Harita() {
       ayrinti={ayrinti}>
       <div className="icerik-kart harita-alan" style={{ position: 'relative' }}>
         <HaritaBilesen tesisler={gorunen} arizalar={arizaG} hatlar={hatlarG} secili={sec || null} sec={tesisSec} zemin={zemin} odak={odak} etiket="Tesis haritası"
-          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} />
-        {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} kapat={() => { setArac(''); setKesit([]); }} />}
-        {noktaAcik && telefon && <NoktaPaneli kompakt noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} />}
+          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : ekleAcik ? (la, lo) => { setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (işaretlenen nokta)' }); } : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} imlec={kesitAcik ? imlec : null} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} />
+        {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} imlec={setImlec} kapat={() => { setArac(''); setKesit([]); setImlec(null); }} />}
+        {noktaAcik && telefon && <NoktaPaneli kompakt noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} tesisEkle={yetki('create') ? p => setYeniKonum({ ...p, kaynak: 'Haritadan eklendi (alınan koordinat)' }) : undefined} />}
+        {ekleAcik && <div className="harita-ipucu harita-ipucu--eylem"><MapPin size={15} aria-hidden /> Tesisin yerine dokunun <Dugme boy="kucuk" tur="sade" onClick={() => setArac('')}>Vazgeç</Dugme></div>}
+        {konumHata && <div className="harita-ipucu harita-ipucu--eylem" role="alert">{konumHata} <Dugme boy="kucuk" tur="sade" onClick={() => setKonumHata('')}>Tamam</Dugme></div>}
         {noktaAcik && !nokta.length && <div className="harita-ipucu"><Crosshair size={15} aria-hidden /> Koordinatını almak istediğiniz yere dokunun</div>}
         {kesitAcik && <div className="harita-ipucu"><Ruler size={15} aria-hidden /> Güzergâh boyunca sırayla dokunun · {kesit.length} nokta</div>}
         {koyOneri.length > 0 && <div className="harita-koy-oneri" role="listbox" aria-label="Uygun köyler">
@@ -145,6 +162,7 @@ export default function Harita() {
           {acik.includes('hat') && hatGrup.length > 0 && hatGrup.map(([ad, renk]) => <span key={ad}><i className="lejant-cizgi" style={{ background: renk }} />{ad}</span>)}
         </div>
       </div>
+      <TesisFormu acik={!!yeniKonum} kapat={() => setYeniKonum(null)} varsayilanTur={turler.length === 1 ? turler[0] : 'kuyu'} konum={yeniKonum && yeniKonum.lat != null ? { lat: yeniKonum.lat, lon: yeniKonum.lon!, yaklasik: yeniKonum.yaklasik, kaynak: yeniKonum.kaynak } : null} />
       {koord && <KoordinatPenceresi kapat={() => setKoord(false)} baslangic={koordBas} />}
     </Sayfa>
   );

@@ -158,8 +158,8 @@
     return kayit;
   }
   // Çöp kutusu sunucudan gelir: silinen kayıt ve fotoğraf orada durur.
-  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi artık girişte/yenilemede KENDİLİĞİNDEN yapılmaz;
-  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) çalışır.
+  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi KENDİLİĞİNDEN yapılmaz;
+  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) olur.
   async copSuresiDolanlariSil() {
     const M = this._sb;
     if (!M || !M.tokenOku() || !M.copTemizle || !this.yetkiVar(this.state.session, 'sil')) return;
@@ -189,5 +189,15 @@
       });
       out.sort((a, b) => String(b.silindi || '').localeCompare(String(a.silindi || '')));
       if (!this.ayniMi(out, this.state.cop)) this.setState({ cop: out });
+      // KVKK: 2 yılı dolan arıza fotoğrafı çöpe taşınmalı (geri alınabilir). Sunucudaki aynı işlev süresi dolan
+      // çöpü KALICI da siler; bu yüzden yalnız öyle bir öğe yokken kendiliğinden çalışır. 1000 satırlık yanıt
+      // kesik olabilir (en eskiler görünmez), o durumda da çalışmaz.
+      const tam = x => x && x.ok && (x.data || []).length < 1000;
+      if (!this._saklamaCalisti && tam(k) && tam(f) && M.copTemizle && this.yetkiVar(this.state.session, 'sil')
+        && out.every(r => r.kalan > 0)) {
+        this._saklamaCalisti = true;
+        const t = await M.copTemizle();
+        if (t && t.ok) await this.copYenile(); else this._saklamaCalisti = false;
+      }
     } catch (e) { /* çöp kutusu okunamadı — SQL henüz çalıştırılmamış olabilir */ }
   }

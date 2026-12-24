@@ -62,7 +62,8 @@
       this._sb.tesisKaydet(yeni).then(r => {
         if (!r.ok && r.cevrimdisi) return this.tesisBekle(yeni.id);
         if (!r.ok) return this.say(r.err || 'Durum sunucuya yazılamadı.', true);
-        this.veriYenile(true);
+        if (yeni.sync === 'cakisma') return;
+        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }), () => this.veriYenile(true));
       });
     }
     this.duyur(a.code + (yeniDurum === 'pasif'

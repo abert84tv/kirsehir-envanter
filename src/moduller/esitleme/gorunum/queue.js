@@ -1,10 +1,18 @@
       queue: (() => {
         const mAd = { ekip: 'Ekipler', personel: 'Personel havuzu', nobet: 'Nöbet takvimi', ambar: 'Ambar ve zimmet', arac: 'Araç ve ekipman', talep: 'Dış talepler' };
         const akt = 'var(--color-accent)';
-        const varlikSatir = pendA.map(a => ({
-          title: a.code + ' · ' + (a.dbId != null ? 'düzenleme' : 'yeni kayıt'), meta: this.yer(a) + ' · ' + TYPES[a.type].kind,
-          state: 'Bekliyor', dot: akt
-        }));
+        const kotu = '#c4320a';
+        // Çakışanlar en üstte: kullanıcı karar vermeden gönderilmez
+        const cakisan = pendA.filter(a => a.sync === 'cakisma');
+        const varlikSatir = [...cakisan, ...pendA.filter(a => a.sync !== 'cakisma')].map(a => {
+          const cakisma = a.sync === 'cakisma';
+          return {
+            title: a.code + ' · ' + (a.dbId != null ? 'düzenleme' : 'yeni kayıt'),
+            meta: this.yer(a) + ' · ' + (cakisma ? 'sunucu kabul etmedi (kayıt bu arada değişmiş olabilir)' : TYPES[a.type].kind),
+            state: cakisma ? 'Çakışma' : 'Bekliyor', dot: cakisma ? kotu : akt, cakisma,
+            benim: () => this.cakismaCoz(a.id, 'benim'), sunucu: () => this.cakismaCoz(a.id, 'sunucu')
+          };
+        });
         const arizaSatir = pendF.map(f => {
           const a = f.assetId ? (s.assets || []).find(x => x.id === f.assetId) : null;
           const sebep = f.assetId && (!a || a.dbId == null) ? 'Bağlı tesis henüz sunucuda yok — önce tesis gönderilmeli'
@@ -22,6 +30,7 @@
         const diger = ambarSatir.length + modulSatir.length + ekSatir.length;
         return {
           summary: s.offline ? 'Çevrimdışı · bağlantı gelince kendiliğinden gider'
+            : cakisan.length ? cakisan.length + ' kayıtta çakışma var — satırdaki düğmelerle karar verin'
             : (bekleyenSay ? bekleyenSay + ' kayıt bekliyor — “Şimdi gönder” deneyin' : 'Her şey eşitlendi'),
           stats: [
             { n: pendA.length, label: 'Tesis kaydı', color: pendA.length ? akt : ui.fg },

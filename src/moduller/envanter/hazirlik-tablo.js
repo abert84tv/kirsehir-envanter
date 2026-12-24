@@ -6,7 +6,7 @@
     const envSort = s.envSort || { k: 'code', dir: 1 };
     const envF = s.envF || {};
     const envQn = norm((s.envQ || '').trim());
-    const envDurum = a => a.sync === 'pending' ? 'Bekliyor' : 'Eşitlendi';
+    const envDurum = a => a.sync === 'cakisma' ? 'Çakışma' : a.sync === 'pending' ? 'Bekliyor' : 'Eşitlendi';
     const envVal = (a, k) => k === 'type' ? TYPES[a.type].kind : k === 'place' ? this.yer(a)
       : k === 'year' ? (a.year || 0) : k === 'photos' ? (a.photos || 0)
       : k === 'status' ? envDurum(a) : k === 'aktiflik' ? aktifAd(a) : a.code;
@@ -70,7 +70,7 @@
       ilceler: [{ v: '', n: 'İlçe — tümü' }].concat(m ? m.DISTRICTS.map(d => ({ v: d.name, n: d.name })) : []),
       durumVal: envF.durum || '',
       onDurum: e => this.setState(st => ({ envF: { ...st.envF, durum: e.target.value } })),
-      durumlar: [{ v: '', n: 'Eşitleme — tümü' }, { v: 'Bekliyor', n: 'Bekliyor' }, { v: 'Eşitlendi', n: 'Eşitlendi' }],
+      durumlar: [{ v: '', n: 'Eşitleme — tümü' }, { v: 'Bekliyor', n: 'Bekliyor' }, { v: 'Çakışma', n: 'Çakışma' }, { v: 'Eşitlendi', n: 'Eşitlendi' }],
       aktiflikVal: envF.aktiflik || '',
       onAktiflik: e => this.setState(st => ({ envF: { ...st.envF, aktiflik: e.target.value } })),
       aktiflikler: [{ v: '', n: 'Durum — tümü' }, { v: 'Aktif', n: 'Aktif' }, { v: 'Pasif', n: 'Pasif' }, { v: 'Arızalı', n: 'Arızalı' }]

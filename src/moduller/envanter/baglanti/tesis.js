@@ -8,7 +8,8 @@ export function tesisSuret(r) {
     id: 't' + r.id, dbId: r.id, surum: r.surum,
     type: TUR_KOD[r.tur] || 'kuyu', code: r.kod, status: r.durum,
     district: r.ilce, village: r.koy || '',
-    lat: r.lat, lon: r.lon, coordApprox: !!r.konum_yaklasik,
+    lat: r.lat, lon: r.lon,
+    coordApprox: v.d && v.d._konumYaklasik != null ? String(v.d._konumYaklasik) === 'true' : !!r.konum_yaklasik,
     coordSource: r.kaynak || '', source: r.kaynak || '',
     year: r.yapim_yili || '', barkod: r.barkod || '', direkBarkod: r.direk_barkod || '',
     photos: v.photos || 0, sync: 'synced', d: v.d || v || {},
@@ -59,7 +60,7 @@ export async function tesisKaydet(a) {
     p_lat: a.lat, p_lon: a.lon,
     p_yapim_yili: a.year ? parseInt(a.year, 10) || null : null,
     p_barkod: a.barkod || null, p_direk_barkod: a.direkBarkod || null,
-    p_veri: { d: a.d || {}, photos: a.photos || 0 },
+    p_veri: { d: a.coordApprox == null ? a.d || {} : { ...(a.d || {}), _konumYaklasik: !!a.coordApprox }, photos: a.photos || 0 },
     p_surum: a.surum || null
   });
 }

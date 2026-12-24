@@ -245,7 +245,7 @@
     const etiket = {};
     for (const t of Object.keys(ALANLAR)) for (const g of ALANLAR[t]) for (const f of g[1]) if (!etiket[f[0]]) etiket[f[0]] = f[1] + (f[2] ? ' (' + f[2] + ')' : '');
     const dKeys = [];
-    for (const a of list) for (const k of Object.keys(a.d || {})) if (dKeys.indexOf(k) < 0) dKeys.push(k);
+    for (const a of list) for (const k of Object.keys(a.d || {})) if (k[0] !== '_' && dKeys.indexOf(k) < 0) dKeys.push(k);
     const bas = ['Kod', 'Tür', 'Durum', 'İlçe', 'Köy', 'Yapım yılı', 'Enlem', 'Boylam', 'Konum', 'Son bakım', 'Fotoğraf', 'Hat (m)']
       .concat(arizaOn ? ['Açık arıza'] : []).concat(dKeys.map(k => etiket[k] || k));
     const num = x => { const n = Number(String(x).replace(',', '.')); return x !== '' && x != null && isFinite(n) ? n : (x == null ? '' : x); };

@@ -42,6 +42,8 @@
           })),
           iptal: () => this.setState({ alanForm: null }),
           kaydet: () => {
+            // Kuyrukta karar bekleyen kayıt: form açık kalır, girilenler kaybolmaz
+            if (a.sync === 'cakisma') return this.duyur(`${a.code}: gönderilemeyen bir değişikliğiniz var. Önce Eşitleme kuyruğunda hangisinin kalacağını seçin.`, 9000, 'kotu');
             const temiz = {};
             const bool = new Set();
             for (const [, alanlar] of (ALANLAR[a.type] || [])) {
@@ -49,6 +51,7 @@
             }
             let dolu = 0;
             for (const k of Object.keys(g.d)) {
+              if (k.startsWith('_')) continue; // programın sakladığı bilgiler formda yok, olduğu gibi kalır
               if (bool.has(k)) {
                 const v = g.d[k];
                 temiz[k] = v === true || v === 'true' || v === 'Var';
@@ -103,6 +106,7 @@
                 }
               }
               if (r && r.ok) {
+                this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }));
                 await this.veriYenile(true);
                 this.duyur(`${a.code} kaydedildi · ${koy || '(köy boş)'} · ${ilce} · ${dolu} alan dolu.`, 6000, 'iyi');
               } else if (r && r.cevrimdisi) {

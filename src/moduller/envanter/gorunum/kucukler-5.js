@@ -33,7 +33,7 @@
       kartAc: () => sel && this.setState({ card: sel }),
       envKontrol: envKontrol,
       list: envSayfaSatir.map(a => {
-        const pend = a.sync === 'pending';
+        const pend = a.sync === 'pending' || a.sync === 'cakisma';
         return {
           code: a.code, typeLabel: TYPES[a.type].kind, place: this.yer(a),
           year: a.year || '—', photos: a.photos, glyph: TYPES[a.type].glyph,
@@ -42,7 +42,7 @@
           fill: pend ? 'var(--color-accent)' : 'transparent',
           stroke: pend ? 'var(--color-accent)' : ui.rule,
           ink: pend ? '#fff' : ui.fg,
-          sLabel: pend ? 'Bekliyor' : 'Eşitlendi', sVar: !!pend,
+          sLabel: a.sync === 'cakisma' ? 'Çakışma' : pend ? 'Bekliyor' : 'Eşitlendi', sVar: !!pend,
           sBg: pend ? ui.pend : 'transparent',
           sFg: pend ? (dark ? 'var(--color-accent-400)' : 'var(--color-accent-700)') : ui.mut,
           sBorder: pend ? 'var(--color-accent)' : ui.rule,

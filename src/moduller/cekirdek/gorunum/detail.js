@@ -7,7 +7,7 @@
           };
         })(),
         kind: TYPES[sel.type].kind, code: sel.code,
-        meta: `${this.yer(sel)} · ${sel.year ? sel.year + ' yapım' : 'yıl girilmedi'} · ${sel.sync === 'pending' ? 'eşitleme bekliyor' : 'eşitlendi'}`,
+        meta: `${this.yer(sel)} · ${sel.year ? sel.year + ' yapım' : 'yıl girilmedi'} · ${sel.sync === 'cakisma' ? 'çakışma — eşitleme kuyruğunda' : sel.sync === 'pending' ? 'eşitleme bekliyor' : 'eşitlendi'}`,
         tabs: [['bilgi', 'Bilgi'], ...(sel.type === 'kuyu' ? [['deneme', 'Deneme']] : []), ['hat', 'Hat'], ['medya', 'Foto'],
           ...(bakimOn ? [['bakim', 'Bakım']] : []), ['not', 'Not'], ...(arizaOn ? [['ariza', 'Arıza']] : []), ['gecmis', 'Geçmiş']].map(([id, label]) => ({
           label, bg: s.detailTab === id ? ui.surf2 : 'transparent', fg: s.detailTab === id ? ui.acc : ui.mut,

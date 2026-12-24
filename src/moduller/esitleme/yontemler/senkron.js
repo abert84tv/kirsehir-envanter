@@ -90,11 +90,8 @@
         reddedilen++;
         this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'cakisma' } : x) }));
         this.duyur(a.code + ' değişikliği sunucuya yazılamadı: ' + ((r && r.err) || 'sunucu reddetti')
-          + ' Değişikliğiniz bu cihazda duruyor. Sunucudakinin üzerine yazmak için bu bildirime basın.', 15000, 'kotu',
-          () => {
-            this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum, sync: 'pending' } : x) }),
-              () => this.kuyrukGonder());
-          });
+          + ' Değişikliğiniz bu cihazda duruyor; Eşitleme kuyruğunda hangisinin kalacağını seçin.', 15000, 'kotu',
+          () => this.setState({ tab: 'kuyruk' }));
       }
     }
     if (yazilan) await this.veriYenile(true);
@@ -108,6 +105,23 @@
       this.duyur('Kuyruk gönderilemedi: ' + hata, 7000, 'kotu');
     }
     return yazilan;
+  }
+  // Sunucunun kabul etmediği değişiklik için kullanıcının kararı:
+  // 'benim' = sunucudakinin üstüne yaz, 'sunucu' = bu cihazdaki değişikliği bırak
+  async cakismaCoz(id, nasil) {
+    const x = (this.state.assets || []).find(a => a.id === id);
+    if (!x || x.sync !== 'cakisma') return;
+    const M = this._sb;
+    if (!M || !M.tokenOku() || this.state.offline) return this.duyur('Bağlantı yok — bağlantı gelince karar verin.', 6000, 'kotu');
+    const degistir = ek => new Promise(tamam => this.setState(st => ({ assets: (st.assets || []).map(a => a.id === id ? { ...a, ...ek } : a) }), tamam));
+    if (nasil === 'sunucu') {
+      if (!window.confirm(x.code + ': bu cihazdaki değişikliğiniz silinecek, sunucudaki kayıt kalacak. Onaylıyor musunuz?')) return;
+      await degistir({ sync: 'synced' });
+      await this.veriYenile(true);
+    } else {
+      await degistir({ sync: 'pending', surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum });
+      await this.kuyrukGonder();
+    }
   }
   // Bağlantı varken bekleyen her şeyi sırayla gönderir:
   // tesis değişiklikleri → notlar → arıza/ambar/modül → fotoğraf ve sesler

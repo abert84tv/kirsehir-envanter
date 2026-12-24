@@ -6,7 +6,7 @@
         const k = `${Math.floor(a.lat / g)}:${Math.floor(a.lon / g)}`;
         const c = cells.get(k) || { n: 0, lat: 0, lon: 0, pend: 0, items: [] };
         c.n++; c.lat += a.lat; c.lon += a.lon; c.items.push(a);
-        if (a.sync === 'pending') c.pend++;
+        if (a.sync === 'pending' || a.sync === 'cakisma') c.pend++;
         cells.set(k, c);
       }
       for (const [, c] of cells) {
@@ -28,7 +28,7 @@
       for (const a of vis) {
         const p = this.proj(a.lat, a.lon);
         if (p.x < -8 || p.x > 108 || p.y < -8 || p.y > 108) continue;
-        const pend = a.sync === 'pending', isSel = a.id === s.selected;
+        const pend = a.sync === 'pending' || a.sync === 'cakisma', isSel = a.id === s.selected;
         const hasFault = openF.some(f => f.assetId === a.id);
         const pasif = !aktifMi(a);
         markers.push({

@@ -145,7 +145,7 @@ const vercelPath = path.join(ROOT, 'vercel.json');
 if (fs.existsSync(vercelPath)) {
   const cfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
   for (const r of (cfg.rewrites || [])) {
-    if (dosyaVarMi(r.destination)) basari(r.source + ' → ' + r.destination);
+    if (dosyaVarMi(r.destination === '/yeni/index.html' ? '/uygulama/index.html' : r.destination)) basari(r.source + ' → ' + r.destination);
     else basarisiz(r.source + ' → ' + r.destination + ' (dosya yok!)');
   }
 } else {

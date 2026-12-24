@@ -20,7 +20,7 @@
         } catch (e) { /* kalanlar listede görünür */ }
         this.bekleyenEkYenile();
         const st = this.state;
-        const kalan = (st.assets || []).filter(a => a.sync === 'pending').length + (st.faults || []).filter(f => f.sync === 'pending').length
+        const kalan = (st.assets || []).filter(a => a.sync === 'pending' || a.sync === 'cakisma').length + (st.faults || []).filter(f => f.sync === 'pending').length
           + (st.ambarKuyruk || []).length + Object.keys(st.modulKuyruk || {}).length;
         this.setState(x => ({ queue: x.queue.map(q => q.state === 'pending' ? { ...q, state: 'synced', meta: 'Sunucuya yüklendi' } : q) }));
         this.say(kalan ? kalan + ' kayıt hâlâ gitmedi — listede nedeni yazıyor.' : 'Hepsi gönderildi.');

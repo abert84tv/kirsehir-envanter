@@ -872,7 +872,13 @@ html.ks-yardim .ks-bilgi{display:revert !important}
 <div style="display:flex;gap:13px;align-items:center;padding:12px 20px;border-bottom:1px solid {{ ui.rule }}">
 <span style="width:8px;height:8px;background:{{ q.dot }};flex:none"></span>
 <span style="flex:1;font:600 13.5px/1.3 var(--font-body);color:{{ ui.fg }}">{{ q.title }}</span>
-<span style="font:400 12.5px/1 var(--font-body);color:{{ ui.mut }};width:280px">{{ q.meta }}</span>
+<span style="font:400 12.5px/1.35 var(--font-body);color:{{ ui.mut }};width:280px">{{ q.meta }}</span>
+<sc-if value="{{ q.cakisma }}" hint-placeholder-val="{{ false }}">
+<span style="display:flex;gap:7px;flex:none">
+<button onClick="{{ q.benim }}" class="btn btn-primary" style="border:none;cursor:pointer;font:600 12px/1 var(--font-body);padding:9px 11px">Benimkini gönder</button>
+<button onClick="{{ q.sunucu }}" style="cursor:pointer;font:600 12px/1 var(--font-body);padding:9px 11px;background:transparent;color:{{ ui.fg }};border:1px solid {{ ui.rule }}">Sunucudakini al</button>
+</span>
+</sc-if>
 <span style="font:600 10.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ q.dot }};width:90px;text-align:right">{{ q.state }}</span>
 </div>
 </sc-for>
@@ -5740,6 +5746,12 @@ Malzeme istekleri
 <span style="flex:1;display:flex;flex-direction:column;gap:3px;min-width:0">
 <span style="font:600 13.5px/1.2 var(--font-heading);color:{{ ui.fg }}">{{ q.title }}</span>
 <span style="font:400 12px/1.35 var(--font-body);color:{{ ui.mut }}">{{ q.meta }}</span>
+<sc-if value="{{ q.cakisma }}" hint-placeholder-val="{{ false }}">
+<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+<button onClick="{{ q.benim }}" class="btn btn-primary" style="border:none;cursor:pointer;font:600 12.5px/1 var(--font-body);padding:12px 13px">Benimkini gönder</button>
+<button onClick="{{ q.sunucu }}" style="cursor:pointer;font:600 12.5px/1 var(--font-body);padding:12px 13px;background:transparent;color:{{ ui.fg }};border:1px solid {{ ui.rule }}">Sunucudakini al</button>
+</span>
+</sc-if>
 </span>
 <span style="font:600 10.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ q.dot }}">{{ q.state }}</span>
 </div>
@@ -10922,7 +10934,7 @@ const ISTISNA_DISI = ['sil', 'admin', 'gor'];
 const SAYFA_ADLARI = { harita: 'Harita', profil: 'Hat kesiti', envanter: 'Liste', ozet: 'Özet', ayarlar: 'Ayarlar', denetim: 'Denetim izi', cop: 'Çöp kutusu', yerlesim: 'Köy listesi', aktarim: 'Aktarım', isPanosu: 'İş panosu', ekipPano: 'Ekipler', ambar: 'Stok', arac: 'Araç', telemetri: 'Telemetri', bakim: 'Bakım', gunluk: 'Bana atanan', islem: 'İşlem' };
 const sayfaAdi = tab => SAYFA_ADLARI[tab] || 'Geri';
 
-const SURUM = '2026.12.23-225';
+const SURUM = '2026.12.24-226';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';
@@ -13633,8 +13645,8 @@ class Component extends DCLogic {
     return kayit;
   }
   // Çöp kutusu sunucudan gelir: silinen kayıt ve fotoğraf orada durur.
-  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi artık girişte/yenilemede KENDİLİĞİNDEN yapılmaz;
-  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) çalışır.
+  // Güvenlik (2026-12): süresi dolanların kalıcı silinmesi KENDİLİĞİNDEN yapılmaz;
+  // yalnız Çöp kutusu ekranındaki onaylı düğmeyle (copSuresiDolanlariSil) olur.
   async copSuresiDolanlariSil() {
     const M = this._sb;
     if (!M || !M.tokenOku() || !M.copTemizle || !this.yetkiVar(this.state.session, 'sil')) return;
@@ -13664,6 +13676,16 @@ class Component extends DCLogic {
       });
       out.sort((a, b) => String(b.silindi || '').localeCompare(String(a.silindi || '')));
       if (!this.ayniMi(out, this.state.cop)) this.setState({ cop: out });
+      // KVKK: 2 yılı dolan arıza fotoğrafı çöpe taşınmalı (geri alınabilir). Sunucudaki aynı işlev süresi dolan
+      // çöpü KALICI da siler; bu yüzden yalnız öyle bir öğe yokken kendiliğinden çalışır. 1000 satırlık yanıt
+      // kesik olabilir (en eskiler görünmez), o durumda da çalışmaz.
+      const tam = x => x && x.ok && (x.data || []).length < 1000;
+      if (!this._saklamaCalisti && tam(k) && tam(f) && M.copTemizle && this.yetkiVar(this.state.session, 'sil')
+        && out.every(r => r.kalan > 0)) {
+        this._saklamaCalisti = true;
+        const t = await M.copTemizle();
+        if (t && t.ok) await this.copYenile(); else this._saklamaCalisti = false;
+      }
     } catch (e) { /* çöp kutusu okunamadı — SQL henüz çalıştırılmamış olabilir */ }
   }
   // ── Personel havuzu ──────────────────────────────────────────
@@ -13959,7 +13981,8 @@ class Component extends DCLogic {
       this._sb.tesisKaydet(yeni).then(r => {
         if (!r.ok && r.cevrimdisi) return this.tesisBekle(yeni.id);
         if (!r.ok) return this.say(r.err || 'Durum sunucuya yazılamadı.', true);
-        this.veriYenile(true);
+        if (yeni.sync === 'cakisma') return;
+        this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }), () => this.veriYenile(true));
       });
     }
     this.duyur(a.code + (yeniDurum === 'pasif'
@@ -14855,11 +14878,8 @@ class Component extends DCLogic {
         reddedilen++;
         this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'cakisma' } : x) }));
         this.duyur(a.code + ' değişikliği sunucuya yazılamadı: ' + ((r && r.err) || 'sunucu reddetti')
-          + ' Değişikliğiniz bu cihazda duruyor. Sunucudakinin üzerine yazmak için bu bildirime basın.', 15000, 'kotu',
-          () => {
-            this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum, sync: 'pending' } : x) }),
-              () => this.kuyrukGonder());
-          });
+          + ' Değişikliğiniz bu cihazda duruyor; Eşitleme kuyruğunda hangisinin kalacağını seçin.', 15000, 'kotu',
+          () => this.setState({ tab: 'kuyruk' }));
       }
     }
     if (yazilan) await this.veriYenile(true);
@@ -14873,6 +14893,23 @@ class Component extends DCLogic {
       this.duyur('Kuyruk gönderilemedi: ' + hata, 7000, 'kotu');
     }
     return yazilan;
+  }
+  // Sunucunun kabul etmediği değişiklik için kullanıcının kararı:
+  // 'benim' = sunucudakinin üstüne yaz, 'sunucu' = bu cihazdaki değişikliği bırak
+  async cakismaCoz(id, nasil) {
+    const x = (this.state.assets || []).find(a => a.id === id);
+    if (!x || x.sync !== 'cakisma') return;
+    const M = this._sb;
+    if (!M || !M.tokenOku() || this.state.offline) return this.duyur('Bağlantı yok — bağlantı gelince karar verin.', 6000, 'kotu');
+    const degistir = ek => new Promise(tamam => this.setState(st => ({ assets: (st.assets || []).map(a => a.id === id ? { ...a, ...ek } : a) }), tamam));
+    if (nasil === 'sunucu') {
+      if (!window.confirm(x.code + ': bu cihazdaki değişikliğiniz silinecek, sunucudaki kayıt kalacak. Onaylıyor musunuz?')) return;
+      await degistir({ sync: 'synced' });
+      await this.veriYenile(true);
+    } else {
+      await degistir({ sync: 'pending', surum: x.sunucuSurum != null ? x.sunucuSurum : x.surum });
+      await this.kuyrukGonder();
+    }
   }
   // Bağlantı varken bekleyen her şeyi sırayla gönderir:
   // tesis değişiklikleri → notlar → arıza/ambar/modül → fotoğraf ve sesler
@@ -15045,7 +15082,7 @@ class Component extends DCLogic {
     }).catch(() => null);
     // Sunucudan son alınan veride gönderilmemiş tesis değişikliği varsa veriYenile onu ezmesin
     this._anlikYuk = this._depoYuk.then(d => d ? d.anlikOku('anlik') : null).then(an => {
-      this._anlikBekleyen = an && an.v ? (an.v.assets || []).filter(a => a && a.dbId != null && a.sync === 'pending') : [];
+      this._anlikBekleyen = an && an.v ? (an.v.assets || []).filter(a => a && a.dbId != null && (a.sync === 'pending' || a.sync === 'cakisma')) : [];
     }).catch(() => { this._anlikBekleyen = []; });
     try {
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -16337,7 +16374,7 @@ class Component extends DCLogic {
     const etiket = {};
     for (const t of Object.keys(ALANLAR)) for (const g of ALANLAR[t]) for (const f of g[1]) if (!etiket[f[0]]) etiket[f[0]] = f[1] + (f[2] ? ' (' + f[2] + ')' : '');
     const dKeys = [];
-    for (const a of list) for (const k of Object.keys(a.d || {})) if (dKeys.indexOf(k) < 0) dKeys.push(k);
+    for (const a of list) for (const k of Object.keys(a.d || {})) if (k[0] !== '_' && dKeys.indexOf(k) < 0) dKeys.push(k);
     const bas = ['Kod', 'Tür', 'Durum', 'İlçe', 'Köy', 'Yapım yılı', 'Enlem', 'Boylam', 'Konum', 'Son bakım', 'Fotoğraf', 'Hat (m)']
       .concat(arizaOn ? ['Açık arıza'] : []).concat(dKeys.map(k => etiket[k] || k));
     const num = x => { const n = Number(String(x).replace(',', '.')); return x !== '' && x != null && isFinite(n) ? n : (x == null ? '' : x); };
@@ -17848,7 +17885,7 @@ class Component extends DCLogic {
     const myFaults = me && me.role === 'personel' ? s.faults.filter(f => f.crew === me.crew) : s.faults;
     const vis = s.assets.filter(a => s.filter[a.type] && (s.filter.pasif !== false || aktifMi(a)));
     const sel = s.assets.find(a => a.id === s.selected);
-    const pendA = s.assets.filter(a => a.sync === 'pending');
+    const pendA = s.assets.filter(a => a.sync === 'pending' || a.sync === 'cakisma');
     const pendF = s.faults.filter(f => f.sync === 'pending');
     const bekleyenSay = pendA.length + pendF.length + (s.ambarKuyruk || []).length + Object.keys(s.modulKuyruk || {}).length
       + ((s.bekleyenEk || {}).not || 0) + ((s.bekleyenEk || {}).medya || 0);
@@ -17862,7 +17899,7 @@ class Component extends DCLogic {
         const k = `${Math.floor(a.lat / g)}:${Math.floor(a.lon / g)}`;
         const c = cells.get(k) || { n: 0, lat: 0, lon: 0, pend: 0, items: [] };
         c.n++; c.lat += a.lat; c.lon += a.lon; c.items.push(a);
-        if (a.sync === 'pending') c.pend++;
+        if (a.sync === 'pending' || a.sync === 'cakisma') c.pend++;
         cells.set(k, c);
       }
       for (const [, c] of cells) {
@@ -17884,7 +17921,7 @@ class Component extends DCLogic {
       for (const a of vis) {
         const p = this.proj(a.lat, a.lon);
         if (p.x < -8 || p.x > 108 || p.y < -8 || p.y > 108) continue;
-        const pend = a.sync === 'pending', isSel = a.id === s.selected;
+        const pend = a.sync === 'pending' || a.sync === 'cakisma', isSel = a.id === s.selected;
         const hasFault = openF.some(f => f.assetId === a.id);
         const pasif = !aktifMi(a);
         markers.push({
@@ -17907,7 +17944,7 @@ class Component extends DCLogic {
     const envSort = s.envSort || { k: 'code', dir: 1 };
     const envF = s.envF || {};
     const envQn = norm((s.envQ || '').trim());
-    const envDurum = a => a.sync === 'pending' ? 'Bekliyor' : 'Eşitlendi';
+    const envDurum = a => a.sync === 'cakisma' ? 'Çakışma' : a.sync === 'pending' ? 'Bekliyor' : 'Eşitlendi';
     const envVal = (a, k) => k === 'type' ? TYPES[a.type].kind : k === 'place' ? this.yer(a)
       : k === 'year' ? (a.year || 0) : k === 'photos' ? (a.photos || 0)
       : k === 'status' ? envDurum(a) : k === 'aktiflik' ? aktifAd(a) : a.code;
@@ -17971,7 +18008,7 @@ class Component extends DCLogic {
       ilceler: [{ v: '', n: 'İlçe — tümü' }].concat(m ? m.DISTRICTS.map(d => ({ v: d.name, n: d.name })) : []),
       durumVal: envF.durum || '',
       onDurum: e => this.setState(st => ({ envF: { ...st.envF, durum: e.target.value } })),
-      durumlar: [{ v: '', n: 'Eşitleme — tümü' }, { v: 'Bekliyor', n: 'Bekliyor' }, { v: 'Eşitlendi', n: 'Eşitlendi' }],
+      durumlar: [{ v: '', n: 'Eşitleme — tümü' }, { v: 'Bekliyor', n: 'Bekliyor' }, { v: 'Çakışma', n: 'Çakışma' }, { v: 'Eşitlendi', n: 'Eşitlendi' }],
       aktiflikVal: envF.aktiflik || '',
       onAktiflik: e => this.setState(st => ({ envF: { ...st.envF, aktiflik: e.target.value } })),
       aktiflikler: [{ v: '', n: 'Durum — tümü' }, { v: 'Aktif', n: 'Aktif' }, { v: 'Pasif', n: 'Pasif' }, { v: 'Arızalı', n: 'Arızalı' }]
@@ -18693,7 +18730,7 @@ class Component extends DCLogic {
           };
         })(),
         kind: TYPES[sel.type].kind, code: sel.code,
-        meta: `${this.yer(sel)} · ${sel.year ? sel.year + ' yapım' : 'yıl girilmedi'} · ${sel.sync === 'pending' ? 'eşitleme bekliyor' : 'eşitlendi'}`,
+        meta: `${this.yer(sel)} · ${sel.year ? sel.year + ' yapım' : 'yıl girilmedi'} · ${sel.sync === 'cakisma' ? 'çakışma — eşitleme kuyruğunda' : sel.sync === 'pending' ? 'eşitleme bekliyor' : 'eşitlendi'}`,
         tabs: [['bilgi', 'Bilgi'], ...(sel.type === 'kuyu' ? [['deneme', 'Deneme']] : []), ['hat', 'Hat'], ['medya', 'Foto'],
           ...(bakimOn ? [['bakim', 'Bakım']] : []), ['not', 'Not'], ...(arizaOn ? [['ariza', 'Arıza']] : []), ['gecmis', 'Geçmiş']].map(([id, label]) => ({
           label, bg: s.detailTab === id ? ui.surf2 : 'transparent', fg: s.detailTab === id ? ui.acc : ui.mut,
@@ -21118,7 +21155,7 @@ class Component extends DCLogic {
             this.copBosalt(kaliciAday);
           },
           not: rows.length
-            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler.`
+            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler. Saklama süresi (2 yıl) dolan arıza fotoğrafı buraya kendiliğinden taşınır; süresi dolmuş öğe beklerken bu taşıma onaylı silmeyle birlikte yapılır.`
             : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre dolunca yalnız onaylı silmeyle kalkar.'
         };
       })(),
@@ -22136,7 +22173,7 @@ class Component extends DCLogic {
       kartAc: () => sel && this.setState({ card: sel }),
       envKontrol: envKontrol,
       list: envSayfaSatir.map(a => {
-        const pend = a.sync === 'pending';
+        const pend = a.sync === 'pending' || a.sync === 'cakisma';
         return {
           code: a.code, typeLabel: TYPES[a.type].kind, place: this.yer(a),
           year: a.year || '—', photos: a.photos, glyph: TYPES[a.type].glyph,
@@ -22145,7 +22182,7 @@ class Component extends DCLogic {
           fill: pend ? 'var(--color-accent)' : 'transparent',
           stroke: pend ? 'var(--color-accent)' : ui.rule,
           ink: pend ? '#fff' : ui.fg,
-          sLabel: pend ? 'Bekliyor' : 'Eşitlendi', sVar: !!pend,
+          sLabel: a.sync === 'cakisma' ? 'Çakışma' : pend ? 'Bekliyor' : 'Eşitlendi', sVar: !!pend,
           sBg: pend ? ui.pend : 'transparent',
           sFg: pend ? (dark ? 'var(--color-accent-400)' : 'var(--color-accent-700)') : ui.mut,
           sBorder: pend ? 'var(--color-accent)' : ui.rule,
@@ -22290,6 +22327,8 @@ class Component extends DCLogic {
           })),
           iptal: () => this.setState({ alanForm: null }),
           kaydet: () => {
+            // Kuyrukta karar bekleyen kayıt: form açık kalır, girilenler kaybolmaz
+            if (a.sync === 'cakisma') return this.duyur(`${a.code}: gönderilemeyen bir değişikliğiniz var. Önce Eşitleme kuyruğunda hangisinin kalacağını seçin.`, 9000, 'kotu');
             const temiz = {};
             const bool = new Set();
             for (const [, alanlar] of (ALANLAR[a.type] || [])) {
@@ -22297,6 +22336,7 @@ class Component extends DCLogic {
             }
             let dolu = 0;
             for (const k of Object.keys(g.d)) {
+              if (k.startsWith('_')) continue; // programın sakladığı bilgiler formda yok, olduğu gibi kalır
               if (bool.has(k)) {
                 const v = g.d[k];
                 temiz[k] = v === true || v === 'true' || v === 'Var';
@@ -22351,6 +22391,7 @@ class Component extends DCLogic {
                 }
               }
               if (r && r.ok) {
+                this.setState(st => ({ assets: (st.assets || []).map(x => x.id === a.id ? { ...x, sync: 'synced' } : x) }));
                 await this.veriYenile(true);
                 this.duyur(`${a.code} kaydedildi · ${koy || '(köy boş)'} · ${ilce} · ${dolu} alan dolu.`, 6000, 'iyi');
               } else if (r && r.cevrimdisi) {
@@ -22429,10 +22470,18 @@ class Component extends DCLogic {
       queue: (() => {
         const mAd = { ekip: 'Ekipler', personel: 'Personel havuzu', nobet: 'Nöbet takvimi', ambar: 'Ambar ve zimmet', arac: 'Araç ve ekipman', talep: 'Dış talepler' };
         const akt = 'var(--color-accent)';
-        const varlikSatir = pendA.map(a => ({
-          title: a.code + ' · ' + (a.dbId != null ? 'düzenleme' : 'yeni kayıt'), meta: this.yer(a) + ' · ' + TYPES[a.type].kind,
-          state: 'Bekliyor', dot: akt
-        }));
+        const kotu = '#c4320a';
+        // Çakışanlar en üstte: kullanıcı karar vermeden gönderilmez
+        const cakisan = pendA.filter(a => a.sync === 'cakisma');
+        const varlikSatir = [...cakisan, ...pendA.filter(a => a.sync !== 'cakisma')].map(a => {
+          const cakisma = a.sync === 'cakisma';
+          return {
+            title: a.code + ' · ' + (a.dbId != null ? 'düzenleme' : 'yeni kayıt'),
+            meta: this.yer(a) + ' · ' + (cakisma ? 'sunucu kabul etmedi (kayıt bu arada değişmiş olabilir)' : TYPES[a.type].kind),
+            state: cakisma ? 'Çakışma' : 'Bekliyor', dot: cakisma ? kotu : akt, cakisma,
+            benim: () => this.cakismaCoz(a.id, 'benim'), sunucu: () => this.cakismaCoz(a.id, 'sunucu')
+          };
+        });
         const arizaSatir = pendF.map(f => {
           const a = f.assetId ? (s.assets || []).find(x => x.id === f.assetId) : null;
           const sebep = f.assetId && (!a || a.dbId == null) ? 'Bağlı tesis henüz sunucuda yok — önce tesis gönderilmeli'
@@ -22450,6 +22499,7 @@ class Component extends DCLogic {
         const diger = ambarSatir.length + modulSatir.length + ekSatir.length;
         return {
           summary: s.offline ? 'Çevrimdışı · bağlantı gelince kendiliğinden gider'
+            : cakisan.length ? cakisan.length + ' kayıtta çakışma var — satırdaki düğmelerle karar verin'
             : (bekleyenSay ? bekleyenSay + ' kayıt bekliyor — “Şimdi gönder” deneyin' : 'Her şey eşitlendi'),
           stats: [
             { n: pendA.length, label: 'Tesis kaydı', color: pendA.length ? akt : ui.fg },
@@ -22485,7 +22535,7 @@ class Component extends DCLogic {
         } catch (e) { /* kalanlar listede görünür */ }
         this.bekleyenEkYenile();
         const st = this.state;
-        const kalan = (st.assets || []).filter(a => a.sync === 'pending').length + (st.faults || []).filter(f => f.sync === 'pending').length
+        const kalan = (st.assets || []).filter(a => a.sync === 'pending' || a.sync === 'cakisma').length + (st.faults || []).filter(f => f.sync === 'pending').length
           + (st.ambarKuyruk || []).length + Object.keys(st.modulKuyruk || {}).length;
         this.setState(x => ({ queue: x.queue.map(q => q.state === 'pending' ? { ...q, state: 'synced', meta: 'Sunucuya yüklendi' } : q) }));
         this.say(kalan ? kalan + ' kayıt hâlâ gitmedi — listede nedeni yazıyor.' : 'Hepsi gönderildi.');

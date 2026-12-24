@@ -3,7 +3,7 @@ Bu klasördeki dosyalar canlı veritabanına **uygulanmadı** ve sunucuya **yay�
 
 | Dosya | Ne yapar |
 |---|---|
-| `2026-12-24-muhtar-ve-mesaj.sql` | "muhtar" rolü, muhtarın kendi köyü için güvenle talep eklemesi ve kendi taleplerini görmesi |
+| `2026-12-24-muhtar-ve-mesaj.sql` | "muhtar" rolü; muhtar hesabı bütün kurum işlevlerine kapalı (oturum_sahibi), yalnız kendi talebini açar ve görür. **Hiçbir yerde çalıştırılıp denenmedi** — önce deneme veritabanında denenmeli |
 | `2026-12-24-muhtar-ve-mesaj-GERI.sql` | Yukarıdakini geri alır |
 | `2026-12-24-izleme-3-bolum.sql` | 3. bölüm (kuyu-depo uzaktan izleme): istasyon, ölçüm noktası, vana, uzak komut (yalnız operatör), saatlik/günlük özet tabloları ve işlevleri |
 | `2026-12-24-izleme-3-bolum-GERI.sql` | Yukarıdakini geri alır; mevcut telemetri verisine dokunmaz |

@@ -18,7 +18,13 @@
 <div style="display:flex;gap:13px;align-items:center;padding:12px 20px;border-bottom:1px solid {{ ui.rule }}">
 <span style="width:8px;height:8px;background:{{ q.dot }};flex:none"></span>
 <span style="flex:1;font:600 13.5px/1.3 var(--font-body);color:{{ ui.fg }}">{{ q.title }}</span>
-<span style="font:400 12.5px/1 var(--font-body);color:{{ ui.mut }};width:280px">{{ q.meta }}</span>
+<span style="font:400 12.5px/1.35 var(--font-body);color:{{ ui.mut }};width:280px">{{ q.meta }}</span>
+<sc-if value="{{ q.cakisma }}" hint-placeholder-val="{{ false }}">
+<span style="display:flex;gap:7px;flex:none">
+<button onClick="{{ q.benim }}" class="btn btn-primary" style="border:none;cursor:pointer;font:600 12px/1 var(--font-body);padding:9px 11px">Benimkini gönder</button>
+<button onClick="{{ q.sunucu }}" style="cursor:pointer;font:600 12px/1 var(--font-body);padding:9px 11px;background:transparent;color:{{ ui.fg }};border:1px solid {{ ui.rule }}">Sunucudakini al</button>
+</span>
+</sc-if>
 <span style="font:600 10.5px/1 var(--font-body);letter-spacing:-.01em;color:{{ q.dot }};width:90px;text-align:right">{{ q.state }}</span>
 </div>
 </sc-for>

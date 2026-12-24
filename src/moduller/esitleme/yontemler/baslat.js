@@ -10,7 +10,7 @@
     }).catch(() => null);
     // Sunucudan son alınan veride gönderilmemiş tesis değişikliği varsa veriYenile onu ezmesin
     this._anlikYuk = this._depoYuk.then(d => d ? d.anlikOku('anlik') : null).then(an => {
-      this._anlikBekleyen = an && an.v ? (an.v.assets || []).filter(a => a && a.dbId != null && a.sync === 'pending') : [];
+      this._anlikBekleyen = an && an.v ? (an.v.assets || []).filter(a => a && a.dbId != null && (a.sync === 'pending' || a.sync === 'cakisma')) : [];
     }).catch(() => { this._anlikBekleyen = []; });
     try {
       if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('/sw.js').catch(() => {});

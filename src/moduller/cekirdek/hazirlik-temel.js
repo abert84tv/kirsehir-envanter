@@ -98,7 +98,7 @@
     const myFaults = me && me.role === 'personel' ? s.faults.filter(f => f.crew === me.crew) : s.faults;
     const vis = s.assets.filter(a => s.filter[a.type] && (s.filter.pasif !== false || aktifMi(a)));
     const sel = s.assets.find(a => a.id === s.selected);
-    const pendA = s.assets.filter(a => a.sync === 'pending');
+    const pendA = s.assets.filter(a => a.sync === 'pending' || a.sync === 'cakisma');
     const pendF = s.faults.filter(f => f.sync === 'pending');
     const bekleyenSay = pendA.length + pendF.length + (s.ambarKuyruk || []).length + Object.keys(s.modulKuyruk || {}).length
       + ((s.bekleyenEk || {}).not || 0) + ((s.bekleyenEk || {}).medya || 0);

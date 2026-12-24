@@ -83,7 +83,7 @@
             this.copBosalt(kaliciAday);
           },
           not: rows.length
-            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler.`
+            ? `${rows.length} öğe çöp kutusunda. Geri getirdiğinizde bütün alanları, fotoğrafları ve geçmişi olduğu gibi döner. 30 günü dolan öğe kendiliğinden silinmez; Yönetici ve Müdür “Süresi dolanları sil” ya da “Kalıcı sil” ile onaylayarak siler. Saklama süresi (2 yıl) dolan arıza fotoğrafı buraya kendiliğinden taşınır; süresi dolmuş öğe beklerken bu taşıma onaylı silmeyle birlikte yapılır.`
             : 'Çöp kutusu boş. Silinen kayıt ve fotoğraf buraya düşer, 30 gün beklerken geri getirilebilir; süre dolunca yalnız onaylı silmeyle kalkar.'
         };
       })(),

@@ -89,6 +89,7 @@ await adim('Sanal tesis: tesis, ilişkiler ve canlı saat görünür', async () 
   const t0 = await s.locator('[data-test="sanal-saat"]').innerText(); await s.waitForTimeout(2300);
   if (t0 === await s.locator('[data-test="sanal-saat"]').innerText()) throw new Error('sanal saat ilerlemiyor');
   if ((await s.locator('main svg[role="img"]').count()) < 4) throw new Error('grafik eksik');
+  if ((await s.locator('[data-test="sanal-veri-tablosu"] tbody tr').count()) < 20) throw new Error('ölçüm tablosu eksik');
   await s.screenshot({ path: `/tmp/sen/${on}izleme-9-sanal.png`, fullPage: true });
 });
 await adim('Sanal tesis: elektrik kesilince program uyarır', async () => {

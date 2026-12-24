@@ -9,6 +9,9 @@ import { sayi } from '@/lib/bicim';
 import { aralikta, hatHacmiM3, istasyonOzeti, KOY_DURUM, saatMetni, son, toplamHacim } from './hesap';
 import { alarmlar, alarmSirala } from './alarm';
 import { ZamanGrafik } from './grafik';
+import { SAHA_PROFILI } from './profil';
+import { DisaAktarDugmesi } from '@/ui/rapor';
+import type { Rapor } from '@/lib/rapor';
 import { ADIM_DK, OLAY_YOK, ROL_AD, SANAL_VARSAYILAN, sanalAdim, sanalBaslat, sanalGeometri, sanalIstasyon, sanalVana, type SanalAyar, type SanalDurum, type SanalOlaylar } from './sanal';
 import type { Nokta, VanaRol } from './tipler';
 
@@ -120,6 +123,15 @@ export function SanalTesis() {
         <Bolum baslik="Serbest klor"><ZamanGrafik etiket="Sanal serbest klor" birim="mg/L" enAz={0} bant={[0.2, 0.5]} seriler={[{ ad: 'Depo çıkışı', renk: '#f2a600', noktalar: p('klor') }]} /></Bolum>
       </div>
 
+      <Bolum baslik="Kuyudan ve depodan gelen veriler" sag={<DisaAktarDugmesi rapor={() => sanalVeriRaporu(d, ayar)} />}>
+        <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)', marginTop: 0 }}>Sahadaki PLC'lerin programa gönderdiği ölçümlerin son değerleri. Her {ADIM_DK} dakikada bir yenilenir. Son 48 saatin bütün ölçümlerini Dışa aktar ile Excel olarak alabilirsiniz.</p>
+        <div style={{ overflowX: 'auto' }}><table className="tablo" style={{ width: '100%', fontSize: 'var(--fs-sm)' }} data-test="sanal-veri-tablosu">
+          <thead><tr><th style={{ textAlign: 'left' }}>Yer</th><th style={{ textAlign: 'left' }}>Ölçüm</th><th style={{ textAlign: 'right' }}>Son değer</th><th style={{ textAlign: 'left' }}>Birim</th><th style={{ textAlign: 'left' }}>Kanal</th></tr></thead>
+          <tbody>{SAHA_PROFILI.filter(k => s[k.kanal]).map(k => { const x = v(k.kanal); return (
+            <tr key={k.kanal}><td>{k.yer === 'depo' ? 'Depo' : 'Kuyu'}</td><td>{k.ad}</td><td style={{ textAlign: 'right' }} className="sayi">{x == null ? '—' : k.ikili ? (x >= 0.5 ? 'Evet' : 'Hayır') : sayi(x, Math.abs(x) >= 100 ? 0 : 2)}</td><td>{k.birim}</td><td className="mono" style={{ color: 'var(--fg-3)' }}>{k.kanal}</td></tr>); })}</tbody>
+        </table></div>
+      </Bolum>
+
       <Bolum baslik="Olay günlüğü" sag={<small style={{ color: 'var(--fg-3)' }}>Terfi hattında kaybolan {sayi(d.kayipM3, 1)} m³ · taşan {sayi(d.tasmaM3, 1)} m³</small>}>
         <div className="liste-sade" data-test="olay-gunlugu">{d.gunluk.slice(0, 25).map((x, k) => <div key={`${x.t}-${k}`} className="liste-sade__oge"><span style={{ flex: 1 }}>{x.metin}</span><small className="sayi" style={{ color: x.ton === 'tehlike' ? 'var(--danger)' : 'var(--fg-3)' }}>{saatYaz(x.t)}</small></div>)}</div>
       </Bolum>
@@ -166,4 +178,17 @@ function TanimPenceresi({ acik, kapat, ayar, kaydet }: { acik: boolean; kapat: (
       <small style={{ color: 'var(--fg-3)' }}>Benzetim adımı {ADIM_DK} dakikadır; tesis yüklenirken önceki 3 gün benzetimle doldurulur.</small>
     </Pencere>
   );
+}
+
+/** Sanal tesisin son 48 saatlik bütün ölçümleri: her satır bir an, her sütun bir kanal (Excel, Word, PDF) */
+function sanalVeriRaporu(d: SanalDurum, a: SanalAyar): Rapor {
+  const kanallar = SAHA_PROFILI.filter(k => d.seriler[k.kanal]);
+  const bas = d.t - 48 * 3_600_000;
+  const zamanlar = [...new Set(kanallar.flatMap(k => d.seriler[k.kanal].filter(n => n[0] >= bas).map(n => n[0])))].sort((x, y) => x - y);
+  const harita = new Map(kanallar.map(k => [k.kanal, new Map(d.seriler[k.kanal].map(n => [n[0], n[1]]))]));
+  const deger = (k: string, t: number) => harita.get(k)?.get(t) ?? null;
+  return { baslik: `${a.koy}: kuyu ve depo ölçümleri (sanal tesis)`, altBaslik: 'Kırşehir İl Özel İdaresi · Su izleme · SANAL DENEME TESİSİ', aralik: `${new Date(bas).toLocaleString('tr-TR')} – ${new Date(d.t).toLocaleString('tr-TR')} (sanal saat)`, dosya: 'sanal-tesis-olcumler',
+    dipnot: 'SANAL VERİ: bu tablo tarayıcıdaki benzetimden üretildi, gerçek ölçüm değildir.',
+    tablolar: [{ baslik: 'Ölçümler', sutunlar: [{ ad: 'Zaman' }, ...kanallar.map(k => ({ ad: `${k.ad}${k.birim ? ` (${k.birim})` : ''}`, tur: 'sayi' as const, kesir: 2 }))],
+      satirlar: zamanlar.map(t => [new Date(t).toLocaleString('tr-TR'), ...kanallar.map(k => deger(k.kanal, t))]) }] };
 }

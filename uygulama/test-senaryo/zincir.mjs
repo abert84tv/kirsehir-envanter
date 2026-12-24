@@ -55,10 +55,11 @@ await adim('Operatör: muhtarın talebi alınır (KVKK onaylı)', async () => {
   const d = s.getByRole('dialog'); await d.getByRole('button', { name: 'Muhtar' }).click();
   await d.getByLabel('Ad soyad').fill('DENEME Zincir Muhtarı'); await d.getByLabel(/Köy \/ yerleşim/).fill('Yağmurlu');
   await d.getByRole('button', { name: 'Susuzluk / su gelmiyor' }).click(); await d.getByLabel('Ne istiyor?').fill('DENEME zincir: köye su gelmiyor');
-  await d.getByRole('checkbox').check(); await d.getByRole('button', { name: 'Talebi kaydet' }).click(); await bildirim('kaydedildi');
+  await d.getByRole('checkbox', { name: /KVKK/ }).check(); await d.getByRole('button', { name: 'Talebi kaydet' }).click(); await bildirim('kaydedildi');
 });
 await adim('Operatör: talep arıza tipine çevrilir (kuyu, pompa çalışmıyor); tekrar eden arıza uyarısı görünür', async () => {
-  await s.locator('.kart, tr, .liste-sade__oge').filter({ hasText: 'DENEME Zincir Muhtarı' }).first().getByRole('button', { name: 'Arızaya çevir' }).click().catch(async () => { await s.getByRole('button', { name: 'Arızaya çevir' }).first().click(); });
+  await s.locator('tbody tr, .kart-satir').filter({ hasText: 'DENEME Zincir Muhtarı' }).first().click();
+  await s.getByRole('dialog').getByRole('button', { name: 'Arızaya çevir' }).click(); await s.waitForTimeout(400);
   const d = s.getByRole('dialog');
   await d.getByRole('radio', { name: 'Kuyu ve pompa' }).click();
   await d.getByLabel(/Hangi tesiste/).fill('KS-KUY-0002'); await d.getByRole('option').first().click();

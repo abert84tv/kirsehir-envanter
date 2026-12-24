@@ -8,7 +8,8 @@ import { ARIZA_GRUP, TESIS_GRUP, type ArizaDurum, type Oncelik, type TesisTuru }
 function rng(seed: number) { let s = seed; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; }
 const r = rng(40);
 const sec = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
-const gunOnce = (g: number, saat = 9) => { const d = new Date(); d.setDate(d.getDate() - g); d.setHours(saat, Math.floor(r() * 60), 0, 0); return d.toISOString(); };
+// Bugünün saati henüz gelmediyse (ör. sabah 5'te 'bugün 9:00') kayıt geleceğe düşmesin: birkaç dakika önceye çekilir
+const gunOnce = (g: number, saat = 9) => { const d = new Date(); d.setDate(d.getDate() - g); d.setHours(saat, Math.floor(r() * 60), 0, 0); const simdi = Date.now(); return (d.getTime() > simdi ? new Date(simdi - (5 + Math.floor(r() * 50)) * 60000) : d).toISOString(); };
 const koyler = YERLESIM.filter(y => y[3] === 'YKOY');
 function enYakinKoy(lat: number, lon: number) {
   let en = koyler[0], m = Infinity;

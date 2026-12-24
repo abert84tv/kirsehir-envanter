@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const sp = (await import('@sparticuz/chromium')).default;
 const b = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args.filter(a => !a.includes('single-process')), headless: true });
 const EKRANLAR = [['masaustu-1440', 1440, 900, false], ['samsung-masaustu-1000', 1000, 820, false], ['tablet-1180', 1180, 820, false], ['telefon-390', 390, 844, true]];
-const SAYFALAR = ['/', '/harita', '/harita?sec=t3', '/harita?arac=liste', '/envanter', '/envanter?sec=t3', '/isler', '/isler?gorunum=liste', '/isler?gorunum=isemri', '/isler?gorunum=talep', '/bakim', '/telemetri', '/ambar', '/araclar', '/ekipler', '/raporlar', '/yonetim'];
+const SAYFALAR = ['/', '/harita', '/harita?sec=t3', '/harita?arac=liste', '/envanter', '/envanter?sec=t3', '/isler', '/isler?gorunum=liste', '/isler?gorunum=isemri', '/isler?gorunum=talep', '/bakim', '/telemetri', '/ambar', '/araclar', '/ekipler', '/raporlar', '/raporlar?r=stok', '/raporlar?r=hat', '/harita?arac=kesit', '/harita?arac=nokta', '/isler?gorunum=talep&tsekme=basvuru', '/isler?gorunum=talep&tsekme=mesaj', '/isler?gorunum=talep&tsekme=muhtar', '/ambar?gorunum=hareket', '/yonetim', '/yonetim?b=ayarlar', '/bildir'];
 const K = 'http://localhost:4173/yeni';
 let toplam = 0;
 for (const [ad, w, h, tel] of EKRANLAR) {

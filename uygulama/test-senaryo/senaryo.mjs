@@ -34,7 +34,7 @@ await adim('Giriş ekranı açılır, boş giriş uyarı verir', async () => {
 await adim('Örnek veriyle dene → Müdür', async () => {
   await s.getByRole('button', { name: 'Örnek veriyle dene' }).click();
   await s.getByRole('button', { name: 'Müdür', exact: true }).click();
-  await s.getByText(/İyi (günler|sabahlar|akşamlar)/).waitFor({ timeout: 8000 });
+  await s.getByText(/İyi (günler|sabahlar|akşamlar|geceler)|Günaydın/).first().waitFor({ timeout: 8000 });
 });
 await adim('Personel: boş adla eklemeye izin vermez', async () => {
   await git('/ekipler?sekme=personel');
@@ -269,7 +269,8 @@ await adim('Müdür: DENEME Araç ekle, sayaç geri gidince uyarır, görev ver,
 });
 await adim('Operatör: talebi arızaya çevir', async () => {
   await rol('Operatör'); await git('/isler?gorunum=talep');
-  await s.getByRole('button', { name: 'Arızaya çevir' }).first().click();
+  await s.locator('tbody tr, .kart-satir').filter({ hasText: /Yeni|İncelemede/ }).first().click();
+  await s.getByRole('dialog').getByRole('button', { name: 'Arızaya çevir' }).click(); await s.waitForTimeout(400);
   const d = s.getByRole('dialog');
   await d.locator('.cip-izgara button').first().click();
   await d.getByRole('button', { name: /Arızayı aç/ }).click();
@@ -306,7 +307,7 @@ await adim('Operatör: yeni talep al (KVKK kutusu zorunlu)', async () => {
   await d.getByLabel('Ne istiyor?').fill('DENEME: üç gündür su gelmiyor');
   await d.getByRole('button', { name: 'Talebi kaydet' }).click();
   await d.getByText(/kutuyu işaretleyin/).waitFor({ timeout: 3000 });
-  await d.getByRole('checkbox').check();
+  await d.getByRole('checkbox', { name: /KVKK/ }).check();
   await d.getByRole('button', { name: 'Talebi kaydet' }).click();
   await bildirim('kaydedildi');
   await s.getByText('Susuzluk / su gelmiyor · Yağmurlu').first().waitFor({ timeout: 4000 });
@@ -392,7 +393,7 @@ await adim('Müdür: telemetri alarm kuralı ekle ve sil', async () => {
 });
 await adim('Müdür: toplu tesis aktarımı (2 DENEME tesis eklenir, hatalı satır atlanır)', async () => {
   await rol('Müdür'); await git('/envanter');
-  await s.getByRole('button', { name: 'İçe aktar' }).click();
+  await s.getByRole('button', { name: 'İçe aktar' }).click(); await s.getByRole('menuitem', { name: /Tesis listesi/ }).click();
   const d = s.getByRole('dialog');
   await d.getByLabel('Aktarılacak satırlar').fill('tur;kod;ilce;koy;enlem;boylam\nKuyu;;Merkez;DENEME Aktarım Köyü;39.15;34.16\nDepo;;Kaman;DENEME Aktarım Köyü 2;;\nUçak;;Merkez;DENEME Hatalı;;');
   await d.getByText('1 satır atlanacak').waitFor({ timeout: 3000 });

@@ -131,7 +131,7 @@ export default function Harita() {
           {koyOneri.map(k => <button key={k.ad + k.ilce} type="button" role="option" aria-selected={false} onClick={() => koyeGit(k)}><MapPin size={15} aria-hidden /><span><b>{k.ad}</b>{k.ilce && <small> · {k.ilce}</small>}</span></button>)}
         </div>}
         {!cizimAcik && alan && <Dugme boy="kucuk" className="harita-ekran-liste" ikon={<List />} onClick={() => { setSec(''); setArac(arac === 'liste' ? '' : 'liste'); }}>{ekranda.length} tesis ekranda</Dugme>}
-        <Dugme boy="kucuk" className="lejant-dugme" ikon={<Info />} onClick={() => setLejant(!lejant)} aria-expanded={lejant}>Simgeler</Dugme>
+        {!(cizimAcik && telefon) && <Dugme boy="kucuk" className="lejant-dugme" ikon={<Info />} onClick={() => setLejant(!lejant)} aria-expanded={lejant}>Simgeler</Dugme>}
         <div className="harita-lejant" data-acik={lejant || undefined}>
           {TESIS_TURLERI.filter(k => turler.includes(k)).map(k => <span key={k}><i className="lejant-simge" dangerouslySetInnerHTML={{ __html: simgeHtml(k) }} />{TUR[k].ad}</span>)}
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', boxShadow: '0 0 0 2px var(--danger)' }} />Açık arızası var</span>

@@ -4,6 +4,8 @@ export const MODULLER: { id: string; ad: string; aciklama: string; bagli?: strin
   { id: 'bakim', ad: 'Periyodik bakım', aciklama: 'Bakım takvimi ve geciken bakımlar.' },
   { id: 'ambar', ad: 'Ambar ve zimmet', aciklama: 'Stok, ekip zimmeti, malzeme istekleri.' },
   { id: 'arac', ad: 'Araç ve ekipman', aciklama: 'Araç listesi, görev, muayene ve sigorta.' },
+  { id: 'ekip', ad: 'Ekipler ve personel', aciklama: 'Ekipler sayfası: ekip, personel, izin ve iş yükü. Kapatılsa da işlerde ekip atanabilir.' },
+  { id: 'raporlar', ad: 'Raporlar', aciklama: 'Raporlar sayfası. Listelerdeki “Dışa aktar” düğmesi ayrıca “Rapor ve veri dışa aktarma” yetkisine bağlıdır.' },
   { id: 'talep', ad: 'Dış talep', aciklama: 'Telefon, dilekçe ve web başvuruları.' },
   { id: 'telemetri', ad: 'Telemetri ve su izleme', aciklama: 'Depo seviyesi, klor, pompa ölçümleri, su izleme ve su kalitesi.' },
   { id: 'abone', ad: 'Abone ve fatura', aciklama: 'Abone sayaçları, okuma, tüketim, şebeke kaybı ve faturalar.' },

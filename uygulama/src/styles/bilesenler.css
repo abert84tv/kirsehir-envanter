@@ -705,3 +705,5 @@ details summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: 
 .kh-harita__satir span { font-size: var(--fs-xs); color: var(--fg-3); }
 .kh-harita__satir i { height: 16px; border-radius: 3px; }
 .kh-harita__eksen small { font-size: 10px; color: var(--fg-3); }
+.kapali-sayfa { max-width: 520px; margin: 12vh auto; padding: var(--s-6); text-align: center; display: flex; flex-direction: column; gap: var(--s-3); align-items: center; }
+.kapali-sayfa h2 { margin: 0; font-size: var(--fs-lg); } .kapali-sayfa p { margin: 0; color: var(--fg-2); }

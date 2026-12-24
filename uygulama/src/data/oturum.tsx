@@ -4,7 +4,7 @@ import { createContext, useRef, useCallback, useContext, useEffect, useMemo, use
 import * as S from '@/lib/sunucu';
 import { kipOku, kipYaz, type Kip } from '@/lib/kip';
 import type { Kullanici } from '@/lib/tipler';
-import { ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
+import { ESKI_SAYFA_ANAHTARI, ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
 import { istemci, onbellekSahibi, onbellekTemizle, onbellekYukle } from './sorgular';
 import { kuyrukSahibiAyarla } from './kuyruk';
 import { denemeTemizle } from './kaynak';
@@ -107,7 +107,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   }, [kullanici]);
   const sayfa = useCallback((id: string): SayfaYetki => {
     const u = kullanici; if (!u) return 'yok';
-    const kisi = u.sayfalar?.[id] as SayfaYetki | undefined;
+    const kisi = (u.sayfalar?.[id] ?? (ESKI_SAYFA_ANAHTARI[id] ? u.sayfalar?.[ESKI_SAYFA_ANAHTARI[id]] : undefined)) as SayfaYetki | undefined;
     return kisi || ROL_SAYFA[u.rol]?.[id] || 'tam';
   }, [kullanici]);
   const deger = useMemo(() => ({ durum, kullanici, kip, cevrimdisiAcildi, sonKullanici, girisYap, ilkSifre, denemeyeGir, cikisYap, yetki, sayfa }),

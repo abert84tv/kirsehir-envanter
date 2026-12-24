@@ -81,6 +81,15 @@ export function Kabuk({ children }: { children: ReactNode }) {
   const { tema, setTema } = useTema();
   const yer = useLocation();
   const git = useNavigate();
+  // Menüde görünmeyen (rol yetkisi ya da kurum ayarıyla kapatılmış) bir sayfa adresten açılırsa içerik yerine açıklama gösterilir
+  const { sayfa: sayfaYetki } = useOturum();
+  const kurumM = useVeri('kurum');
+  const kapaliSayfa = useMemo(() => {
+    const s = SAYFALAR.find(x => x.yol !== '/' && (yer.pathname === x.yol || yer.pathname.startsWith(x.yol + '/')));
+    if (!s || sayfalar.includes(s)) return null;
+    const modulKapali = !!s.modul && (kurumM.data?.modul || {})[s.modul] === false;
+    return { ad: s.ad, neden: modulKapali ? 'Bu bölüm Yönetim → Ayarlar → Modüller’den kapatılmış. Yönetici ya da müdür yeniden açabilir.' : sayfaYetki(s.yetki) === 'yok' ? 'Rolünüzün ya da kişiye özel yetkinizin bu sayfaya izni yok. Yönetici, Yönetim → Kullanıcılar → Yetkiler’den açabilir.' : 'Bu sayfa rolünüz için tanımlı değil.' };
+  }, [yer.pathname, sayfalar, kurumM.data, sayfaYetki]);
   const arizalar = useVeri('arizalar', { enabled: sayfalar.some(s => s.yol === '/isler') });
   const acikAriza = (arizalar.data || []).filter(f => !KAPALI_DURUM.includes(f.durum)).length;
 
@@ -149,7 +158,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
         {kullaniciMenusu}
       </header>
 
-      <div className="ana">{children}</div>
+      <div className="ana">{kapaliSayfa ? <div className="kapali-sayfa" role="alert"><h2>{kapaliSayfa.ad} sayfası sizin için kapalı</h2><p>{kapaliSayfa.neden}</p><button type="button" className="btn btn--ana" onClick={() => git('/')}>Genel bakışa dön</button></div> : children}</div>
 
       <nav className="alt-menu" aria-label="Alt menü">
         {telAna.map(s => (

@@ -109,7 +109,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
       { ad: (tema === 'sistem' ? '✓ ' : '') + 'Cihaza göre', ikon: <MonitorSmartphone />, tik: () => setTema('sistem') },
       ...(kip === 'deneme' ? [{ baslik: 'Deneme: başka gözle bak' }, ...(['operator', 'sef', 'mudur', 'muhendis', 'yonetici', 'izleyici', 'muhtar'] as const).map(r => ({ ad: (kullanici?.rol === r ? '✓ ' : '') + ROL_AD[r], ikon: <UserCog />, tik: () => denemeyeGir(r) }))] : []),
       'ayrac',
-      { ad: 'Eski ekranı aç', ikon: <ExternalLink />, tik: () => { location.href = '/'; } },
+      { ad: 'Eski ekranı aç', ikon: <ExternalLink />, tik: () => { location.href = '/eski'; } },
       { ad: kip === 'deneme' ? 'Deneme kipinden çık' : 'Çıkış yap', ikon: <LogOut />, tik: () => cikisYap(), tehlike: true }
     ]} />
   );

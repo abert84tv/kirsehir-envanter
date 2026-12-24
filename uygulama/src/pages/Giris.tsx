@@ -74,7 +74,7 @@ export default function Giris() {
         {!yazmaAcik() && (
           <p className="giris-not"><ShieldCheck size={16} aria-hidden /> Bu önizleme salt okunurdur: gerçek hesabınızla girip verileri görebilirsiniz, hiçbir değişiklik kaydedilmez.</p>
         )}
-        <a className="giris-not" href="/" style={{ marginTop: 4 }}><ExternalLink size={16} aria-hidden /> Eski ekranla devam et</a>
+        <a className="giris-not" href="/eski" style={{ marginTop: 4 }}><ExternalLink size={16} aria-hidden /> Eski ekranla devam et</a>
       </div>
       <Pencere acik={deneme} kapat={() => setDeneme(false)} baslik="Örnek veriyle dene">
         <p style={{ color: 'var(--fg-2)', marginBottom: 'var(--s-4)' }}>Deneme kipinde program örnek verilerle açılır. Kuyu konumları gerçek KML noktalarıdır; arıza, ekip ve stok kayıtları örnektir. Her şeyi değiştirebilirsiniz, sunucuya hiçbir şey gitmez. Hangi gözle bakmak istersiniz?</p>

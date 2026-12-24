@@ -4,7 +4,7 @@ export type SutunTur = 'metin' | 'sayi' | 'para' | 'yuzde' | 'tarih';
 export interface RaporSutun { ad: string; tur?: SutunTur; kesir?: number }
 export interface RaporTablo { baslik?: string; sutunlar: RaporSutun[]; satirlar: Hucre[][]; toplam?: Hucre[] }
 export type GrafikTur = 'cubuk' | 'yatay' | 'cizgi' | 'halka' | 'yigin';
-export interface RaporGrafik { baslik: string; tur: GrafikTur; etiketler: string[]; seriler: { ad: string; degerler: number[] }[]; birim?: string }
+export interface RaporGrafik { baslik: string; tur: GrafikTur; etiketler: string[]; seriler: { ad: string; degerler: number[] }[]; birim?: string; /** Çizgi grafikte dikey eksen sıfırdan değil bu değerden başlar (ör. arazi kotu) */ taban?: number }
 export interface RaporOzet { ad: string; deger: string | number; birim?: string }
 export interface Rapor {
   baslik: string; altBaslik?: string; aralik?: string; filtre?: string[];

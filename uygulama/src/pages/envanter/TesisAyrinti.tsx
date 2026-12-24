@@ -1,7 +1,7 @@
 // Tesis ayrıntısı — sağ panel (telefonda tam ekran). Sekmeler: Bilgi, Arızalar, Ölçümler, Notlar, Fotoğraflar, Geçmiş.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { QrCode, Trash2, Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera, Route, Compass } from 'lucide-react';
+import { QrCode, Trash2, Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera, Route, Compass, FileUp } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { ALANLAR, ARIZA_DURUM, TEMEL_ALAN, TESIS_DURUM, TUR } from '@/lib/sabitler';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
@@ -10,6 +10,7 @@ import { AcilirMenu, useOnay } from '@/ui/katman';
 import { BildirimQrPenceresi, bildirimAdresi } from '@/ui/BildirimQr';
 import { Harita } from '@/ui/harita';
 import { HatCizimi } from './HatCizimi';
+import { ProjeYukle } from './ProjeYukle';
 import { KoordinatPenceresi } from '../harita/KoordinatPenceresi';
 import { CizgiGrafik } from '@/ui/grafik';
 import { useFotolar, useVeri, useYaz, VeriHatasi } from '@/data/sorgular';
@@ -77,6 +78,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
 
   const onayla = useOnay();
   const [qrAc, setQrAc] = useState(false);
+  const [projeAc, setProjeAc] = useState(false);
   const silYaz = useYaz((x: Tesis) => kaynak().tesisSil(x), ['tesisler', 'cop']);
   const sil = async () => {
     if (acikAriza > 0) { bildir({ ton: 'uyari', metin: `${t.kod} tesisinde ${acikAriza} açık arıza var. Önce arızayı kapatın ya da iptal edin.` }); return; }
@@ -92,7 +94,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
         {yetki('arizaAc') && <Dugme boy="kucuk" ikon={<AlertTriangle />} onClick={() => setArizaAc(true)}>Arıza aç</Dugme>}
         {t.lat != null && <Dugme boy="kucuk" ikon={<MapPin />} onClick={() => git(`/harita?sec=${t.id}`)}>Haritada</Dugme>}
         <AcilirMenu sag tetik={ac => <IkonDugme etiket="Diğer işlemler" kucuk onClick={ac}><MoreHorizontal /></IkonDugme>} ogeler={[
-          ...(yetki('create') && t.dbId ? [{ ad: 'Hat çiz / düzenle', ikon: <Route />, tik: () => setHatAc(true) }] : []),
+          ...(yetki('create') && t.dbId ? [{ ad: 'Hat çiz / düzenle', ikon: <Route />, tik: () => setHatAc(true) }, { ad: 'Şebeke projesi yükle (çizim + hesap tablosu)', ikon: <FileUp />, tik: () => setProjeAc(true) }] : []),
           ...(t.lat != null ? [{ ad: 'Koordinatı dönüştür (ITRF96, ED50…)', ikon: <Compass />, tik: () => setKoordAc(true) }] : []),
           ...(yolTarifi ? [{ ad: 'Yol tarifi al', ikon: <Navigation />, tik: () => window.open(yolTarifi, '_blank', 'noopener') }] : []),
           { ad: 'Bildirim QR kodu (etiket)', ikon: <QrCode />, tik: () => setQrAc(true) },
@@ -197,6 +199,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
       <ArizaFormu acik={arizaAc} kapat={() => setArizaAc(false)} tesis={t} />
       {hatAc && <HatCizimi tesis={t} kapat={() => setHatAc(false)} />}
       {koordAc && t.lat != null && <KoordinatPenceresi baslangic={{ lat: t.lat, lon: t.lon!, ad: t.kod }} kapat={() => setKoordAc(false)} />}
+    {projeAc && <ProjeYukle tesis={t} kapat={() => setProjeAc(false)} />}
     {qrAc && <BildirimQrPenceresi adres={bildirimAdresi({ koy: t.koy, ilce: t.ilce, tesis: t.kod })} baslik={t.kod} alt={`${TUR[t.tur].tam} · ${t.koy || ''} · ${t.ilce}`} kapat={() => setQrAc(false)} />}
     </AyrintiPanel>
   );

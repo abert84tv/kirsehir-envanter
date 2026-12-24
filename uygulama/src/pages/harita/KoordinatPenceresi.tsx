@@ -8,7 +8,7 @@ import { useBildir } from '@/ui/katman';
 import { SISTEMLER, donustur, yapistirAyir, type Sistem } from '@/ortak/koordinat';
 
 export function KoordinatPenceresi({ kapat, baslangic }: { kapat: () => void; baslangic?: { lat: number; lon: number; ad?: string } }) {
-  const [sistem, setSistem] = useState<Sistem>(() => (localStorage.getItem('ks2-koord-sistem') as Sistem) || 'derece');
+  const [sistem, setSistem] = useState<Sistem>(() => (baslangic ? 'derece' : (localStorage.getItem('ks2-koord-sistem') as Sistem) || 'derece'));
   const [dilim, setDilim] = useState<33 | 36>(33);
   const [a, setA] = useState(baslangic ? String(baslangic.lat) : '');
   const [b, setB] = useState(baslangic ? String(baslangic.lon) : '');

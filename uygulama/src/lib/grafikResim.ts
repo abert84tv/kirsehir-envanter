@@ -66,14 +66,14 @@ export function grafikCiz(g: RaporGrafik, en = 960, boy = 400, olcek = 2): HTMLC
   const n = g.etiketler.length; const W = en - sol - sag, H = boy - ust - alt;
   const yigin = g.tur === 'yigin';
   const enBuyuk = yigin ? Math.max(...g.etiketler.map((_, i) => g.seriler.reduce((a, s) => a + (s.degerler[i] || 0), 0))) : Math.max(...g.seriler.flatMap(s => s.degerler));
-  const max = guzelUst(enBuyuk);
+  const lo = g.tur === 'cizgi' && g.taban != null ? g.taban : 0; const max = lo ? lo + guzelUst(enBuyuk - lo) : guzelUst(enBuyuk);
   ctx.font = `12px ${FONT}`; ctx.strokeStyle = IZGARA; ctx.lineWidth = 1;
-  for (let k = 0; k <= 4; k++) { const v = (max * k) / 4, y = ust + H - (H * k) / 4; ctx.beginPath(); ctx.moveTo(sol, y + .5); ctx.lineTo(en - sag, y + .5); ctx.stroke(); ctx.fillStyle = IKINCIL; ctx.textAlign = 'right'; ctx.fillText(sayiYaz(v), sol - 8, y + 4); }
+  for (let k = 0; k <= 4; k++) { const v = lo + ((max - lo) * k) / 4, y = ust + H - (H * k) / 4; ctx.beginPath(); ctx.moveTo(sol, y + .5); ctx.lineTo(en - sag, y + .5); ctx.stroke(); ctx.fillStyle = IKINCIL; ctx.textAlign = 'right'; ctx.fillText(sayiYaz(v), sol - 8, y + 4); }
   ctx.textAlign = 'center';
   const adim = Math.max(1, Math.ceil(n / 14));
   g.etiketler.forEach((e, i) => { if (i % adim) return; const x = sol + (W * (i + .5)) / n; ctx.fillStyle = IKINCIL; ctx.fillText(kisalt(ctx, e, (W / n) * adim - 4), x, ust + H + 18); });
   ctx.textAlign = 'left';
-  const yX = (v: number) => ust + H - (H * v) / max;
+  const yX = (v: number) => ust + H - (H * (v - lo)) / (max - lo);
   if (g.tur === 'cizgi') {
     g.seriler.forEach((s, si) => {
       ctx.strokeStyle = SERI_RENK[si % 8]; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();

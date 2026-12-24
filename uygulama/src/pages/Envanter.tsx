@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Plus, Database, MapPin, SlidersHorizontal, Upload } from 'lucide-react';
+import { Plus, Database, MapPin, SlidersHorizontal, Upload, Route } from 'lucide-react';
 import { AktarimPenceresi } from './envanter/AktarimPenceresi';
+import { ProjeYukle } from './envanter/ProjeYukle';
+import { AcilirMenu } from '@/ui/katman';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
 import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Serit, TurIsaret } from '@/ui/temel';
@@ -30,6 +32,7 @@ export default function Envanter() {
   const [sec, setSec] = useParam('sec');
   const [yeni, setYeni] = useState(false);
   const [aktar, setAktar] = useState(false);
+  const [proje, setProje] = useState(false);
   const tum = data || [];
   const turSay = useMemo(() => Object.fromEntries(TESIS_TURLERI.map(t => [t, tum.filter(x => x.tur === t).length])), [tum]);
   const liste = useMemo(() => {
@@ -61,7 +64,10 @@ export default function Envanter() {
       eylem={<>
         <Dugme ikon={<MapPin />} onClick={() => git('/harita' + (tur ? `?tur=${tur}` : ''))}>Haritada</Dugme>
         <DisaAktarDugmesi rapor={raporu} devreDisi={!liste.length} />
-        {yetki('create') && <Dugme ikon={<Upload />} onClick={() => setAktar(true)}>İçe aktar</Dugme>}
+        {yetki('create') && <AcilirMenu sag tetik={ac => <Dugme ikon={<Upload />} onClick={ac}>İçe aktar</Dugme>} ogeler={[
+          { ad: 'Tesis listesi: Excel / CSV, NetCAD nokta (NCN), DXF, KML', ikon: <Upload />, tik: () => setAktar(true) },
+          { ad: 'Şebeke projesi: çizim + hesap tablosu (PDF)', ikon: <Route />, tik: () => setProje(true) }
+        ]} />}
         {yetki('create') && <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni tesis</Dugme>}
       </>}
       arac={<>
@@ -89,6 +95,7 @@ export default function Envanter() {
       </div>
       <TesisFormu acik={yeni} kapat={() => setYeni(false)} varsayilanTur={(tur as TesisTuru) || 'kuyu'} />
       {aktar && <AktarimPenceresi kapat={() => setAktar(false)} />}
+      {proje && <ProjeYukle kapat={() => setProje(false)} />}
     </Sayfa>
   );
 }

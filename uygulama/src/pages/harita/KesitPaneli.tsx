@@ -1,6 +1,7 @@
 // Hat kesiti: haritaya dokunarak güzergâh çiz, mesafe ve yükseklik profili gör, istersen tesisin hattı olarak kaydet
 import { useEffect, useMemo, useState } from 'react';
-import { Ruler, Undo2, Trash2, Mountain, Save } from 'lucide-react';
+import { Ruler, Undo2, Trash2, Mountain, Save, FolderOpen } from 'lucide-react';
+import { DisaAktarDugmesi } from '@/ui/rapor';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { Alan, Dugme, Secim, Serit } from '@/ui/temel';
 import { useVeri, useYaz } from '@/data/sorgular';
@@ -10,7 +11,7 @@ import { useKayitBildir } from '@/ortak/kaydet';
 import { TesisSecici } from '@/ortak/TesisSecici';
 import { HAT_TURU } from '@/lib/sabitler';
 import { hattanGirdi, uzunluk, uzunlukYaz } from '@/ortak/hat';
-import { kesitOzet, orneklem, rakimGetir, type Ornek } from '@/ortak/kesit';
+import { kesitOzet, kesitRaporu, orneklem, rakimGetir, type Ornek } from '@/ortak/kesit';
 import type { Tesis } from '@/lib/tipler';
 
 export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktalar: [number, number][]; setNoktalar: (f: (n: [number, number][]) => [number, number][]) => void; kapat: () => void; kompakt?: boolean }) {
@@ -18,11 +19,15 @@ export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktala
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState('');
   const [kayit, setKayit] = useState<{ tesis: Tesis | null; tur: string } | null>(null);
+  const [getirTesis, setGetirTesis] = useState<Tesis | null | false>(false);
+  const [kaynakAd, setKaynakAd] = useState('');
   const { yetki } = useOturum();
   const hatlar = useVeri('hatlar');
   const kb = useKayitBildir();
   const boy = uzunluk(noktalar);
   useEffect(() => { setProfil(null); setHata(''); }, [noktalar]);
+  useEffect(() => { if (!noktalar.length) setKaynakAd(''); }, [noktalar.length]);
+  const tesisHatlari = getirTesis ? (hatlar.data || []).filter(h => h.tesisDbId === getirTesis.dbId) : [];
   const ozet = useMemo(() => (profil ? kesitOzet(profil) : null), [profil]);
   const getir = async () => {
     setYukleniyor(true); setHata('');
@@ -42,7 +47,17 @@ export function KesitPaneli({ noktalar, setNoktalar, kapat, kompakt }: { noktala
         <Dugme ikon={<Undo2 />} disabled={!noktalar.length} onClick={() => setNoktalar(n => n.slice(0, -1))}>Son noktayı geri al</Dugme>
         <Dugme tur="sade" ikon={<Trash2 />} disabled={!noktalar.length} onClick={() => setNoktalar(() => [])}>Temizle</Dugme>
         <Dugme tur="ana" ikon={<Mountain />} disabled={noktalar.length < 2} yukleniyor={yukleniyor} onClick={getir}>Yükseklik profilini çıkar</Dugme>
+        <DisaAktarDugmesi etiket="Kesit raporu" devreDisi={noktalar.length < 2} rapor={() => kesitRaporu(noktalar, profil, { ad: kaynakAd ? `Hat kesiti - ${kaynakAd}` : 'Hat kesiti', aciklama: kaynakAd })} />
+        <Dugme tur="sade" ikon={<FolderOpen />} onClick={() => setGetirTesis(getirTesis === false ? null : false)} aria-expanded={getirTesis !== false}>Kayıtlı hattı getir</Dugme>
       </div>
+      {getirTesis !== false && <Bolum baslik="Kayıtlı hattın kesiti">
+        <Alan etiket="Hangi tesisin hattı?">{id => <TesisSecici id={id} dbId={getirTesis?.dbId ?? null} sec={t => setGetirTesis(t)} />}</Alan>
+        {getirTesis && !tesisHatlari.length && <Serit ton="bilgi">Bu tesisin kayıtlı hattı yok.</Serit>}
+        {tesisHatlari.length > 0 && <div className="liste-sade">{tesisHatlari.map(h => (
+          <button key={h.id} type="button" className="liste-sade__oge liste-sade__oge--dugme" onClick={() => { setNoktalar(() => h.noktalar); setKaynakAd(`${getirTesis!.kod} · ${(h.aciklama || HAT_TURU[h.tur]?.ad || 'Hat').split(' · ').slice(0, 4).join(' · ')}`.slice(0, 80)); setGetirTesis(false); }}>
+            <span style={{ flex: 1, minWidth: 0 }}><b>{(h.aciklama || HAT_TURU[h.tur]?.ad || 'Hat')}</b><small>{uzunlukYaz(uzunluk(h.noktalar))} · {h.noktalar.length} nokta</small></span></button>))}</div>}
+      </Bolum>}
+      {kaynakAd && <Serit ton="bilgi">Kesit: {kaynakAd}</Serit>}
       {hata && <Serit ton="uyari">{hata}</Serit>}
       {profil && ozet && <Bolum baslik="Yükseklik profili"><ProfilGrafik o={profil} />
         <dl className="ozellik-liste">

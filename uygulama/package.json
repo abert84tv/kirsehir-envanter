@@ -19,6 +19,7 @@
     "idb-keyval": "^6.3.0",
     "leaflet": "1.9",
     "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^4.10.38",
     "pdfmake": "^0.2.20",
     "qrcode-generator": "1.4",
     "react": "^19.3.1",

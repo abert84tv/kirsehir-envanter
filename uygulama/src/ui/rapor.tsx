@@ -121,13 +121,13 @@ export function RaporGrafikGorunum({ g }: { g: RaporGrafik }) {
     const G = en, Y = 230, p = { l: 40, r: 8, t: 10, b: 26 }, n = g.etiketler.length;
     const yigin = g.tur === 'yigin';
     const enB = yigin ? Math.max(...g.etiketler.map((_, i) => g.seriler.reduce((a, s) => a + (s.degerler[i] || 0), 0))) : Math.max(...g.seriler.flatMap(s => s.degerler));
-    const max = guzelUst(enB), W = G - p.l - p.r, H = Y - p.t - p.b, grup = W / n;
-    const yX = (v: number) => p.t + H - (H * v) / max, xX = (i: number) => p.l + grup * (i + .5);
+    const lo = g.tur === 'cizgi' && g.taban != null ? g.taban : 0, max = lo ? lo + guzelUst(enB - lo) : guzelUst(enB), W = G - p.l - p.r, H = Y - p.t - p.b, grup = W / n;
+    const yX = (v: number) => p.t + H - (H * (v - lo)) / (max - lo), xX = (i: number) => p.l + grup * (i + .5);
     const adim = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(G / 70))));
     govde = (
       <div className="rapor-eksenli" onMouseLeave={() => setUst(null)}>
         <svg viewBox={`0 0 ${G} ${Y}`} width={G} height={Y} role="img" aria-label={g.baslik}>
-          {[0, .25, .5, .75, 1].map(f => <g key={f}><line x1={p.l} x2={G - p.r} y1={yX(max * f)} y2={yX(max * f)} stroke="var(--border)" strokeWidth="1" /><text x={p.l - 6} y={yX(max * f) + 4} textAnchor="end" className="eksen-yazi">{sy(max * f)}</text></g>)}
+          {[0, .25, .5, .75, 1].map(f => <g key={f}><line x1={p.l} x2={G - p.r} y1={yX((lo + (max - lo) * f))} y2={yX((lo + (max - lo) * f))} stroke="var(--border)" strokeWidth="1" /><text x={p.l - 6} y={yX((lo + (max - lo) * f)) + 4} textAnchor="end" className="eksen-yazi">{sy((lo + (max - lo) * f))}</text></g>)}
           {g.etiketler.map((e, i) => i % adim ? null : <text key={i} x={xX(i)} y={Y - 8} textAnchor="middle" className="eksen-yazi">{e.length > 10 ? e.slice(0, 9) + '…' : e}</text>)}
           {ust != null && <line x1={xX(ust)} x2={xX(ust)} y1={p.t} y2={p.t + H} stroke="var(--fg-4)" strokeDasharray="3 3" />}
           {g.tur === 'cizgi' ? g.seriler.map((s, si) => (

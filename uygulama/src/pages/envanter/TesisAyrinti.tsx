@@ -17,6 +17,8 @@ import { useFotolar, useVeri, useYaz, VeriHatasi } from '@/data/sorgular';
 import { useQueryClient } from '@tanstack/react-query';
 import { kipOku } from '@/lib/kip';
 import { kaynak } from '@/data/kaynak';
+import { fotoKuyrugaEkle } from '@/data/fotoKuyruk';
+import { kucult } from '@/lib/sunucu';
 import { iyimserNot } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { alanDegeri, doluluk, doluMu } from '@/ortak/tesis';
@@ -182,12 +184,20 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
               const dosyalar = [...(e.target.files || [])]; e.target.value = '';
               if (!dosyalar.length) return;
               setFotoBekle(dosyalar.length);
-              let tamam = 0;
+              let tamam = 0, sirada = 0;
+              // İnternet yoksa fotoğraf bu cihazda bekler; bağlantı gelince kendiliğinden gönderilir
+              const sirala = async (d: Blob) => { const k = await kucult(d); await fotoKuyrugaEkle(k.blob, { dbId: t.dbId!, kod: t.kod }, ''); sirada++; };
               for (const d of dosyalar) {
-                const r = await kaynak().fotoYukle(d, { dbId: t.dbId!, kod: t.kod }, '');
+                try {
+                  if (kipOku() === 'canli' && navigator.onLine === false) await sirala(d);
+                  else {
+                    const r = await kaynak().fotoYukle(d, { dbId: t.dbId!, kod: t.kod }, '');
+                    if (r.ok) tamam++; else if (r.cevrimdisi && kipOku() === 'canli') await sirala(d); else { kb.hata(new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt)); break; }
+                  }
+                } catch { kb.hata(new VeriHatasi('Fotoğraf okunamadı; başka bir kare deneyin.')); break; }
                 setFotoBekle(x => x - 1);
-                if (r.ok) tamam++; else { kb.hata(new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt)); break; }
               }
+              if (sirada) kb.basari(`${sirada} fotoğraf bu cihazda saklandı; internet gelince gönderilecek.`);
               if (tamam) { kb.basari(`${tamam} fotoğraf eklendi.`); qc.invalidateQueries({ queryKey: [kipOku(), 'foto', t.dbId] }); }
               setFotoBekle(0);
             }} />

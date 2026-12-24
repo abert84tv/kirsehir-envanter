@@ -39,6 +39,17 @@ export function kuyrukSahibiAyarla(ad: string | null | undefined) {
 export function kuyrukOku(): KuyrukKayit[] {
   return (benimkiler ??= tumu().filter(k => k.kim === sahip));
 }
+/** Oturumu açık kullanıcı (fotoğraf kuyruğu da aynı sahibi kullanır) */
+export const kuyrukSahibi = () => sahip;
+// Cihazda açılan kaydın geçici kimliği → sunucudaki kimliği. İnternetsiz çekilen fotoğraf, arızası gidince bununla bağlanır.
+const YEREL_KEY = 'ks2-yerel-kimlik';
+export function yerelKimlik(id: string | null | undefined): number | null {
+  if (!id) return null;
+  try { const m = JSON.parse(localStorage.getItem(YEREL_KEY) || '{}'); return typeof m[id] === 'number' ? m[id] : null; } catch { return null; }
+}
+function yerelKimlikYaz(id: string, dbId: number) {
+  try { const m = JSON.parse(localStorage.getItem(YEREL_KEY) || '{}'); m[id] = dbId; localStorage.setItem(YEREL_KEY, JSON.stringify(m)); } catch { /* depolama kapalı */ }
+}
 export const kuyrukDinle = (f: Dinleyici) => { dinleyiciler.add(f); return () => { dinleyiciler.delete(f); }; };
 const rastgele = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 /** Numarası henüz sunucudan alınmamış arızanın ekrandaki yazısı (sunucuya gönderilmez) */
@@ -72,6 +83,7 @@ function gidenIsle(giden: KuyrukKayit, data: unknown) {
   if (giden.tur !== 'ariza' && giden.tur !== 'tesis') return;
   const g = giden.arg as unknown as Gidebilen;
   const yeni = g.dbId ? null : giden.tur === 'ariza' ? (data as { id: number; no?: string }) : { id: data as number, no: undefined };
+  if (yeni && typeof yeni.id === 'number' && g.id && g.id !== 'yeni') yerelKimlikYaz(g.id, yeni.id);
   yaz(tumu().map(k => {
     if (k.tur !== giden.tur || k.kim !== giden.kim || !ayniKayit(k.arg as Kayit, g)) return k;
     const a = k.arg as unknown as Gidebilen;

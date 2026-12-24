@@ -9,7 +9,9 @@ import { Alan, Dugme, Giris, IkonDugme, Secim, Serit } from '@/ui/temel';
 import { Pencere } from '@/ui/katman';
 import { kaynak } from '@/data/kaynak';
 import { kipOku } from '@/lib/kip';
-import { useArizaFotolar, useVeri, VeriHatasi } from '@/data/sorgular';
+import { useArizaFotolar, useFotoKuyruk, useVeri, VeriHatasi } from '@/data/sorgular';
+import { arizaninBekleyenleri, fotoKuyrugaEkle } from '@/data/fotoKuyruk';
+import { kucult } from '@/lib/sunucu';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { MALZEME_BASLANGIC } from '@/ortak/ambar';
 import { ASAMA_AD, BEKLEME_NEDEN, fotoAsama, kapanisUygula, zimmetListesi, type Asama, type HurdaSatir } from '@/ortak/saha';
@@ -18,7 +20,10 @@ import { ASAMA_AD, BEKLEME_NEDEN, fotoAsama, kapanisUygula, zimmetListesi, type 
 export function useAsamaSay(f: Ariza) {
   const fotolar = useArizaFotolar(f.dbId);
   const l = fotolar.data || [];
-  return { once: l.filter(x => fotoAsama(x.aciklama) === 'once').length, sonra: l.filter(x => fotoAsama(x.aciklama) === 'sonra').length, fotolar };
+  // İnternetsiz çekilip bu cihazda gönderilmeyi bekleyen fotoğraflar da kanıt sayılır (bağlantı gelince gider)
+  const bekleyen = arizaninBekleyenleri(useFotoKuyruk(), f);
+  const say = (a: string) => l.filter(x => fotoAsama(x.aciklama) === a).length + bekleyen.filter(x => fotoAsama(x.aciklama) === a).length;
+  return { once: say('once'), sonra: say('sonra'), bekleyen: bekleyen.length, fotolar };
 }
 
 /** Öncesi / sonrası fotoğraf çekme düğmesi (telefonda kamera açılır) */
@@ -27,19 +32,30 @@ export function AsamaFotoDugme({ f, tesis, asama, say, tam }: { f: Ariza; tesis:
   const kb = useKayitBildir();
   const qc = useQueryClient();
   return (
-    <label className={`btn ${say ? 'btn--basarili' : 'btn--varsayilan'}${tam ? ' btn--tam' : ''}`} aria-disabled={bekle > 0 || !f.dbId || undefined}>
+    <label className={`btn ${say ? 'btn--basarili' : 'btn--varsayilan'}${tam ? ' btn--tam' : ''}`} aria-disabled={bekle > 0 || (!f.dbId && kipOku() !== 'canli') || undefined}>
       {say ? <CheckCircle2 size={16} aria-hidden /> : <Camera size={16} aria-hidden />}
       <span>{bekle ? 'Yükleniyor…' : say ? `${ASAMA_AD[asama]} fotoğrafı · ${say}` : `${ASAMA_AD[asama]} fotoğrafı çek`}</span>
-      <input type="file" accept="image/*" capture="environment" multiple hidden disabled={bekle > 0 || !f.dbId} aria-label={`${ASAMA_AD[asama]} fotoğrafı`} onChange={async e => {
+      <input type="file" accept="image/*" capture="environment" multiple hidden disabled={bekle > 0 || (!f.dbId && kipOku() !== 'canli')} aria-label={`${ASAMA_AD[asama]} fotoğrafı`} onChange={async e => {
         const d = [...(e.target.files || [])]; e.target.value = '';
-        if (!d.length || !f.dbId) return;
-        setBekle(d.length); let tamam = 0;
+        if (!d.length) return;
+        const aciklama = `Arıza kaydı · ${ASAMA_AD[asama]}`, hedef = { dbId: tesis?.dbId ?? null, kod: tesis?.kod || f.no };
+        // İnternet yoksa ya da arıza henüz sunucuya gitmediyse fotoğraf bu cihazda bekler; bağlantı gelince gider.
+        const sirala = async (x: Blob) => { const k = await kucult(x); await fotoKuyrugaEkle(k.blob, hedef, aciklama, f); };
+        setBekle(d.length); let tamam = 0, sirada = 0;
         for (const x of d) {
-          const r = await kaynak().fotoYukle(x, { dbId: tesis?.dbId ?? null, kod: tesis?.kod || f.no }, `Arıza kaydı · ${ASAMA_AD[asama]}`, f.dbId);
+          try {
+            if (kipOku() === 'canli' && (navigator.onLine === false || !f.dbId)) { await sirala(x); sirada++; }
+            else {
+              const r = await kaynak().fotoYukle(x, hedef, aciklama, f.dbId);
+              if (r.ok) tamam++;
+              else if (r.cevrimdisi && kipOku() === 'canli') { await sirala(x); sirada++; }
+              else { kb.hata(new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt)); break; }
+            }
+          } catch { kb.hata(new VeriHatasi('Fotoğraf okunamadı; başka bir kare deneyin.', false, false)); break; }
           setBekle(n => n - 1);
-          if (r.ok) tamam++; else { kb.hata(new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt)); break; }
         }
         setBekle(0);
+        if (sirada) kb.basari(`${sirada} ${ASAMA_AD[asama].toLocaleLowerCase('tr')} fotoğrafı bu cihazda saklandı; internet gelince ${f.no || 'arıza'} kaydına gönderilecek.`);
         if (tamam) { kb.basari(`${ASAMA_AD[asama]} fotoğrafı ${f.no} kaydına eklendi.`); qc.invalidateQueries({ queryKey: [kipOku(), 'arizaFoto', f.dbId] }); if (tesis?.dbId) qc.invalidateQueries({ queryKey: [kipOku(), 'foto', tesis.dbId] }); }
       }} />
     </label>
@@ -76,6 +92,7 @@ export function KapanisPenceresi({ f, tesis, kanit, acik, kapat, gonder, yukleni
             <AsamaFotoDugme f={f} tesis={tesis} asama="once" say={say.once} tam />
             <AsamaFotoDugme f={f} tesis={tesis} asama="sonra" say={say.sonra} tam />
           </div>
+          {say.bekleyen > 0 && <p className="kapanis-not" role="status" style={{ color: 'var(--fg-2)', fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>{say.bekleyen} fotoğraf bu cihazda bekliyor; internet gelince kendiliğinden gönderilecek.</p>}
         </section>
         <section className="kapanis-bolum">
           <h3><span className="adim-no">2</span>Kullanılan malzeme <small>{f.ekip} zimmetinden düşülür</small></h3>

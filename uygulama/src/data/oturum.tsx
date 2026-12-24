@@ -7,6 +7,7 @@ import type { Kullanici } from '@/lib/tipler';
 import { ESKI_SAYFA_ANAHTARI, ISTISNA_DISI, ROL_SAYFA, YETKI, type Rol, type SayfaYetki } from '@/lib/sabitler';
 import { istemci, onbellekSahibi, onbellekTemizle, onbellekYukle } from './sorgular';
 import { kuyrukSahibiAyarla } from './kuyruk';
+import { fotoKuyrukYenile } from './fotoKuyruk';
 import { denemeTemizle } from './kaynak';
 
 const PROFIL_KEY = 'ks2-profil'; // yalnız ad/rol — internetsiz açılış için; şifre YOK
@@ -34,7 +35,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   const [kip, setKip] = useState<Kip>(kipOku());
   const [cevrimdisiAcildi, setCevrimdisi] = useState(false);
   // Bekleyen kayıtlar kişiye özel (bkz. kuyruk.ts)
-  kuyrukSahibiAyarla(kullanici?.kullaniciAd);
+  kuyrukSahibiAyarla(kullanici?.kullaniciAd); fotoKuyrukYenile();
   const sonKullanici = (() => { try { return localStorage.getItem(KULLANICI_KEY) || ''; } catch { return ''; } })();
 
   useEffect(() => {

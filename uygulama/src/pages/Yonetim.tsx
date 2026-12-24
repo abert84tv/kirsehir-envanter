@@ -6,7 +6,8 @@ import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPi
 import { KurumAyarlari, YetkiPenceresi } from './yonetim/Ayarlar';
 import { IzlemeBildirimleri, IzlemeTanimlari } from '@/izleme/Tanimlar';
 import { Sayfa } from '@/layout/Sayfa';
-import { useVeri, useYaz, onbellekTemizle, useKuyruk } from '@/data/sorgular';
+import { useVeri, useYaz, onbellekTemizle, useKuyruk, useFotoKuyruk } from '@/data/sorgular';
+import { fotoKuyruktanSil, fotoYenidenDene } from '@/data/fotoKuyruk';
 import { kuyruktanSil, yenidenDene } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
 import { kaynak, denemeSifirla } from '@/data/kaynak';
@@ -245,9 +246,16 @@ function Hakkinda() {
 
 function BekleyenKayitlar() {
   const k = useKuyruk();
+  const fotolar = useFotoKuyruk();
   const onay = useOnay();
-  return <div className="kart"><div className="kart__ust"><h2 className="kart__baslik">İnternetsiz yapılan kayıtlar</h2><Rozet>{k.length}</Rozet></div><div className="kart__govde">
-    {k.length ? <div className="liste-sade" style={{ border: 0 }}>{k.map(x => (
+  return <div className="kart"><div className="kart__ust"><h2 className="kart__baslik">İnternetsiz yapılan kayıtlar</h2><Rozet>{k.length + fotolar.length}</Rozet></div><div className="kart__govde">
+    {fotolar.length > 0 && <div className="liste-sade" style={{ border: 0, marginBottom: 'var(--s-2)' }}>{fotolar.map(x => (
+      <div key={x.id} className="liste-sade__oge">
+        <span style={{ flex: 1 }}><b>Fotoğraf · {x.aciklama || x.kod}</b><small>{tarih(x.zaman, true)} · {x.durum === 'bekliyor' ? (x.arizaYerel && !x.arizaDbId ? 'arıza gidince gönderilecek' : 'internet gelince gönderilecek') : `gönderilemedi: ${x.hata}`}</small></span>
+        {x.durum === 'reddedildi' && <Dugme boy="kucuk" onClick={() => fotoYenidenDene(x.id)}>Yeniden dene</Dugme>}
+        <Dugme boy="kucuk" tur="sade" onClick={async () => { if (await onay({ baslik: 'Bu fotoğraf silinsin mi?', metin: 'Bu cihazda bekleyen fotoğraf sunucuya hiç gönderilmeden silinir. Geri alınamaz.', evet: 'Sil', tehlike: true })) fotoKuyruktanSil(x.id); }}>Sil</Dugme>
+      </div>))}</div>}
+    {k.length || fotolar.length ? <div className="liste-sade" style={{ border: 0 }}>{k.map(x => (
       <div key={x.id} className="liste-sade__oge">
         <span style={{ flex: 1 }}><b>{x.aciklama}</b><small>{tarih(x.zaman, true)} · {x.durum === 'bekliyor' ? 'internet gelince gönderilecek' : `gönderilemedi: ${x.hata}`}</small></span>
         {x.durum === 'reddedildi' && <Dugme boy="kucuk" onClick={() => yenidenDene(x.id)}>Yeniden dene</Dugme>}

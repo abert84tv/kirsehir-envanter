@@ -3,6 +3,7 @@
 // sekme görünürken 2 dk'da bir ve pencereye dönünce yenilenir; ekranlar yalnız kendi verisini ister.
 import { QueryClient, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { fotoKuyrukDinle, fotoKuyrukOku } from './fotoKuyruk';
 import { kuyrugaEkle, kuyrukDinle, kuyrukOku, sirada, type KuyrukIs, type KuyrukKayit } from './kuyruk';
 import { yazmaAcik } from '@/lib/kip';
 import { get, set, keys, del } from 'idb-keyval';
@@ -102,3 +103,4 @@ export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[]
 }
 export const kuyruktaMi = (d: unknown) => !!(d as { kuyrukta?: boolean } | null)?.kuyrukta;
 export function useKuyruk() { return useSyncExternalStore(kuyrukDinle, kuyrukOku, kuyrukOku); }
+export function useFotoKuyruk() { return useSyncExternalStore(fotoKuyrukDinle, fotoKuyrukOku, fotoKuyrukOku); }

@@ -6,8 +6,9 @@ import { SAYFALAR, TELEFON_ANA, type Sayfa } from './menu';
 import { Logo } from './Logo';
 import { useTema } from './tema';
 import { useOturum } from '@/data/oturum';
-import { useKuyruk, useVeri } from '@/data/sorgular';
+import { useFotoKuyruk, useKuyruk, useVeri } from '@/data/sorgular';
 import { kuyrukGonder, kuyrukOku } from '@/data/kuyruk';
+import { fotoBekleyenVar, fotoKuyrukGonder } from '@/data/fotoKuyruk';
 import { kaynak } from '@/data/kaynak';
 import { KAPALI_DURUM, ROL_AD } from '@/lib/sabitler';
 import { AcilirMenu, useBildir } from '@/ui/katman';
@@ -39,11 +40,13 @@ function KuyrukGondericisi() {
     if (kip !== 'canli') return;
     let iptal = false;
     const gonder = async () => {
-      if (iptal || !navigator.onLine || !kuyrukOku().some(k => k.durum === 'bekliyor')) return;
+      if (iptal || !navigator.onLine || (!kuyrukOku().some(k => k.durum === 'bekliyor') && !fotoBekleyenVar())) return;
       const r = await kuyrukGonder(kaynak());
-      if (r.gonderilen || r.reddedilen) qc.invalidateQueries();
-      if (r.gonderilen) bildir({ ton: 'ok', metin: `İnternet gelince ${r.gonderilen} bekleyen kayıt gönderildi.` });
-      if (r.reddedilen) bildir({ ton: 'tehlike', baslik: `${r.reddedilen} kayıt gönderilemedi`, metin: 'Sunucu kabul etmedi. Yönetim › Veri ve önbellek bölümünden bakabilirsiniz.' });
+      // Kayıtlar gittikten sonra fotoğraflar: internetsiz açılan arızanın fotoğrafı ancak arıza gidince bağlanabilir
+      const f = await fotoKuyrukGonder(kaynak());
+      if (r.gonderilen || r.reddedilen || f.gonderilen || f.reddedilen) qc.invalidateQueries();
+      if (r.gonderilen || f.gonderilen) bildir({ ton: 'ok', metin: `İnternet gelince ${[r.gonderilen ? `${r.gonderilen} bekleyen kayıt` : '', f.gonderilen ? `${f.gonderilen} fotoğraf` : ''].filter(Boolean).join(' ve ')} gönderildi.` });
+      if (r.reddedilen || f.reddedilen) bildir({ ton: 'tehlike', baslik: `${r.reddedilen + f.reddedilen} kayıt gönderilemedi`, metin: 'Sunucu kabul etmedi. Yönetim › Veri ve önbellek bölümünden bakabilirsiniz.' });
     };
     gonder();
     addEventListener('online', gonder);
@@ -58,8 +61,9 @@ function EsitlemeGostergesi() {
   const qc = useQueryClient();
   const { kip, kullanici } = useOturum();
   const kuyruk = useKuyruk();
+  const fotolar = useFotoKuyruk();
   if (kip === 'deneme') return <span className="esitleme-gosterge esitleme-gosterge--uyari" title="Örnek veri; sunucuya hiçbir şey gitmez"><FlaskConical aria-hidden /><span>Deneme · {ROL_AD[kullanici?.rol as keyof typeof ROL_AD] || ''}</span></span>;
-  const bekleyen = kuyruk.filter(k => k.durum === 'bekliyor').length, reddedilen = kuyruk.length - bekleyen;
+  const bekleyen = kuyruk.filter(k => k.durum === 'bekliyor').length + fotolar.filter(k => k.durum === 'bekliyor').length, reddedilen = kuyruk.length + fotolar.length - bekleyen;
   if (!cevrimici) return <span className="esitleme-gosterge esitleme-gosterge--tehlike" role="status" title="Yaptıklarınız bu cihazda saklanıyor"><CloudOff aria-hidden /><span>İnternet yok{bekleyen ? ` · ${bekleyen} kayıt bekliyor` : ''}</span></span>;
   if (bekleyen || reddedilen) return <a href="/yeni/yonetim/veri" className={sinif('esitleme-gosterge', reddedilen ? 'esitleme-gosterge--tehlike' : 'esitleme-gosterge--uyari')} title="Bekleyen kayıtları gör"><RefreshCw className={bekleyen ? 'doner' : undefined} aria-hidden /><span>{reddedilen ? `${reddedilen} kayıt gönderilemedi` : `${bekleyen} kayıt gönderiliyor`}</span></a>;
   return (

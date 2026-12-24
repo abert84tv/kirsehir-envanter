@@ -6,11 +6,11 @@ import { TUR } from '@/lib/sabitler';
 import { norm } from '@/lib/bicim';
 import type { Tesis } from '@/lib/tipler';
 
-export function TesisSecici({ id, dbId, sec, hatali }: { id: string; dbId: number | null; sec: (t: Tesis | null) => void; hatali?: boolean }) {
+export function TesisSecici({ id, dbId, sec, hatali, tur }: { id: string; dbId: number | null; sec: (t: Tesis | null) => void; hatali?: boolean; /** yalnız bu türdeki tesisler */ tur?: Tesis['tur'] }) {
   const tesisler = useVeri('tesisler');
   const [q, setQ] = useState('');
   const secili = tesisler.data?.find(t => t.dbId === dbId) || null;
-  const adaylar = useMemo(() => { const n = norm(q.trim()); return n.length < 2 ? [] : (tesisler.data || []).filter(t => norm(t.kod).includes(n) || norm(t.koy).includes(n)).slice(0, 8); }, [q, tesisler.data]);
+  const adaylar = useMemo(() => { const n = norm(q.trim()); return n.length < 2 ? [] : (tesisler.data || []).filter(t => (!tur || t.tur === tur) && (norm(t.kod).includes(n) || norm(t.koy).includes(n))).slice(0, 8); }, [q, tesisler.data, tur]);
   if (secili) return (
     <div className="secili-oge"><TurIsaret tur={secili.tur} /><span style={{ flex: 1 }}><b>{secili.kod}</b><br /><small>{TUR[secili.tur].ad} · {secili.koy} · {secili.ilce}</small></span>
       <Dugme boy="kucuk" tur="sade" onClick={() => sec(null)}>Değiştir</Dugme></div>);

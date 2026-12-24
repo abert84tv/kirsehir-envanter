@@ -14,6 +14,10 @@ import { DisaAktarDugmesi } from '@/ui/rapor';
 import type { Rapor } from '@/lib/rapor';
 import { ADIM_DK, OLAY_YOK, ROL_AD, SANAL_VARSAYILAN, sanalAdim, sanalBaslat, sanalGeometri, sanalIstasyon, sanalVana, type SanalAyar, type SanalDurum, type SanalOlaylar } from './sanal';
 import type { Nokta, VanaRol } from './tipler';
+import { envanterAyari } from './sanalEnvanter';
+import { SanalHarita, useBaglanti } from './SanalBaglanti';
+import { SanalSema } from './SanalSema';
+import { useEkran } from '@/ui/ekran';
 
 const AYAR_KEY = 'ks2-sanal-tesis-ayar';
 const ayarOku = (): SanalAyar => { try { return { ...SANAL_VARSAYILAN, ...JSON.parse(localStorage.getItem(AYAR_KEY) || '{}') }; } catch { return SANAL_VARSAYILAN; } };
@@ -22,9 +26,15 @@ const HIZ_AD: Record<Hiz, string> = { 0: 'Durduruldu', 1: '1 sn = 5 dk', 6: '1 s
 const saatYaz = (t: number) => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function SanalTesis() {
-  const [ayar, setAyar] = useState<SanalAyar>(ayarOku);
+  const [taban, setTaban] = useState<SanalAyar>(ayarOku);
+  const { telefon } = useEkran();
+  // Envanterden bir kuyu ve depo seçiliyse kod, köy, hat uzunluğu ve yazılı ölçüler onlardan gelir
+  const bag = useBaglanti();
+  const ayar = useMemo(() => (bag.cift ? envanterAyari(taban, bag.cift.kuyu, bag.cift.depo, bag.uzunlukM) : taban), [taban, bag.cift, bag.uzunlukM]);
   const ref = useRef<SanalDurum | null>(null);
-  if (!ref.current) ref.current = sanalBaslat(ayar, Date.now());
+  // tesis değişince benzetim yeni ölçülerle baştan başlar
+  const ayarAnahtar = JSON.stringify(ayar), sonAnahtar = useRef(ayarAnahtar);
+  if (!ref.current || sonAnahtar.current !== ayarAnahtar) { sonAnahtar.current = ayarAnahtar; ref.current = sanalBaslat(ayar, Date.now()); }
   const [olay, setOlay] = useState<SanalOlaylar>(OLAY_YOK);
   const [hiz, setHiz] = useState<Hiz>(1);
   const [, setTik] = useState(0);
@@ -62,6 +72,18 @@ export function SanalTesis() {
         <span style={{ marginLeft: 'auto', color: 'var(--fg-3)' }}>Sanal saat <b className="sayi" data-test="sanal-saat">{saatYaz(d.t)}</b></span>
       </div>
 
+      <Bolum baslik="Haritada kuyu–depo hattı" sag={<Rozet ton={v('pompa_calisiyor') ? 'ok' : 'notr'}>{v('pompa_calisiyor') ? 'Su depoya basılıyor' : 'Pompa duruyor, hat dolu'}</Rozet>}>
+        <SanalHarita b={bag} pompa={!!v('pompa_calisiyor') && hiz > 0} />
+      </Bolum>
+
+      <Bolum baslik="Saha benzetimi (yandan görünüş)">
+        <div>
+          <SanalSema dar={telefon} ayar={ayar} profil={bag.profil} durdu={!hiz} pompa={!!v('pompa_calisiyor')} debiKuyu={v('debi_kuyu') ?? 0} debiGiris={v('debi_depo_giris') ?? 0} debiCikis={v('debi_depo_cikis') ?? 0}
+            derinlik={v('seviye_kuyu') ?? ayar.statikSeviye} doluluk={oz.doluluk ?? 0} elektrik={!!v('sebeke_var')} rf={!!v('rf_dolu')} kacak={olay.hatPatladi || olay.terfiKacakYuzde > 0} klorBitti={olay.klorTankBos}
+            girisAcik={d.vana.giris.konum === 'acik'} cikisAcik={d.vana.cikis.konum === 'acik'} />
+        </div>
+      </Bolum>
+
       <Bolum baslik="Tesis ve ilişkileri">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 8 }}>
           <div className="kart" style={kutu}><b style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Droplets size={16} />Kuyu {ayar.kuyuKod}</b>
@@ -69,7 +91,7 @@ export function SanalTesis() {
             <span style={kucuk}>{sayi(v('debi_kuyu') ?? 0, 1)} m³/h · {sayi(v('basinc_cikis') ?? 0, 1)} bar<br />Su {sayi(v('seviye_kuyu') ?? 0, 1)} m derinde<br />Elektrik {v('sebeke_var') ? 'var' : 'yok'} · {sayi(v('enerji_kwh') ?? 0)} kWh</span></div>
           <div className="kart" style={kutu}><b style={{ display: 'flex', gap: 6, alignItems: 'center' }}><ArrowRight size={16} />Terfi hattı</b>
             <Rozet ton={oz.kacak.durum === 'kacak' ? 'tehlike' : oz.kacak.durum === 'suphe' ? 'uyari' : 'notr'}>{oz.kacak.durum === 'kacak' ? 'Kaçak' : oz.kacak.durum === 'suphe' ? 'Kaçak şüphesi' : oz.kacak.durum === 'yok' ? 'Kaçak yok' : 'Hesaplanamadı'}</Rozet>
-            <span style={kucuk}>{sayi(ayar.hatUzunlukM)} m · iç çap {ayar.hatIcCapMm} mm<br />Hat hacmi {sayi(hatM3, 1)} m³ (dolum ~{Math.round((hatM3 / ayar.pompaDebi) * 60)} dk)<br />Fark {oz.kacak.farkM3h == null ? '—' : `${sayi(oz.kacak.farkM3h, 2)} m³/h`}</span></div>
+            <span style={kucuk}>{sayi(ayar.hatUzunlukM)} m · iç çap {ayar.hatIcCapMm} mm<br />Hat hacmi {sayi(hatM3, 1)} m³ · çek valf ile hep dolu<br />Fark {oz.kacak.farkM3h == null ? '—' : `${sayi(Math.abs(oz.kacak.farkM3h) < 0.005 ? 0 : oz.kacak.farkM3h, 2)} m³/h`}</span></div>
           <div className="kart" style={kutu}><b style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Cylinder size={16} />Depo {ayar.depoKod}</b>
             <Rozet ton={dk.ton}>{dk.ad}</Rozet>
             <div className="ilerleme"><span style={{ width: `${Math.min(100, oz.doluluk ?? 0)}%`, background: (oz.doluluk ?? 0) < 15 ? 'var(--danger)' : 'var(--accent)' }} /></div>
@@ -136,7 +158,7 @@ export function SanalTesis() {
         <div className="liste-sade" data-test="olay-gunlugu">{d.gunluk.slice(0, 25).map((x, k) => <div key={`${x.t}-${k}`} className="liste-sade__oge"><span style={{ flex: 1 }}>{x.metin}</span><small className="sayi" style={{ color: x.ton === 'tehlike' ? 'var(--danger)' : 'var(--fg-3)' }}>{saatYaz(x.t)}</small></div>)}</div>
       </Bolum>
 
-      <TanimPenceresi acik={tanim} kapat={() => setTanim(false)} ayar={ayar} kaydet={a => { setAyar(a); localStorage.setItem(AYAR_KEY, JSON.stringify(a)); sifirla(a); setTanim(false); }} />
+      <TanimPenceresi acik={tanim} kapat={() => setTanim(false)} ayar={taban} envanterli={!!bag.cift} kaydet={a => { setTaban(a); localStorage.setItem(AYAR_KEY, JSON.stringify(a)); setOlay(OLAY_YOK); ref.current = null; setTik(x => x + 1); setTanim(false); }} />
     </div>
   );
 }
@@ -153,7 +175,7 @@ const ILISKI: string[][] = [
   ['Klor ölçer', 'Dozaj pompası', 'Depo PLC içinde', 'Debiye oranlı dozaj + ölçüme göre ince ayar']
 ];
 
-function TanimPenceresi({ acik, kapat, ayar, kaydet }: { acik: boolean; kapat: () => void; ayar: SanalAyar; kaydet: (a: SanalAyar) => void }) {
+function TanimPenceresi({ acik, kapat, ayar, kaydet, envanterli }: { acik: boolean; kapat: () => void; ayar: SanalAyar; kaydet: (a: SanalAyar) => void; envanterli: boolean }) {
   const [f, setF] = useState(ayar);
   useEffect(() => { if (acik) setF(ayar); }, [acik, ayar]);
   const sayiAlan = (k: keyof SanalAyar, etiket: string, birim?: string, carpan = 1) => (
@@ -163,7 +185,7 @@ function TanimPenceresi({ acik, kapat, ayar, kaydet }: { acik: boolean; kapat: (
   return (
     <Pencere acik={acik} kapat={kapat} baslik="Sanal tesis tanımı" genis
       alt={<><Dugme tur="sade" onClick={() => setF(SANAL_VARSAYILAN)}>Örnek değerlere dön</Dugme><Dugme tur="ana" disabled={hata} onClick={() => kaydet(f)}>Kaydet ve baştan başlat</Dugme></>}>
-      <p style={{ color: 'var(--fg-3)', marginTop: 0 }}>Bu değerler yalnız sanal tesis içindir ve bu tarayıcıda saklanır. Varsayılanlar örnektir, katalog değeri değildir.</p>
+      <p style={{ color: 'var(--fg-3)', marginTop: 0 }}>Bu değerler yalnız sanal tesis içindir ve bu tarayıcıda saklanır. Varsayılanlar örnektir, katalog değeri değildir.{envanterli ? ' Envanterden kuyu ve depo seçili: envanterde yazılı olan ölçüler ve hat uzunluğu buradakilerin yerine kullanılır.' : ''}</p>
       {hata && <Serit ton="tehlike">Ölçüleri kontrol edin: hepsi sıfırdan büyük olmalı, depo yüksekliği ölü seviyeden büyük, pompa kalkış yüzdesi RF dolu yüzdesinden küçük olmalı.</Serit>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 'var(--s-3)' }}>
         {sayiAlan('depoEn', 'Depo eni', 'm')}{sayiAlan('depoBoy', 'Depo boyu', 'm')}{sayiAlan('depoYukseklik', 'Su yüksekliği (taşma)', 'm')}{sayiAlan('oluSeviye', 'Ölü seviye', 'm')}{sayiAlan('goz', 'Göz sayısı')}

@@ -1,7 +1,8 @@
 // SANAL DENEME TESİSİ — tarayıcıda çalışan canlı benzetim. Gerçek veriye, sunucuya ve veritabanına hiç dokunmaz.
 // Bir DENEME köyünün tamamı: kuyu (pompa + sürücü + kuyu PLC) → terfi hattı → depo (seviye, RF + şamandıra, vanalar, klorlama, depo PLC) → köy.
+// Depo kuyudan yüksektedir: pompa çıkışındaki çek valf suyu hatta tutar. Hat hep dolu kalır; pompa durunca depoya su akmaz, kalkınca hemen akar.
 // Ayarlar (depo ölçüleri, hat, pompa debisi, nüfus…) ÖRNEKTİR ve kullanıcı tarafından değiştirilebilir; katalog değeri değildir.
-import { dolulukYuzde, hacim, hatHacmiM3 } from './hesap';
+import { dolulukYuzde, hacim } from './hesap';
 import type { DepoGeometri, Istasyon, Nokta, OlcumNoktasi, VanaRol } from './tipler';
 
 export interface SanalAyar {
@@ -34,7 +35,7 @@ export interface SanalOlaylar {
 export const OLAY_YOK: SanalOlaylar = { enerjiKesik: false, surucuAriza: false, rfAriza: false, hatPatladi: false, terfiKacakYuzde: 0, sebekeKacakM3h: 0, tuketimCarpani: 1, klorTankBos: false, haberlesmeYok: false, kapiAcik: false };
 export type VanaKonum = 'acik' | 'kapali' | 'arada';
 export interface SanalDurum {
-  t: number; h: number; pompa: boolean; kalkis: number | null; hatIci: number; bosalan: number; rfYok: number;
+  t: number; h: number; pompa: boolean; rfYok: number;
   kwh: number; hk: number; hg: number; hc: number; derin: number; aku: number; klorTank: number; klor: number; tahliyeDk: number;
   vana: Record<VanaRol, { konum: VanaKonum; hedef: 'acik' | 'kapali' }>;
   seriler: Record<string, Nokta[]>; gunluk: { t: number; metin: string; ton: 'bilgi' | 'uyari' | 'tehlike' }[];
@@ -56,7 +57,7 @@ export function sanalNoktalar(a: SanalAyar): OlcumNoktasi[] {
 function rng(s: number) { return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; }
 
 export function sanalBaslat(a: SanalAyar, baslangic: number, isinmaSaat = 72): SanalDurum {
-  const d: SanalDurum = { t: baslangic - isinmaSaat * 3_600_000, h: a.depoYukseklik * 0.7, pompa: false, kalkis: null, hatIci: 0, bosalan: 0, rfYok: 0,
+  const d: SanalDurum = { t: baslangic - isinmaSaat * 3_600_000, h: a.depoYukseklik * 0.7, pompa: false, rfYok: 0,
     kwh: 0, hk: 0, hg: 0, hc: 0, derin: a.statikSeviye, aku: 27.2, klorTank: a.klorTankL, klor: a.klorHedef, tahliyeDk: 0,
     vana: { giris: { konum: 'acik', hedef: 'acik' }, cikis: { konum: 'acik', hedef: 'acik' }, tahliye: { konum: 'kapali', hedef: 'kapali' } },
     seriler: {}, gunluk: [], kayipM3: 0, tasmaM3: 0, seed: 11 };
@@ -83,7 +84,7 @@ export function sanalAdim(d: SanalDurum, a: SanalAyar, o: SanalOlaylar, sessiz =
   const dol = dolulukYuzde(g, d.h);
   const rfGercek = dol >= a.rfDoluYuzde ? 1 : 0, rf = o.rfAriza ? 0 : rfGercek;
   // kuyu PLC: depo %X altına inince kalkar; RF "dolu" deyince, enerji gidince, arızada ya da giriş vanası kapalıyken durur
-  if (!d.pompa && dol < a.pompaBaslatYuzde && enerji && !ariza && girisAcik && !rf) { d.pompa = true; d.kalkis = d.t; yaz('Kuyu pompası kalktı (depo alt sınırın altında).'); }
+  if (!d.pompa && dol < a.pompaBaslatYuzde && enerji && !ariza && girisAcik && !rf) { d.pompa = true; yaz('Kuyu pompası kalktı (depo alt sınırın altında).'); }
   if (d.pompa) {
     const neden = rf ? 'RF "depo dolu" sinyali geldi' : !enerji ? 'şebeke elektriği kesildi' : ariza ? 'sürücü arızaya geçti' : !girisAcik ? 'depo giriş vanası kapalı' : null;
     if (neden) { d.pompa = false; d.rfYok = 0; yaz(`Kuyu pompası durdu: ${neden}.`, rf ? 'bilgi' : 'uyari'); }
@@ -91,14 +92,9 @@ export function sanalAdim(d: SanalDurum, a: SanalAyar, o: SanalOlaylar, sessiz =
   // depo PLC yedeği: depo dolu ama RF gelmiyorsa 4G ile pompayı durdurur
   if (d.pompa && dol >= 99.5 && !rf) { d.rfYok += ADIM_DK; if (d.rfYok >= a.yedekDurdurDk) { d.pompa = false; d.rfYok = 0; yaz(`Depo dolu ama RF sinyali yok: depo PLC'si ${a.yedekDurdurDk} dk sonra pompayı 4G ile durdurdu.`, 'tehlike'); } } else if (!d.pompa) d.rfYok = 0;
   const qk = d.pompa ? a.pompaDebi * (0.98 + r() * 0.04) * (o.hatPatladi ? 1.25 : 1) : 0;
-  const hatM3 = hatHacmiM3(a.hatUzunlukM, a.hatIcCapMm);
-  const dolum = d.pompa && d.kalkis != null && (d.t - d.kalkis) / 60_000 < (hatM3 / a.pompaDebi) * 60;
   const kacak = o.hatPatladi ? 0.7 : Math.max(0, Math.min(1, o.terfiKacakYuzde / 100));
-  let qg = d.pompa && !dolum ? qk * (1 - kacak) : 0;
-  if (d.pompa && !dolum) d.kayipM3 += qk * kacak * dt;
-  if (dolum) d.hatIci += qk * dt;
-  if (d.pompa) d.bosalan = 0;
-  if (!d.pompa && d.hatIci > 0) { if (!d.bosalan) d.bosalan = d.hatIci / 3; const b = Math.min(d.hatIci, d.bosalan); qg = b / dt; d.hatIci -= b; if (d.hatIci <= 0) d.bosalan = 0; }
+  const qg = qk * (1 - kacak);
+  d.kayipM3 += qk * kacak * dt;
   // köy tüketimi (saat profiliyle), şebeke kaçağı; çıkış vanası kapalıysa ya da depo ölü seviyedeyse köye su gitmez
   const saat = new Date(d.t).getHours();
   let qc = ((a.nufus * a.kisiBasi) / 1000 / 24) * (PROFIL_HAM[saat] / PORT) * o.tuketimCarpani * (0.9 + r() * 0.2) + o.sebekeKacakM3h;

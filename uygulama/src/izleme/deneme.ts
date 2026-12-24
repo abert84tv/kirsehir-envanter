@@ -36,9 +36,9 @@ export function izlemeDenemeUret(tesisler: Tesis[], simdiGercek = Date.now()): I
       devreyeAlmaBitis: i === 9 ? new Date(simdi + 12 * 86_400_000).toISOString() : null, beklenenDk: 15, nufus: Number(d.d.nufus) || null, faturalayan: 'muhtarlik' });
     const s: Record<string, Nokta[]> = {};
     const ek = (k: string, t: number, v: number) => (s[k] ||= []).push([t, +v.toFixed(3)]);
-    let h = yuk * (0.5 + r() * 0.4), pompa = false, kalkis = 0, kwh = 10000 + r() * 50000, hk = 1e5 * r(), hg = hk * 0.97, hc = hg * 0.95, derin = 40 + r() * 40, aku = 27.2;
-    const statik = derin; const dolumDk = (Math.PI * 0.055 ** 2 * hat) / qP * 60;
-    let rfAc = 0, hatIci = 0, bosalan = 0, oncekiPompa = false;
+    let h = yuk * (0.5 + r() * 0.4), pompa = false, kwh = 10000 + r() * 50000, hk = 1e5 * r(), hg = hk * 0.97, hc = hg * 0.95, derin = 40 + r() * 40, aku = 27.2;
+    const statik = derin;
+    let rfAc = 0;
     for (let t = bas; t <= simdi; t += ADIM_DK * 60_000) {
       const kalanSaat = (simdi - t) / 3_600_000;
       if (i === 5 && kalanSaat < 7) continue;                         // veri gelmiyor
@@ -49,18 +49,13 @@ export function izlemeDenemeUret(tesisler: Tesis[], simdiGercek = Date.now()): I
       let rf = dol >= 97 ? 1 : 0; if (i === 4 && kalanSaat < 24) rf = 0;
       if (rf) rfAc = 0; else if (dol >= 99.9 && pompa) rfAc += ADIM_DK;
       // pompa: depo %55 altına inince kalkar, RF "dolu" deyince durur; RF yoksa depo PLC'si 4G ile 30 dk sonra durdurur
-      if (!pompa && dol < 55 && enerji && !ariza) { pompa = true; kalkis = t; }
+      if (!pompa && dol < 55 && enerji && !ariza) pompa = true;
       if (pompa && (rf || rfAc >= 30 || !enerji || ariza)) { pompa = false; rfAc = 0; }
       const dt = ADIM_DK / 60;
       const qk = pompa ? qP * (0.98 + r() * 0.04) : 0;
-      const dolumda = pompa && (t - kalkis) / 60_000 < dolumDk;
       const kacak = i === 1 && kalanSaat < 48 ? 0.15 : 0;
-      // Pompa kalkınca hat dolar (depoya su gelmez); durunca hattaki su depoya boşalır: su kaybolmaz
-      let qg = pompa && !dolumda ? qk * (1 - kacak) * (0.995 + r() * 0.01) : 0;
-      if (dolumda) hatIci += qk * dt;
-      if (!pompa && oncekiPompa) { bosalan = hatIci / 3; }
-      if (!pompa && hatIci > 0) { const b = Math.min(hatIci, bosalan); qg = b / dt; hatIci -= b; }
-      oncekiPompa = pompa;
+      // Depo kuyudan yüksekte, çek valf suyu hatta tutar: depoya yalnız pompa çalışırken su girer
+      const qg = pompa ? qk * (1 - kacak) * (0.995 + r() * 0.01) : 0;
       let qc = qOrt * (PROFIL_HAM[saat] / PORT) * (0.9 + r() * 0.2);
       if (i === 3 && kalanSaat < 72) qc += 2.5;
       const v = Math.max(0, hacim(g, h) + (qg - qc) * dt);

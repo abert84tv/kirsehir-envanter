@@ -52,11 +52,13 @@ export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
   zemin?: Zemin; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
   /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
+  /** Akan su gösterilen güzergâh (hareket: pompa çalışıyor) */ akis?: { noktalar: [number, number][]; hareket: boolean } | null;
+  /** Bu noktaların hepsi görünecek biçimde yakınlaştır */ sigdir?: [number, number][] | null;
   /** Haritada basılı tutulunca (masaüstünde sağ tık) */ uzunBas?: (lat: number, lon: number) => void;
   /** Kapanan arızalar (yeri bilinenler ayrı simgeyle) */ kapananlar?: Ariza[]; arizaSec?: (f: Ariza) => void;
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const uzunRef = useRef(uzunBas); uzunRef.current = uzunBas;
   const arizaSecRef = useRef(arizaSec); arizaSecRef.current = arizaSec;
@@ -199,6 +201,23 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const k = katman.current; if (!k) return; k.s.clearLayers();
     for (const h of halkalar || []) L.circleMarker([h.lat, h.lon], { radius: 17, color: h.renk, weight: 4, fillColor: h.renk, fillOpacity: .18, interactive: true }).bindTooltip(kacis(h.ipucu), { direction: 'top', offset: [0, -16] }).addTo(k.s);
   }, [halkalar]);
+  // Akan su: hat her zaman dolu (mavi), pompa çalışırken üstünde kesik çizgi yürür. Hareket için SVG çizici gerekir (harita tuval çizicili).
+  const akisK = useRef<{ g: L.LayerGroup; svg: L.SVG } | null>(null);
+  const akisAnahtar = akis ? `${akis.hareket}:${akis.noktalar.map(p => p.join(',')).join(';')}` : '';
+  useEffect(() => {
+    const m = harita.current; if (!m || !akis) return;
+    const svg = akisK.current?.svg ?? L.svg(), g = L.layerGroup().addTo(m); akisK.current = { g, svg };
+    L.polyline(akis.noktalar, { renderer: svg, color: '#2e86de', weight: 7, opacity: .9, interactive: false }).addTo(g);
+    if (akis.hareket) L.polyline(akis.noktalar, { renderer: svg, color: '#fff', weight: 3, opacity: .95, interactive: false, className: 'harita-akis' }).addTo(g);
+    return () => { g.remove(); };
+  }, [akisAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { akisK.current = null; }, [kucuk]);
+  const sigdirAnahtar = sigdir ? sigdir.map(p => p.join(',')).join(';') : '';
+  useEffect(() => {
+    const m = harita.current; if (!m || !sigdir?.length) return;
+    const b = L.latLngBounds(sigdir); sonSinir.current = null; merkezTut.current = b.getCenter();
+    m.invalidateSize({ pan: false }); m.fitBounds(b, { padding: [40, 40], maxZoom: 17, animate: false });
+  }, [sigdirAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ölçüm / kesit çizgisi
   useEffect(() => {
     const k = katman.current; if (!k) return; k.c.clearLayers();

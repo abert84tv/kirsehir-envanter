@@ -80,7 +80,14 @@ export function useYaz<A>(fn: (a: A) => Promise<Sonuc<unknown>>, yenile: Liste[]
       if (!r.ok) throw new VeriHatasi(r.err, !!r.cevrimdisi, !!r.salt);
       return r.data;
     },
-    onSuccess: (d) => { if (!(d as { kuyrukta?: boolean })?.kuyrukta) for (const k of yenile) qc.invalidateQueries({ queryKey: [kipOku(), k] }); }
+    onSuccess: (d) => {
+      if ((d as { kuyrukta?: boolean })?.kuyrukta) return;
+      for (const k of yenile) {
+        qc.invalidateQueries({ queryKey: [kipOku(), k] });
+        // Cihazdaki kopya da eskimiş sayılsın: sayfa yeniden açılınca bu liste taze sanılıp eski hâli gösterilmesin
+        get(anahtar(k)).then(v => (v ? set(anahtar(k), { ...v, zaman: 0 }) : undefined)).catch(() => {});
+      }
+    }
   });
 }
 export const kuyruktaMi = (d: unknown) => !!(d as { kuyrukta?: boolean } | null)?.kuyrukta;

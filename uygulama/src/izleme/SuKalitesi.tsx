@@ -42,7 +42,7 @@ export default function SuKalitesi() {
   };
   if (y.suKalite === 'yok') return <Sayfa baslik="Su kalitesi ve klor" dolgulu><BosDurum ikon={<Lock />} baslik="Bu sayfa için yetkiniz yok" aciklama="Su kalitesi sayfası rolünüzde kapalı. Yönetici, Yönetim › Kullanıcılar › Kişiye özel yetkiler'den açabilir." /></Sayfa>;
   if (q.isLoading) return <Sayfa baslik="Su kalitesi ve klor" dolgulu><Iskelet y={200} r={14} /></Sayfa>;
-  if (q.error instanceof HazirDegil) return <Sayfa baslik="Su kalitesi ve klor" dolgulu><BosDurum ikon={<Database />} baslik="Uzaktan izleme henüz kurulmadı" aciklama={<>Ölçümler kuyu ve depo cihazları bağlanınca gelir. Ekranı denemek için <b>Örnek veriyle dene</b> kipine geçin.</>} /></Sayfa>;
+  if (q.error instanceof HazirDegil) return <Sayfa baslik="Su kalitesi ve klor" dolgulu><BosDurum ikon={<Database />} baslik="Uzaktan izleme henüz kurulmadı" aciklama={<>Ölçümler kuyu ve depo cihazları bağlanınca gelir.</>} /></Sayfa>;
   if (!v) return <Sayfa baslik="Su kalitesi ve klor" dolgulu><BosDurum ikon={<FlaskConical />} baslik="Veri alınamadı" aciklama={q.error?.message} /></Sayfa>;
   const disari = v.istasyonlar.filter(i => ['klor', 'ph', 'iletkenlik', 'bulaniklik'].some(k => { const t = ton(k, deger(i, k)); return t === 'uyari' || t === 'tehlike'; })).length;
   const secili = v.istasyonlar.find(i => i.id === koy) || v.istasyonlar[0];

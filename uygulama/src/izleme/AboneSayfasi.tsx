@@ -46,7 +46,7 @@ export default function AboneSayfasi() {
 
   if (y.abone === 'yok') return <Sayfa baslik="Abone ve fatura" dolgulu><BosDurum ikon={<Lock />} baslik="Bu sayfa için yetkiniz yok" aciklama="Abone ve fatura sayfası rolünüzde kapalı. Yönetici, Yönetim › Kullanıcılar › Kişiye özel yetkiler'den açabilir." /></Sayfa>;
   if (q.isLoading || iz.isLoading) return <Sayfa baslik="Abone ve fatura" dolgulu><Iskelet y={200} r={14} /></Sayfa>;
-  if (q.error instanceof HazirDegil || iz.error instanceof HazirDegil) return <Sayfa baslik="Abone ve fatura" dolgulu><BosDurum ikon={<Database />} baslik="Abone sistemi henüz kurulmadı" aciklama={<>Aboneler, sayaçlar ve faturalar için veritabanı hazırlığı yazıldı ama onayınız olmadan uygulanmadı. Ekranı denemek için <b>Örnek veriyle dene</b> kipine geçin.</>} /></Sayfa>;
+  if (q.error instanceof HazirDegil || iz.error instanceof HazirDegil) return <Sayfa baslik="Abone ve fatura" dolgulu><BosDurum ikon={<Database />} baslik="Abone sistemi henüz kurulmadı" aciklama={<>Aboneler, sayaçlar ve faturalar için veritabanı hazırlığı yazıldı ama onayınız olmadan uygulanmadı.</>} /></Sayfa>;
   if (!d || !v) return <Sayfa baslik="Abone ve fatura" dolgulu><BosDurum ikon={<Receipt />} baslik="Veri alınamadı" aciklama={(q.error || iz.error)?.message} /></Sayfa>;
 
   const [ab, ae] = aralikMs(aralik);

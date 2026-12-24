@@ -1,12 +1,12 @@
--- UYGULANMADI. Programın 3. bölümü (kuyu ve depo uzaktan izleme) için veritabanı hazırlığı.
--- Kullanıcı onayı olmadan canlıya uygulanmaz. Geri almak için: 2026-12-24-izleme-3-bolum-GERI.sql
+-- 2026-12-24 canlıya uygulandı. Programın 3. bölümü (kuyu ve depo uzaktan izleme) için veritabanı hazırlığı.
+-- Geri almak için: 2026-12-24-izleme-3-bolum-GERI.sql
 -- Önkoşul: mevcut telemetri modülü (telemetri_cihaz, telemetri_olcum, telemetri_son, telemetri_yaz, oturum_sahibi).
 -- İlke: program CİHAZI değil ÖLÇÜM NOKTASINI tanır. PLC/router/sensör değişince nokta ve geçmişi kalır (uygulama/src/izleme/profil.ts: saha profili).
 -- Bütün tablolarda RLS açık; tablolara GRANT verilmez, erişim yalnız aşağıdaki işlevlerle.
 
 -- 0) Su izleme işlem yetkileri: kişiye özel istisna (kullanicilar.yetki_istisna) rolün varsayılanını ezer; programdaki YETKI tablosuyla aynı.
 create or replace function izleme_yetkisi(k kullanicilar, p_yetki text)
-returns boolean language sql stable as $$
+returns boolean language sql stable set search_path = public as $$
   select coalesce(
     case when k.rol::text = 'yonetici' then (case when (k.yetki_istisna ->> p_yetki)::boolean is true then true end) else (k.yetki_istisna ->> p_yetki)::boolean end,
     case p_yetki
@@ -20,6 +20,8 @@ returns boolean language sql stable as $$
       when 'arizaAc' then k.rol::text in ('yonetici', 'mudur', 'muhendis', 'operator', 'sef')
       else false end)
 $$;
+-- Yalnız aşağıdaki işlevlerin içinden çağrılır
+revoke execute on function izleme_yetkisi(kullanicilar, text) from public, anon, authenticated;
 
 -- 1) Kuyu–terfi hattı–depo zinciri ("istasyon"): bir köyün su sistemi
 create table if not exists izleme_istasyon (

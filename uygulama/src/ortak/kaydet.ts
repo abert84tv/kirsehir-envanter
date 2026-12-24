@@ -9,7 +9,7 @@ export function useKayitBildir() {
       ? bildir({ ton: 'uyari', baslik: 'Bu cihazda saklandı', metin: 'İnternet yok. Kayıt kaybolmaz; bağlantı gelince kendiliğinden gönderilecek.' })
       : bildir({ ton: 'ok', metin }),
     hata: (e: unknown) => {
-      if (e instanceof VeriHatasi && e.salt) return bildir({ ton: 'uyari', baslik: 'Kaydedilmedi', metin: 'Bu önizleme salt okunur. Değişiklikleri denemek için “Örnek veriyle dene” kipini kullanın.' });
+      if (e instanceof VeriHatasi && e.salt) return bildir({ ton: 'uyari', baslik: 'Kaydedilmedi', metin: 'Bu önizleme salt okunur; değişiklik kaydedilmez.' });
       if (e instanceof VeriHatasi && e.cevrimdisi) return bildir({ ton: 'tehlike', baslik: 'Kaydedilmedi', metin: 'Sunucuya ulaşılamadı. Girdikleriniz bu pencerede duruyor; bağlantı gelince yeniden kaydedin.' });
       bildir({ ton: 'tehlike', baslik: 'Kaydedilmedi', metin: (e as Error)?.message || 'Bilinmeyen hata.' });
     }

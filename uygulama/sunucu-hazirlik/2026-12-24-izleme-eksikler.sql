@@ -1,5 +1,5 @@
--- UYGULANMADI. Su izleme eksikleri: ayarlar (su kalitesi sınırları, klor hedefi, SMS bildirim kuralları, uyarı → arıza bağı),
--- tesis tanımı kaydı, abone, sayaç okuma, tarife ve fatura. Kullanıcı onayı olmadan canlıya uygulanmaz.
+-- 2026-12-24 canlıya uygulandı. Su izleme eksikleri: ayarlar (su kalitesi sınırları, klor hedefi, SMS bildirim kuralları, uyarı → arıza bağı),
+-- tesis tanımı kaydı, abone, sayaç okuma, tarife ve fatura.
 -- Önkoşul: 2026-12-24-izleme-3-bolum.sql (izleme_istasyon, izleme_yetkisi, oturum_sahibi). Geri almak için: 2026-12-24-izleme-eksikler-GERI.sql
 -- Bütün tablolarda RLS açık; tablolara GRANT verilmez, erişim yalnız aşağıdaki işlevlerle. Yetkiler programdaki YETKI tablosuyla aynıdır.
 
@@ -100,6 +100,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare k kullanicilar;
 begin
   k := oturum_sahibi(p_token);
+  -- Abone adları kişisel veridir: sayfayı göremeyen rol listeyi de alamaz (kişiye özel sayfa yetkisi rolü ezer)
+  if k.rol::text <> 'yonetici' and coalesce(k.sayfa_yetki ->> 'abone', case when k.rol::text in ('sef', 'izleyici', 'muhtar') then 'yok' else 'tam' end) = 'yok' then
+    raise exception 'Abone bilgilerini görme yetkiniz yok.';
+  end if;
   return jsonb_build_object(
     'aboneler', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'aboneNo', a.abone_no, 'ad', a.ad, 'ilce', a.ilce, 'koy', a.koy, 'istasyonId', a.istasyon_id, 'tip', a.tip, 'sayacNo', a.sayac_no, 'sayacTur', a.sayac_tur, 'durum', a.durum, 'acilis', a.acilis) order by a.koy, a.abone_no) from abone a), '[]'::jsonb),
     'okumalar', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'aboneId', o.abone_id, 'zaman', o.zaman, 'endeks', o.endeks, 'kaynak', o.kaynak, 'okuyan', o.okuyan) order by o.zaman) from sayac_okuma o where o.zaman > now() - interval '400 days'), '[]'::jsonb),

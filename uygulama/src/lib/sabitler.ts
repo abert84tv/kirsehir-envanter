@@ -1,13 +1,14 @@
 // Program sabitleri — eski programın src/sabitler dosyalarıyla aynı anlamda (veritabanı değerleri değişmez).
-export type TesisTuru = 'kuyu' | 'depo' | 'ag' | 'ges' | 'baca' | 'vana';
-export const TESIS_TURLERI: TesisTuru[] = ['kuyu', 'depo', 'ag', 'ges', 'baca', 'vana'];
+export type TesisTuru = 'kuyu' | 'depo' | 'ag' | 'ges' | 'baca' | 'vana' | 'memba';
+export const TESIS_TURLERI: TesisTuru[] = ['kuyu', 'depo', 'memba', 'ag', 'ges', 'baca', 'vana'];
 export const TUR: Record<TesisTuru, { ad: string; cogul: string; tam: string; on: string }> = {
   kuyu: { ad: 'Kuyu', cogul: 'Kuyular', tam: 'Su kuyusu', on: 'KUY' },
   depo: { ad: 'Depo', cogul: 'Depolar', tam: 'Su deposu', on: 'DEP' },
   ag: { ad: 'AG panosu', cogul: 'AG panoları', tam: 'AG şebeke / pano', on: 'AGP' },
   ges: { ad: 'GES', cogul: 'GES', tam: 'Güneş enerji santrali', on: 'GES' },
   baca: { ad: 'Baca', cogul: 'Bacalar', tam: 'Şebeke bacası', on: 'BAC' },
-  vana: { ad: 'Vana', cogul: 'Vanalar', tam: 'Şebeke vanası', on: 'VAN' }
+  vana: { ad: 'Vana', cogul: 'Vanalar', tam: 'Şebeke vanası', on: 'VAN' },
+  memba: { ad: 'Cazibeli kaynak', cogul: 'Cazibeli kaynaklar', tam: 'Cazibeyle gelen su kaynağı', on: 'MEM' }
 };
 
 export type TesisDurum = 'aktif' | 'ariza' | 'pasif';
@@ -54,7 +55,7 @@ export const ARIZA_GRUP: Record<string, { ad: string; sebeke: boolean; tesis: Te
   ges: { ad: 'GES', sebeke: false, tesis: 'ges', turler: ['İnverter arızası', 'Panel kırığı', 'Panel kirli', 'Üretim düşüklüğü', 'Bağlantı / şalt arızası', 'Kablo / konnektör arızası', 'Diğer'] },
   kanal: { ad: 'Kanalizasyon', sebeke: true, tesis: null, turler: ['Tıkanıklık', 'Taşma', 'Rögar kapağı kırık / yok', 'Koku', 'Hat çökmesi / göçük', 'Foseptik dolu', 'Diğer'] }
 };
-export const TESIS_GRUP: Record<TesisTuru, string> = { kuyu: 'kuyu', depo: 'depo', ag: 'elektrik', ges: 'ges', baca: 'su', vana: 'su' };
+export const TESIS_GRUP: Record<TesisTuru, string> = { kuyu: 'kuyu', depo: 'depo', ag: 'elektrik', ges: 'ges', baca: 'su', vana: 'su', memba: 'su' };
 
 // Alan tanımı: [anahtar, etiket, birim, tip]. DSİ ruhsat alanı 2026-12 kaldırıldı (kullanıcı kararı).
 export type AlanTip = 'sayi' | 'metin' | 'tarih' | 'uzun' | 'evet';
@@ -76,7 +77,11 @@ export const ALANLAR: Record<TesisTuru, [string, AlanTanim[]][]> = {
   ag: [['AG panosu', [['year', 'Kurulum yılı', '', 'sayi'], ['pano', 'Pano tipi', '', 'metin'], ['trafoTipi', 'Trafo tipi', '', 'metin'], ['trafo', 'Besleyen trafo', 'kVA', 'sayi'], ['sigorta', 'Ana sigorta', 'A', 'sayi'], ['brans', 'Branş sigortası', 'A', 'sayi'], ['kalkis', 'Kalkış tipi', '', 'metin'], ['klor', 'Kompanzasyon', '', 'evet'], ['bakim', 'Son bakım', '', 'tarih']]]],
   ges: [['GES', [['year', 'Devreye alma yılı', '', 'sayi'], ['guc', 'Kurulu güç', 'kW', 'sayi'], ['panelAdet', 'Panel adedi', '', 'sayi'], ['inverter', 'İnverter', '', 'metin'], ['baglanti', 'Bağlantı tipi', '', 'metin'], ['bakim', 'Son bakım', '', 'tarih']]]],
   baca: [['Baca', [['ad', 'Çizimdeki adı', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin'], ['parca', 'Boru parçası', '', 'metin'], ['cap', 'Boru çapı', 'mm', 'sayi'], ['zeminKot', 'Zemin kotu', 'm', 'sayi'], ['piyezoKot', 'Piyezometre kotu', 'm', 'sayi'], ['basinc', 'İşletme basıncı', 'm', 'sayi'], ['bakim', 'Son bakım', '', 'tarih']]]],
-  vana: [['Vana', [['ad', 'Çizimdeki adı', '', 'metin'], ['vanaTip', 'Vana tipi', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin'], ['parca', 'Boru parçası', '', 'metin'], ['cap', 'Boru çapı', 'mm', 'sayi'], ['zeminKot', 'Zemin kotu', 'm', 'sayi'], ['bakim', 'Son bakım', '', 'tarih']]]]
+  vana: [['Vana', [['ad', 'Çizimdeki adı', '', 'metin'], ['vanaTip', 'Vana tipi', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin'], ['parca', 'Boru parçası', '', 'metin'], ['cap', 'Boru çapı', 'mm', 'sayi'], ['zeminKot', 'Zemin kotu', 'm', 'sayi'], ['bakim', 'Son bakım', '', 'tarih']]]],
+  memba: [
+    ['Kaynak', [['year', 'Yapım (kaptaj) yılı', '', 'sayi'], ['debi', 'Debi', 'L/s', 'sayi'], ['kot', 'Kaynak kotu', 'm', 'sayi'], ['kaptaj', 'Kaptaj tipi', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin']]],
+    ['Su kalitesi ve bakım', [['suAnaliz', 'Su analizi sonucu', '', 'metin'], ['suAnalizTarih', 'Analiz tarihi', '', 'tarih'], ['bakim', 'Son bakım', '', 'tarih']]]
+  ]
 };
 // Kartın üstünde her zaman görünen temel alanlar
 export const TEMEL_ALAN: Record<TesisTuru, string[]> = {
@@ -85,9 +90,10 @@ export const TEMEL_ALAN: Record<TesisTuru, string[]> = {
   ag: ['pano', 'trafo', 'sigorta', 'kalkis'],
   ges: ['guc', 'panelAdet', 'inverter', 'baglanti'],
   baca: ['hat', 'cap', 'zeminKot', 'basinc'],
-  vana: ['vanaTip', 'hat', 'cap', 'zeminKot']
+  vana: ['vanaTip', 'hat', 'cap', 'zeminKot'],
+  memba: ['debi', 'kot', 'kaptaj', 'hat']
 };
-export const BAKIM_PERIYOT_GUN: Record<TesisTuru, number> = { kuyu: 180, depo: 365, ag: 365, ges: 180, baca: 365, vana: 365 };
+export const BAKIM_PERIYOT_GUN: Record<TesisTuru, number> = { kuyu: 180, depo: 365, ag: 365, ges: 180, baca: 365, vana: 365, memba: 365 };
 
 export const HAT_TURU: Record<string, { ad: string; renk: string }> = {
   terfi: { ad: 'Terfi hattı', renk: '#1366d6' }, isale: { ad: 'İsale hattı', renk: '#0d9488' }, sebeke: { ad: 'Şebeke', renk: '#0891b2' },

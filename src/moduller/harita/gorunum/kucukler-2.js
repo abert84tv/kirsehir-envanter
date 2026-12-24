@@ -47,7 +47,7 @@
       // Arıza modülü kapalıyken telefon haritasında arıza düğmesinin yerine yeni tesis düğmesi (masaüstünde üst çubukta zaten var)
       yeniTesisHaritaVar: s.device === 'phone' && !arizaOn && (can('create') || can('tesisOner')),
       map: {
-        filtreBos: !['kuyu', 'depo', 'ag', 'ges', 'baca', 'vana'].some(k => s.filter[k]),
+        filtreBos: !['kuyu', 'depo', 'ag', 'ges', 'baca', 'vana', 'memba'].some(k => s.filter[k]),
         hepsiniAc: () => this.setState({ filter: { ...s.filter, kuyu: true, depo: true, ag: true, ges: true, baca: true, vana: true, kaynak: true, memba: true } }, () => this.pushMap()),
         display: tabId === 'harita' ? 'flex' : 'none', arizaBtn: canCreateFault ? 'flex' : 'none' },
       zoomIn: () => this.setState({ zoom: Math.min(15.5, s.zoom + 1) }),

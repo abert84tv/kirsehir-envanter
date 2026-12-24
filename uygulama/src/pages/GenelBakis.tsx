@@ -15,7 +15,7 @@ import { stokOzeti } from '@/ortak/ambar';
 import { useState } from 'react';
 import { ArizaFormu } from './isler/ArizaFormu';
 
-const TUR_RENK: Record<string, string> = { kuyu: 'var(--t-kuyu)', depo: 'var(--t-depo)', ag: 'var(--t-ag)', ges: 'var(--t-ges)', baca: 'var(--t-baca)', vana: 'var(--t-vana)' };
+const TUR_RENK: Record<string, string> = { kuyu: 'var(--t-kuyu)', depo: 'var(--t-depo)', ag: 'var(--t-ag)', ges: 'var(--t-ges)', baca: 'var(--t-baca)', vana: 'var(--t-vana)', memba: 'var(--t-memba)' };
 function selam() { const s = new Date().getHours(); return s < 5 ? 'İyi geceler' : s < 12 ? 'Günaydın' : s < 18 ? 'İyi günler' : 'İyi akşamlar'; }
 
 export default function GenelBakis() {

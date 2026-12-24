@@ -25,7 +25,7 @@ const IMZA: Record<string, string> = {
   // sunucu-hazirlik/2026-12-24-muhtar-ve-mesaj.sql ile gelecek; muhtar rolü de o dosyayla açılır (henüz uygulanmadı)
   muhtar_talepleri: 'p_token', muhtar_talep_ekle: 'p_token,p_konu,p_aciklama,p_oncelik,p_tip'
 };
-const ENUM = { ariza_durum: 'acik,atandi,sahada,cozuldu,bilgi,bekleme,yonlendirildi,kontrol,yeniden,iptal,mudur_onayi', ariza_oncelik: 'Acil,Yüksek,Normal,Düşük', rol: 'yonetici,mudur,muhendis,sef,personel,operator,izleyici', tesis_durum: 'aktif,ariza,pasif', tesis_turu: 'kuyu,depo,ag,ges,baca,vana' };
+const ENUM = { ariza_durum: 'acik,atandi,sahada,cozuldu,bilgi,bekleme,yonlendirildi,kontrol,yeniden,iptal,mudur_onayi', ariza_oncelik: 'Acil,Yüksek,Normal,Düşük', rol: 'yonetici,mudur,muhendis,sef,personel,operator,izleyici', tesis_durum: 'aktif,ariza,pasif', tesis_turu: 'kuyu,depo,ag,ges,baca,vana,memba' };
 const AMBAR_ANAHTAR = ['id', 'tur', 'malzeme', 'adet', 'birim', 'ambar', 'ekip', 'not', 'assetId'];
 
 const kaynak = readFileSync('src/lib/sunucu.ts', 'utf8');

@@ -35,11 +35,12 @@ export function tokenYaz(t) {
 }
 
 // Tek giriş noktası: fonksiyon çağırır, hatayı Türkçeleştirir, çevrimdışıyı ayırır
-async function cagir(ad, arg) {
+async function cagir(ad, arg, bas) {
   const c = await istemci();
   if (!c) return { ok: false, cevrimdisi: true, err: 'Bağlantı kurulamadı.' };
   try {
-    const { data, error } = await c.rpc(ad, arg);
+    const istek = c.rpc(ad, arg);
+    const { data, error } = await (bas ? istek.range(bas, bas + 999) : istek);
     if (error) {
       const ag = /fetch|network|failed to fetch/i.test(error.message || '');
       return { ok: false, cevrimdisi: ag, err: temizle(error.message) };

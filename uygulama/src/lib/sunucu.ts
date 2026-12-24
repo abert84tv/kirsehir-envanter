@@ -10,6 +10,7 @@ const ANON = 'sb_publishable_U2WQsXUNkYAQ2aQ-f6npRA_Uhz8Yktc';
 const TOKEN_KEY = 'ks-oturum'; // eski programla aynı anahtar: iki sürüm aynı oturumu paylaşır
 const BUCKET = 'fotograflar';
 const ZAMAN_ASIMI = 15000;
+const SAYFA = 1000; // PostgREST max-rows
 
 let istemci: SupabaseClient | null = null;
 function sb(): SupabaseClient {
@@ -26,12 +27,13 @@ function temizle(msg?: string): string {
   return m;
 }
 
-export async function cagir<T = unknown>(ad: string, arg: Record<string, unknown> = {}): Promise<Sonuc<T>> {
+export async function cagir<T = unknown>(ad: string, arg: Record<string, unknown> = {}, bas = 0): Promise<Sonuc<T>> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, cevrimdisi: true, err: 'İnternet bağlantısı yok.' };
   const kontrol = new AbortController();
   const zaman = setTimeout(() => kontrol.abort(), ZAMAN_ASIMI);
   try {
-    const { data, error } = await sb().rpc(ad, arg).abortSignal(kontrol.signal);
+    const istek = sb().rpc(ad, arg);
+    const { data, error } = await (bas ? istek.range(bas, bas + SAYFA - 1) : istek).abortSignal(kontrol.signal);
     if (error) {
       const ag = /fetch|network|abort|failed to fetch|load failed/i.test(error.message || '');
       return { ok: false, cevrimdisi: ag, err: ag ? 'Sunucuya ulaşılamadı.' : temizle(error.message) };
@@ -108,8 +110,15 @@ export const sifreDegistir = (yeni: string) => yaz('sifre_degistir', { ...tk(), 
 
 // ── listeler
 const liste = async <T,>(ad: string, f: (r: Satir) => T, ek: Record<string, unknown> = {}): Promise<Sonuc<T[]>> => {
-  const r = await cagir<Satir[]>(ad, { ...tk(), ...ek });
-  return r.ok ? { ok: true, data: (r.data || []).map(f) } : r;
+  const arg = { ...tk(), ...ek }, hepsi: Satir[] = [];
+  // Sunucu tek yanıtta en çok SAYFA satır verir: dolu gelen her yanıttan sonra devamı istenir.
+  for (;;) {
+    const r = await cagir<Satir[]>(ad, arg, hepsi.length);
+    if (!r.ok) return r;
+    const d = r.data || [];
+    hepsi.push(...d);
+    if (d.length < SAYFA) return { ok: true, data: hepsi.map(f) };
+  }
 };
 export const tesisListesi = () => liste('tesis_listesi', tesisSuret);
 export async function arizaListesi(): Promise<Sonuc<Ariza[]>> {

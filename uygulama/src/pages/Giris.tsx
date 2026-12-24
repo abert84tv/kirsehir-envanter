@@ -5,7 +5,7 @@ import { Alan, Dugme, Giris as Kutu, IkonDugme, Serit } from '@/ui/temel';
 import { useOturum } from '@/data/oturum';
 import { Pencere } from '@/ui/katman';
 import { ROL_AD, type Rol } from '@/lib/sabitler';
-import { yazmaAcik } from '@/lib/kip';
+import { denemeVar, yazmaAcik } from '@/lib/kip';
 
 export default function Giris() {
   const { girisYap, denemeyeGir, sonKullanici, ilkSifre } = useOturum();
@@ -69,8 +69,8 @@ export default function Giris() {
           {hata && <Serit ton="tehlike">{hata}</Serit>}
           <Dugme tur="ana" boy="buyuk" tam type="submit" yukleniyor={bekle} ikon={<LogIn />}>Giriş yap</Dugme>
         </form>
-        <div className="giris-ayrac"><span>ya da</span></div>
-        <Dugme tam ikon={<FlaskConical />} onClick={() => setDeneme(true)}>Örnek veriyle dene</Dugme>
+        {denemeVar() && <><div className="giris-ayrac"><span>ya da</span></div>
+        <Dugme tam ikon={<FlaskConical />} onClick={() => setDeneme(true)}>Örnek veriyle dene</Dugme></>}
         {!yazmaAcik() && (
           <p className="giris-not"><ShieldCheck size={16} aria-hidden /> Bu önizleme salt okunurdur: gerçek hesabınızla girip verileri görebilirsiniz, hiçbir değişiklik kaydedilmez.</p>
         )}

@@ -53,7 +53,7 @@ const TUR_RENK = { kuyu: '#0071e3', depo: '#b45309', ag: '#7b3fbf', ges: '#c08a0
 // Kaynak/Memba/Depo referans noktaları: gerçek kayıtla (30 m) çakışanlar elenir
 const ISU_KATMAN = {
   kaynak: { veri: ISU_KAYNAK, suzgec: 'kaynak', ad: 'ISU Kaynak noktası (referans)', eslesir: ['kuyu'] },
-  memba: { veri: ISU_MEMBA, suzgec: 'memba', ad: 'ISU Memba noktası (referans)', eslesir: ['kuyu'] },
+  memba: { veri: ISU_MEMBA, suzgec: 'memba', ad: 'ISU Memba noktası (referans)', eslesir: ['kuyu', 'memba'] },
   depo: { veri: ISU_ISUDEPO, suzgec: 'depo', ad: 'ISU Depo noktası (referans)', eslesir: ['depo'] }
 };
 

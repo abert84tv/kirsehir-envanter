@@ -1,4 +1,4 @@
--- UYGULANMADI. 2026-12-24-izleme-eksikler.sql'i geri alır (izleme istasyonlarına ve ölçümlere dokunmaz).
+-- 2026-12-24-izleme-eksikler.sql'i geri alır (izleme istasyonlarına ve ölçümlere dokunmaz).
 drop function if exists abone_islem(uuid, text, jsonb);
 drop function if exists abone_veri(uuid);
 drop function if exists izleme_istasyon_kaydet(uuid, jsonb);

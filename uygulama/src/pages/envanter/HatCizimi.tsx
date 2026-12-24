@@ -14,7 +14,7 @@ import type { Hat, Tesis } from '@/lib/tipler';
 import type { HatGirdi } from '@/lib/sunucu';
 
 const ZEMIN = { sokak: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', uydu: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' };
-const varsayilanTur = (t: Tesis) => (t.tur === 'ag' ? 'ag' : t.tur === 'ges' ? 'dc' : t.tur === 'kuyu' ? 'terfi' : t.tur === 'depo' ? 'isale' : 'sebeke');
+const varsayilanTur = (t: Tesis) => (t.tur === 'ag' ? 'ag' : t.tur === 'ges' ? 'dc' : t.tur === 'kuyu' ? 'terfi' : t.tur === 'depo' || t.tur === 'memba' ? 'isale' : 'sebeke');
 
 export function HatCizimi({ tesis, kapat }: { tesis: Tesis; kapat: () => void }) {
   const tum = useVeri('hatlar');

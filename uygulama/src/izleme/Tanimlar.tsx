@@ -24,7 +24,7 @@ export function IzlemeTanimlari() {
   const y = useIzlemeYetki(); const q = useIzleme(); const [form, setForm] = useState<Istasyon | 'yeni' | null>(null);
   if (!y.tanim) return yetkiYok('Su izleme tanımları');
   if (q.isLoading) return <Iskelet y={200} />;
-  if (q.error instanceof HazirDegil) return <BosDurum ikon={<Database />} baslik="Uzaktan izleme henüz kurulmadı" aciklama="Tanımlar, veritabanı hazırlığı uygulanınca burada yapılır. Ekranı denemek için Örnek veriyle dene kipine geçin." />;
+  if (q.error instanceof HazirDegil) return <BosDurum ikon={<Database />} baslik="Uzaktan izleme henüz kurulmadı" aciklama="Tanımlar, veritabanı hazırlığı uygulanınca burada yapılır." />;
   const v = q.data; if (!v) return <BosDurum ikon={<Database />} baslik="Veri alınamadı" aciklama={q.error?.message} />;
   return (
     <div style={{ display: 'grid', gap: 'var(--s-3)' }}>

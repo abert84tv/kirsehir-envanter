@@ -12,7 +12,13 @@ import { AlertTriangle } from 'lucide-react';
 import { TUR_IKON } from './temel';
 import { hatGorunumleri, uzunluk, uzunlukYaz } from '@/ortak/hat';
 
-// Haritadaki simgeler, listedeki tür simgeleriyle aynıdır (kuyu damla, depo tank, AG şimşek, GES güneş, baca halka, vana disk).
+// Leaflet 1.9.4 hatası: Canvas._updatePaths doğrudan _redraw() çağırır ve bekleyen karenin numarasını iptal etmeden siler.
+// Harita o sırada kapanırsa eski kare, silinmiş tuvale çizmeye çalışıp "reading 'clearRect'" hatası verir.
+const tuval = L.Canvas.prototype as unknown as { _redraw(): void; _ctx?: CanvasRenderingContext2D };
+const cizEski = tuval._redraw;
+tuval._redraw = function () { if (this._ctx) cizEski.call(this); };
+
+// Haritadaki simgeler, listedeki tür simgeleriyle aynıdır (kuyu damla, depo tank, AG şimşek, GES güneş, baca halka, vana disk, cazibeli kaynak dalga).
 // Her tür bir kez çizilip metin olarak saklanır; yüzlerce işarette React çalışmaz.
 // Simgeler modül yüklenirken (React çizimi dışında) bir kez üretilir; çizim sırasında flushSync çalışmadığı için.
 const SVG: Record<string, string> = (() => {
@@ -25,14 +31,15 @@ const simge = (ad: string, _B?: unknown) => SVG[ad] || '';
 
 // Her tür kendi biçiminde ve renginde: uzaktan da birbirine karışmasın (kuyu daire, depo kare, AG panosu dik dikdörtgen,
 // GES altıgen, baca baklava, vana sekizgen). Renkler programın tür renkleriyle aynıdır (tokens.css --t-*).
-export const TUR_RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#ea580c', ges: '#eab308', baca: '#7c3aed', vana: '#db2777' };
+export const TUR_RENK: Record<TesisTuru, string> = { kuyu: '#1366d6', depo: '#0d9488', ag: '#ea580c', ges: '#eab308', baca: '#7c3aed', vana: '#db2777', memba: '#15803d' };
 const SEKIL: Record<TesisTuru, string> = {
   kuyu: '<circle cx="14" cy="14" r="12"/>',
   depo: '<rect x="2.5" y="2.5" width="23" height="23" rx="5"/>',
   ag: '<rect x="5" y="1.5" width="18" height="25" rx="3"/>',
   ges: '<polygon points="14,1.5 25,7.75 25,20.25 14,26.5 3,20.25 3,7.75"/>',
   baca: '<polygon points="14,1 27,14 14,27 1,14"/>',
-  vana: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9"/>'
+  vana: '<polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9"/>',
+  memba: '<polygon points="14,1 27,11 22,26 6,26 1,11"/>'
 };
 /** Haritadaki tesis simgesi (biçim + tür simgesi). Açıklama kutusunda da aynısı kullanılır. */
 export const simgeHtml = (tur: TesisTuru) =>

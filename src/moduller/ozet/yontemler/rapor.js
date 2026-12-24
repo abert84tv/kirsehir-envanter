@@ -25,7 +25,7 @@
     const kayit = a => {
       const k = ilceAd(a) + '|' + koyAd(a);
       let o = harita.get(k);
-      if (!o) { o = { key: k, ilce: ilceAd(a), koy: koyAd(a), n: 0, kuyu: 0, depo: 0, ag: 0, ges: 0, baca: 0, vana: 0, aktif: 0, pasif: 0, hat: 0, oto: 0, tesisler: [], hatlar: [] }; harita.set(k, o); }
+      if (!o) { o = { key: k, ilce: ilceAd(a), koy: koyAd(a), n: 0, kuyu: 0, depo: 0, ag: 0, ges: 0, baca: 0, vana: 0, memba: 0, aktif: 0, pasif: 0, hat: 0, oto: 0, tesisler: [], hatlar: [] }; harita.set(k, o); }
       return o;
     };
     for (const a of assets) {
@@ -39,9 +39,9 @@
     const koyler = [...harita.values()].sort((x, y) => x.ilce.localeCompare(y.ilce, 'tr') || x.koy.localeCompare(y.koy, 'tr'));
     const ilceler = new Map();
     for (const o of koyler) {
-      const i = ilceler.get(o.ilce) || { ilce: o.ilce, koyler: [], n: 0, kuyu: 0, depo: 0, ag: 0, ges: 0, baca: 0, vana: 0, aktif: 0, pasif: 0, hat: 0 };
+      const i = ilceler.get(o.ilce) || { ilce: o.ilce, koyler: [], n: 0, kuyu: 0, depo: 0, ag: 0, ges: 0, baca: 0, vana: 0, memba: 0, aktif: 0, pasif: 0, hat: 0 };
       i.koyler.push(o);
-      for (const k of ['n', 'kuyu', 'depo', 'ag', 'ges', 'baca', 'vana', 'aktif', 'pasif', 'hat']) i[k] += o[k];
+      for (const k of ['n', 'kuyu', 'depo', 'ag', 'ges', 'baca', 'vana', 'memba', 'aktif', 'pasif', 'hat']) i[k] += o[k];
       ilceler.set(o.ilce, i);
     }
     return {
@@ -86,12 +86,12 @@
     const v = this.raporVeri(true);
     const arizaOn = (this.props.arizaModulu ?? true) && s.modul.ariza !== false;
     const topAk = v.assets.filter(a => aktifMi(a)).length;
-    const turler = ['kuyu', 'depo', 'ag', 'ges', 'baca', 'vana'].map(t => {
+    const turler = ['kuyu', 'depo', 'ag', 'ges', 'baca', 'vana', 'memba'].map(t => {
       const hep = v.assets.filter(a => a.type === t), ak = hep.filter(a => aktifMi(a)).length;
       return { t, n: hep.length, ak };
     }).filter(x => x.n);
     const satirT = turler.map(x => [TYPES[x.t].kind, x.ak, x.n - x.ak, x.n, Math.round(x.ak / x.n * 100) + '%']);
-    const satirI = v.ilceler.map(i => [i.ilce, i.koyler.length, i.kuyu, i.depo, i.baca, i.vana, i.hat ? this.raporKm(i.hat) : '—', i.aktif, i.pasif]);
+    const satirI = v.ilceler.map(i => [i.ilce, i.koyler.length, i.kuyu, i.depo, i.memba, i.baca, i.vana, i.hat ? this.raporKm(i.hat) : '—', i.aktif, i.pasif]);
     // hat dağılımı: çapa göre ve türe göre
     const capHarita = {}, turHarita = {};
     for (const x of v.hatlar) {
@@ -115,7 +115,7 @@
       '</b><span>pasif</span></div><div><b>' + this.raporKm(v.hatToplam) + '</b><span>hat</span></div><div><b>' + say(a => a.type === 'baca') + '</b><span>baca</span></div><div><b>' + say(a => a.type === 'vana') + '</b><span>vana</span></div></div>' +
       '<h2>Tür bazında aktif / pasif</h2>' + this.raporTablo(['Tür', 'Aktif', 'Pasif', 'Toplam', 'Aktif oranı'], satirT,
         ['Toplam', topAk, v.assets.length - topAk, v.assets.length, v.assets.length ? Math.round(topAk / v.assets.length * 100) + '%' : '—'], [1, 2, 3, 4]) +
-      '<h2>İlçe dağılımı</h2>' + this.raporTablo(['İlçe', 'Köy', 'Kuyu', 'Depo', 'Baca', 'Vana', 'Hat', 'Aktif', 'Pasif'], satirI, null, [1, 2, 3, 4, 5, 6, 7, 8]);
+      '<h2>İlçe dağılımı</h2>' + this.raporTablo(['İlçe', 'Köy', 'Kuyu', 'Depo', 'Kaynak', 'Baca', 'Vana', 'Hat', 'Aktif', 'Pasif'], satirI, null, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     if (v.hatlar.length) {
       govde += '<h2>Şebeke hatları</h2><div class="k">' + v.hatlar.length + ' hat parçası · toplam ' + e(this.raporKm(v.hatToplam)) + '</div>' +
         this.raporTablo(['Çap', 'Parça', 'Uzunluk'], sirala(capHarita), null, [1, 2]) +
@@ -154,11 +154,11 @@
     let govde = '<h1>Kırşehir su altyapısı — ilçe raporu</h1><div class="k">' + e(this.damga()) + ' · ' + v.ilceler.length + ' ilçe · ' + v.koyler.length + ' köy/yerleşim · ' + v.assets.length + ' kayıt · hat ' + e(this.raporKm(v.hatToplam)) + '</div>';
     v.ilceler.slice().sort((x, y) => x.ilce.localeCompare(y.ilce, 'tr')).forEach((i, sira) => {
       govde += '<div' + (sira ? ' class="ay"' : '') + '><h2>' + e(i.ilce) + ' ilçesi</h2>' +
-        '<div class="kutu"><div><b>' + i.koyler.length + '</b><span>köy</span></div><div><b>' + i.n + '</b><span>kayıt</span></div><div><b>' + i.kuyu + '</b><span>kuyu</span></div><div><b>' + i.depo + '</b><span>depo</span></div><div><b>' + this.raporKm(i.hat) + '</b><span>hat</span></div><div><b>' + i.baca + ' / ' + i.vana + '</b><span>baca / vana</span></div></div>' +
-        this.raporTablo(['Köy', 'Kuyu', 'Depo', 'Baca', 'Vana', 'Hat', 'Aktif', 'Pasif', 'Not'],
-          i.koyler.slice().sort((x, y) => x.koy.localeCompare(y.koy, 'tr')).map(k => [k.koy, k.kuyu, k.depo, k.baca, k.vana, k.hat ? this.raporKm(k.hat) : '—', k.aktif, k.pasif,
+        '<div class="kutu"><div><b>' + i.koyler.length + '</b><span>köy</span></div><div><b>' + i.n + '</b><span>kayıt</span></div><div><b>' + i.kuyu + '</b><span>kuyu</span></div><div><b>' + i.depo + '</b><span>depo</span></div><div><b>' + i.memba + '</b><span>kaynak</span></div><div><b>' + this.raporKm(i.hat) + '</b><span>hat</span></div><div><b>' + i.baca + ' / ' + i.vana + '</b><span>baca / vana</span></div></div>' +
+        this.raporTablo(['Köy', 'Kuyu', 'Depo', 'Kaynak', 'Baca', 'Vana', 'Hat', 'Aktif', 'Pasif', 'Not'],
+          i.koyler.slice().sort((x, y) => x.koy.localeCompare(y.koy, 'tr')).map(k => [k.koy, k.kuyu, k.depo, k.memba, k.baca, k.vana, k.hat ? this.raporKm(k.hat) : '—', k.aktif, k.pasif,
             k.oto ? k.oto + ' kayıtta köy otomatik yazıldı' : '']),
-          ['Toplam', i.kuyu, i.depo, i.baca, i.vana, this.raporKm(i.hat), i.aktif, i.pasif, ''], [1, 2, 3, 4, 5, 6, 7]) + '</div>';
+          ['Toplam', i.kuyu, i.depo, i.memba, i.baca, i.vana, this.raporKm(i.hat), i.aktif, i.pasif, ''], [1, 2, 3, 4, 5, 6, 7, 8]) + '</div>';
     });
     govde += this.raporAltNot(v);
     this.raporPencere('Kırşehir ilçe raporu', govde);
@@ -197,6 +197,7 @@
         if (a.type === 'baca') svg += '<rect x="' + (cx - 7) + '" y="' + (cy - 4.5) + '" width="14" height="9" rx="1.5" fill="#fff" stroke="#0e8a7d" stroke-width="1.6"/>';
         else if (a.type === 'vana') svg += '<path d="M' + (cx - 6) + ' ' + (cy - 5) + 'L' + (cx + 6) + ' ' + (cy + 5) + 'L' + (cx + 6) + ' ' + (cy - 5) + 'L' + (cx - 6) + ' ' + (cy + 5) + 'Z" fill="#fff" stroke="#d6336c" stroke-width="1.6"/>';
         else if (a.type === 'depo') svg += '<rect x="' + (cx - 7) + '" y="' + (cy - 7) + '" width="14" height="14" rx="3" fill="#b45309" stroke="#fff" stroke-width="1.5"/>';
+        else if (a.type === 'memba') svg += '<path d="M' + cx + ' ' + (cy - 8) + 'L' + (+cx + 7) + ' ' + (+cy + 5) + 'L' + (cx - 7) + ' ' + (+cy + 5) + 'Z" fill="#15803d" stroke="#fff" stroke-width="1.5"/>';
         else svg += '<circle cx="' + cx + '" cy="' + cy + '" r="6.5" fill="#0071e3" stroke="#fff" stroke-width="1.5"/>';
         svg += '<text x="' + (+cx + 9) + '" y="' + (+cy - 7) + '" font-size="8.5" fill="#201e1d" stroke="#fff" stroke-width="2.6" paint-order="stroke">' + etiket + '</text>';
       }
@@ -204,7 +205,7 @@
     }
     const gruplar = [...new Set(k.hatlar.map(x => x.h.grup || ''))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
     const lej = '<div class="lej">' + gruplar.map(g => '<span><i style="border-color:' + grupRenk(g) + '"></i>' + e(g || 'Hat') + '</span>').join('') +
-      '<span>● kuyu</span><span>■ depo</span><span>▭ baca</span><span>⧓ vana</span></div>';
+      '<span>● kuyu</span><span>■ depo</span><span>▲ kaynak</span><span>▭ baca</span><span>⧓ vana</span></div>';
     // Tesis tablosu: dolu alanlar "Ayrıntı" sütununda (tür alanlarının etiketleriyle)
     const alanlar = t => ((ALANLAR[t] || []).reduce((l, g) => l.concat(g[1]), []));
     const ayr = a => alanlar(a.type).map(([key, ad, birim]) => { const val = key === 'year' ? a.year : (a.d || {})[key]; return val !== undefined && val !== null && String(val).trim() !== '' && val !== false ? ad + ': ' + val + (birim ? ' ' + birim : '') : ''; }).filter(Boolean).join(' · ');
@@ -255,10 +256,10 @@
       .concat(dKeys.map(k => { const x = (a.d || {})[k]; return typeof x === 'boolean' ? (x ? 'Evet' : 'Hayır') : num(x); })));
     const hatS = [['Tesis kodu', 'Tesis türü', 'İlçe', 'Köy', 'Grup', 'Hat türü', 'Çap (mm)', 'Malzeme', 'Uzunluk (m)', 'Nokta', 'Açıklama']]
       .concat(v.hatlar.map(x => [x.a.code, TYPES[x.a.type].label, x.a.district || '', x.a.village || '', x.h.grup || '', this.raporHatAd(x.h.tur), x.h.cap || '', x.h.malzeme || '', Math.round(x.uz), x.h.noktalar.length, x.h.aciklama || '']));
-    const koyS = [['İlçe', 'Köy', 'Kayıt', 'Kuyu', 'Depo', 'AG', 'GES', 'Baca', 'Vana', 'Aktif', 'Pasif', 'Hat (m)']]
-      .concat(v.koyler.map(k => [k.ilce, k.koy, k.n, k.kuyu, k.depo, k.ag, k.ges, k.baca, k.vana, k.aktif, k.pasif, Math.round(k.hat)]));
-    const ilceS = [['İlçe', 'Köy', 'Kayıt', 'Kuyu', 'Depo', 'AG', 'GES', 'Baca', 'Vana', 'Aktif', 'Pasif', 'Hat (m)']]
-      .concat(v.ilceler.map(i => [i.ilce, i.koyler.length, i.n, i.kuyu, i.depo, i.ag, i.ges, i.baca, i.vana, i.aktif, i.pasif, Math.round(i.hat)]));
+    const koyS = [['İlçe', 'Köy', 'Kayıt', 'Kuyu', 'Depo', 'AG', 'GES', 'Baca', 'Vana', 'Kaynak', 'Aktif', 'Pasif', 'Hat (m)']]
+      .concat(v.koyler.map(k => [k.ilce, k.koy, k.n, k.kuyu, k.depo, k.ag, k.ges, k.baca, k.vana, k.memba, k.aktif, k.pasif, Math.round(k.hat)]));
+    const ilceS = [['İlçe', 'Köy', 'Kayıt', 'Kuyu', 'Depo', 'AG', 'GES', 'Baca', 'Vana', 'Kaynak', 'Aktif', 'Pasif', 'Hat (m)']]
+      .concat(v.ilceler.map(i => [i.ilce, i.koyler.length, i.n, i.kuyu, i.depo, i.ag, i.ges, i.baca, i.vana, i.memba, i.aktif, i.pasif, Math.round(i.hat)]));
     const gun = new Date().toISOString().slice(0, 10);
     try {
       if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = './vendor/xlsx.mini.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Excel kitaplığı yüklenemedi')); document.head.appendChild(sc); });

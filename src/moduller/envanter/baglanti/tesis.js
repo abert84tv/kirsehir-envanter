@@ -1,5 +1,5 @@
 // ── ortak veri: tesis, arıza, deneme, saha notu
-const TUR_KOD = { kuyu: 'kuyu', depo: 'depo', ag: 'ag', ges: 'ges', baca: 'baca', vana: 'vana' };
+const TUR_KOD = { kuyu: 'kuyu', depo: 'depo', ag: 'ag', ges: 'ges', baca: 'baca', vana: 'vana', memba: 'memba' };
 
 // Veritabanı tesis satırı → programın kullandığı biçim
 export function tesisSuret(r) {
@@ -46,7 +46,16 @@ export function arizaSuret(r) {
   };
 }
 
-export async function tesisListesi() { return cagir('tesis_listesi', { p_token: tokenOku() }); }
+// Sunucu tek yanıtta en çok 1000 satır verir (PostgREST max-rows): dolu gelen her yanıttan sonra devamı istenir
+export async function tesisListesi() {
+  const hepsi = [];
+  for (;;) {
+    const r = await cagir('tesis_listesi', { p_token: tokenOku() }, hepsi.length);
+    if (!r.ok) return r;
+    hepsi.push(...(r.data || []));
+    if (!r.data || r.data.length < 1000) return { ok: true, data: hepsi };
+  }
+}
 export async function arizaListesi() { return cagir('ariza_listesi', { p_token: tokenOku() }); }
 export async function denemeListesi() { return cagir('deneme_listesi', { p_token: tokenOku() }); }
 export async function notListesi() { return cagir('not_listesi', { p_token: tokenOku() }); }

@@ -46,7 +46,7 @@
   --neutral-soft: #eef1f5; --neutral-fg: #475569;
 
   /* Tesis türleri */
-  --t-kuyu: #1366d6; --t-depo: #0d9488; --t-ag: #ea580c; --t-ges: #ca8a04; --t-baca: #7c3aed; --t-vana: #db2777;
+  --t-kuyu: #1366d6; --t-depo: #0d9488; --t-ag: #ea580c; --t-ges: #ca8a04; --t-baca: #7c3aed; --t-vana: #db2777; --t-memba: #15803d;
   /* Grafik dizileri: sabit sırada atanır */
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
 
@@ -92,7 +92,7 @@
   --danger: #f26b5e;  --danger-soft: #34150f;  --danger-fg: #f79b91;
   --info: #3cb5d0;    --info-soft: #0d2830;    --info-fg: #7fd0e2;
   --neutral-soft: #1b2533; --neutral-fg: #aab6c6;
-  --t-kuyu: #4b8ff0; --t-depo: #2cc3b2; --t-ag: #fb8a4c; --t-ges: #e3c13f; --t-baca: #a78bfa; --t-vana: #f472b6;
+  --t-kuyu: #4b8ff0; --t-depo: #2cc3b2; --t-ag: #fb8a4c; --t-ges: #e3c13f; --t-baca: #a78bfa; --t-vana: #f472b6; --t-memba: #4ade80;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
   --sh-2: 0 6px 16px rgba(0, 0, 0, .45);

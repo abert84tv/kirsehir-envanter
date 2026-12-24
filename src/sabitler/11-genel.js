@@ -1,4 +1,4 @@
-const SURUM = '2026.12.24-227';
+const SURUM = '2026.12.24-228';
 const STD_LOC = { lat: 39.1462, lon: 34.1583 };
 const SES_KEY = 'ks-envanter-oturum';
 const FOTO_NIYET = 'ks-foto-niyet';
@@ -64,6 +64,10 @@ const ALANLAR = {
   ],
   vana: [
     ['Vana', [['ad', 'Çizimdeki adı', '', 'metin'], ['vanaTip', 'Vana tipi', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin'], ['parca', 'Boru parçası', '', 'metin'], ['cap', 'Boru çapı', 'mm', 'sayi'], ['zeminKot', 'Zemin kotu', 'm', 'sayi'], ['bakim', 'Son bakım', '', 'tarih']]]
+  ],
+  memba: [
+    ['Kaynak', [['year', 'Yapım (kaptaj) yılı', '', 'sayi'], ['debi', 'Debi', 'L/s', 'sayi'], ['kot', 'Kaynak kotu', 'm', 'sayi'], ['kaptaj', 'Kaptaj tipi', '', 'metin'], ['hat', 'Bağlı hat', '', 'metin']]],
+    ['Su kalitesi ve bakım', [['suAnaliz', 'Su analizi sonucu', '', 'metin'], ['suAnalizTarih', 'Analiz tarihi', '', 'tarih'], ['bakim', 'Son bakım', '', 'tarih']]]
   ]
 };
 const rng = seed => { let s = seed; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; };

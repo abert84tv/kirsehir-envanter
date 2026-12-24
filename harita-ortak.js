@@ -68,7 +68,7 @@ function ksPinZoom(map, esik) {
 
 // Katman menüsündeki "Kayıt türleri" bölümü (Tümü, Kuyu, Depo … Pasifler, ISU): eskiden sayfanın üstünde süzgeç çubuğuydu.
 // Seçim uygulamada durur; düğmeye basınca ana uygulamaya { ks:'suzgec', id } gider, güncel süzgeç geri 'filter' ile gelir.
-const KS_TURLER = [['all', 'Tümü'], ['kuyu', 'Kuyu'], ['depo', 'Depo'], ['ag', 'AG'], ['ges', 'GES'], ['baca', 'Baca'], ['vana', 'Vana'], ['pasif', 'Pasifler'], ['kaynak', 'ISU Kaynak'], ['memba', 'ISU Memba']];
+const KS_TURLER = [['all', 'Tümü'], ['kuyu', 'Kuyu'], ['depo', 'Depo'], ['ag', 'AG'], ['ges', 'GES'], ['baca', 'Baca'], ['vana', 'Vana'], ['pasif', 'Pasifler'], ['kaynak', 'ISU Kaynak'], ['memba', 'Cazibeli kaynak']];
 function ksTurMenu(kap) {
   if (!kap) return { guncelle() {}, kapat() {} };
   const menu = ksKatmanKur(null, 'turler');

@@ -26,7 +26,7 @@ export default function Bakim() {
   const liste = satirlar.filter(s => (suz === 'hepsi' || s.durum === suz) && ara(q, s.t.kod, s.t.koy, s.t.ilce, s.t.tur));
   const secili = sec ? (tesis.data || []).find(t => t.id === sec) : null;
   return (
-    <Sayfa baslik="Bakım" say={liste.length} altBaslik="Periyot: kuyu ve GES 6 ayda bir, depo, AG, baca ve vana yılda bir"
+    <Sayfa baslik="Bakım" say={liste.length} altBaslik="Periyot: kuyu ve GES 6 ayda bir, depo, cazibeli kaynak, AG, baca ve vana yılda bir"
       arac={<>
         <AramaKutusu className="arac-cubugu__arama" deger={q} degis={setQ} yer="Kod veya köy ara" />
         <div className="arac-cubugu__cipler">

@@ -12,7 +12,8 @@ export const TYPES = {
   ag: { label: 'AG', glyph: 'A', kind: 'AG şebeke / pano', pre: 'AGP' },
   ges: { label: 'GES', glyph: 'G', kind: 'Güneş enerji santrali', pre: 'GES' },
   baca: { label: 'Baca', glyph: 'B', kind: 'Şebeke bacası', pre: 'BAC' },
-  vana: { label: 'Vana', glyph: 'V', kind: 'Şebeke vanası', pre: 'VAN' }
+  vana: { label: 'Vana', glyph: 'V', kind: 'Şebeke vanası', pre: 'VAN' },
+  memba: { label: 'Kaynak', glyph: 'C', kind: 'Cazibeli kaynak', pre: 'MEM' }
 };
 
 export const FAULT_TYPES = {
@@ -21,7 +22,8 @@ export const FAULT_TYPES = {
   ag: ['Elektrik kesintisi', 'Sigorta attı', 'Kontaktör / röle arızası', 'Kablo arızası', 'Pano su aldı', 'Diğer'],
   ges: ['İnverter arızası', 'Panel kırığı', 'Üretim düşüklüğü', 'Bağlantı / şalt arızası', 'Diğer'],
   baca: ['Kapak kırık / yok', 'Su kaçağı', 'Çökme / göçük', 'Temizlik gerekiyor', 'Diğer'],
-  vana: ['Vana kaçağı', 'Vana açılmıyor / kapanmıyor', 'Mil / gövde arızası', 'Vana odası su dolu', 'Diğer']
+  vana: ['Vana kaçağı', 'Vana açılmıyor / kapanmıyor', 'Mil / gövde arızası', 'Vana odası su dolu', 'Diğer'],
+  memba: ['Debi düşüklüğü', 'Kaynak kurudu', 'Kaptaj / toplama odası hasarı', 'Su bulanık / kirli', 'Kapak / koruma alanı', 'Diğer']
 };
 
 export const CREWS = ['Atanmadı', 'Ekip 1 — Merkez', 'Ekip 2 — Kaman', 'Ekip 3 — Mucur', 'Ekip 4 — Çiçekdağı'];

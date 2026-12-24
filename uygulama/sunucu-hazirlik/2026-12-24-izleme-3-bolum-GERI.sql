@@ -1,4 +1,4 @@
--- UYGULANMADI. 2026-12-24-izleme-3-bolum.sql'i geri alır (mevcut telemetri tablolarına ve ölçümlere dokunmaz).
+-- 2026-12-24-izleme-3-bolum.sql'i geri alır (mevcut telemetri tablolarına ve ölçümlere dokunmaz).
 drop function if exists izleme_ozet_uret();
 drop function if exists izleme_komut_sonuc(text, text, bigint, boolean, text);
 drop function if exists izleme_komut_al(text, text);

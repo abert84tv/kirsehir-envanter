@@ -35,11 +35,12 @@ export function tokenYaz(t) {
 }
 
 // Tek giriş noktası: fonksiyon çağırır, hatayı Türkçeleştirir, çevrimdışıyı ayırır
-async function cagir(ad, arg) {
+async function cagir(ad, arg, bas) {
   const c = await istemci();
   if (!c) return { ok: false, cevrimdisi: true, err: 'Bağlantı kurulamadı.' };
   try {
-    const { data, error } = await c.rpc(ad, arg);
+    const istek = c.rpc(ad, arg);
+    const { data, error } = await (bas ? istek.range(bas, bas + 999) : istek);
     if (error) {
       const ag = /fetch|network|failed to fetch/i.test(error.message || '');
       return { ok: false, cevrimdisi: ag, err: temizle(error.message) };
@@ -137,7 +138,7 @@ export async function kullaniciSil(id) {
 }
 
 // ── ortak veri: tesis, arıza, deneme, saha notu
-const TUR_KOD = { kuyu: 'kuyu', depo: 'depo', ag: 'ag', ges: 'ges', baca: 'baca', vana: 'vana' };
+const TUR_KOD = { kuyu: 'kuyu', depo: 'depo', ag: 'ag', ges: 'ges', baca: 'baca', vana: 'vana', memba: 'memba' };
 
 // Veritabanı tesis satırı → programın kullandığı biçim
 export function tesisSuret(r) {
@@ -184,7 +185,16 @@ export function arizaSuret(r) {
   };
 }
 
-export async function tesisListesi() { return cagir('tesis_listesi', { p_token: tokenOku() }); }
+// Sunucu tek yanıtta en çok 1000 satır verir (PostgREST max-rows): dolu gelen her yanıttan sonra devamı istenir
+export async function tesisListesi() {
+  const hepsi = [];
+  for (;;) {
+    const r = await cagir('tesis_listesi', { p_token: tokenOku() }, hepsi.length);
+    if (!r.ok) return r;
+    hepsi.push(...(r.data || []));
+    if (!r.data || r.data.length < 1000) return { ok: true, data: hepsi };
+  }
+}
 export async function arizaListesi() { return cagir('ariza_listesi', { p_token: tokenOku() }); }
 export async function denemeListesi() { return cagir('deneme_listesi', { p_token: tokenOku() }); }
 export async function notListesi() { return cagir('not_listesi', { p_token: tokenOku() }); }

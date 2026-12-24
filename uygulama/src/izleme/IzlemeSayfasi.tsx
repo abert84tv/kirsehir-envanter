@@ -1,0 +1,98 @@
+// PROGRAMIN 3. BÖLÜMÜ — Kuyu ve depo uzaktan izleme. Tasarım: Claude Doc "Kırşehir Envanter 3. bölüm".
+// Sekmeler: köy su durumu · kaçak ve su dengesi · uyarılar · vanalar · ölçüm noktaları · raporlar.
+import { useMemo, useState } from 'react';
+import { Waves, Database, AlertTriangle, FlaskConical } from 'lucide-react';
+import { Sayfa } from '@/layout/Sayfa';
+import { AramaKutusu, BosDurum, Iskelet, Rozet, Secim, Sekmeler, Serit } from '@/ui/temel';
+import { VeriTablosu } from '@/ui/tablo';
+import { DisaAktarDugmesi, RaporGorunumu } from '@/ui/rapor';
+import { goreli, norm, sayi } from '@/lib/bicim';
+import { useOturum } from '@/data/oturum';
+import { alarmlar as alarmHesapla, alarmSirala, type IzlemeAlarm } from './alarm';
+import { istasyonOzeti, KOY_DURUM, saatMetni, type IstasyonOzet } from './hesap';
+import { HazirDegil, useIzleme } from './veri';
+import { DolulukCubugu } from './grafik';
+import { IstasyonAyrinti } from './IstasyonAyrinti';
+import { VanaListesi } from './Vanalar';
+import { NoktaBolumu } from './Noktalar';
+import { KacakDenge } from './KacakDenge';
+import { dengeRaporu, klorRaporu, koyDurumRaporu } from './raporlar';
+import { SENARYO } from './deneme';
+import type { Istasyon } from './tipler';
+
+type Sekme = 'durum' | 'denge' | 'uyari' | 'vana' | 'nokta' | 'rapor';
+export default function IzlemeSayfasi() {
+  const q = useIzleme();
+  const { kip } = useOturum();
+  const [sekme, setSekme] = useState<Sekme>('durum');
+  const [secili, setSecili] = useState<number | null>(null);
+  const [ara, setAra] = useState('');
+  const [rapor, setRapor] = useState<'durum' | 'denge' | 'klor'>('durum');
+  const [raporKoy, setRaporKoy] = useState<number | null>(null);
+  const simdi = useMemo(() => Date.now(), [q.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = q.data;
+  const { oz, alarm } = useMemo(() => {
+    const oz = new Map<number, IstasyonOzet>(); const alarm: IzlemeAlarm[] = [];
+    if (!v) return { oz, alarm };
+    for (const i of v.istasyonlar) {
+      const d = (k: string) => v.noktalar.find(n => n.istasyonId === i.id && n.kanal === k)?.dogruluk ?? null;
+      const o = istasyonOzeti(i, v.seriler[i.id] || {}, { kuyu: d('debi_kuyu'), depo: d('debi_depo_giris') }, simdi);
+      oz.set(i.id, o); alarm.push(...alarmHesapla(i, o, v.seriler[i.id] || {}, simdi));
+    }
+    return { oz, alarm: alarmSirala(alarm) };
+  }, [v, simdi]);
+  const satirlar = useMemo(() => (v?.istasyonlar || []).filter(i => !ara || norm(`${i.koy} ${i.ilce} ${i.kuyuKod} ${i.depoKod}`).includes(norm(ara)))
+    .sort((a, b) => KOY_DURUM[oz.get(a.id)!.durum].sira - KOY_DURUM[oz.get(b.id)!.durum].sira || (oz.get(a.id)!.kalanSaat ?? 1e9) - (oz.get(b.id)!.kalanSaat ?? 1e9)), [v, oz, ara]);
+  const sec = v?.istasyonlar.find(i => i.id === secili) || null;
+  const sayac = (d: keyof typeof KOY_DURUM) => [...oz.values()].filter(o => o.durum === d).length;
+
+  if (q.isLoading) return <Sayfa baslik="Su izleme" dolgulu><div className="izgara izgara--3">{[1, 2, 3].map(k => <Iskelet key={k} y={120} r={14} />)}</div></Sayfa>;
+  if (q.error instanceof HazirDegil) return (
+    <Sayfa baslik="Su izleme" dolgulu><BosDurum ikon={<Database />} baslik="Uzaktan izleme henüz kurulmadı"
+      aciklama={<>Kuyu ve depolardan gelecek ölçümler için veritabanı hazırlığı yazıldı ama onayınız olmadan uygulanmadı. Ekranları şimdi denemek için sağ üstteki menüden <b>Örnek veriyle dene</b> kipine geçin.</>} /></Sayfa>);
+  if (q.error || !v) return <Sayfa baslik="Su izleme" dolgulu><BosDurum ikon={<AlertTriangle />} baslik="Veri alınamadı" aciklama={q.error?.message} /></Sayfa>;
+
+  const ayrinti = sec && oz.get(sec.id) ? <IstasyonAyrinti i={sec} o={oz.get(sec.id)!} veri={v} alarmlar={alarm.filter(a => a.istasyonId === sec.id)} simdi={simdi} kapat={() => setSecili(null)} /> : undefined;
+  return (
+    <Sayfa baslik="Su izleme" say={v.istasyonlar.length} dolgulu ayrinti={ayrinti}
+      altBaslik={`${sayac('bos') + sayac('kritik')} köyde su bitiyor ya da bitti · ${sayac('azaliyor')} köyde azalıyor · ${sayac('veri_yok')} tesisten veri yok · ${alarm.filter(a => a.onem === 'kritik').length} kritik uyarı`}
+      arac={<Sekmeler etiket="Su izleme" secili={sekme} degis={setSekme} sekmeler={[{ id: 'durum', ad: 'Köy su durumu' }, { id: 'denge', ad: 'Kaçak ve denge' }, { id: 'uyari', ad: 'Uyarılar', say: alarm.length }, { id: 'vana', ad: 'Vanalar' }, { id: 'nokta', ad: 'Ölçüm noktaları' }, { id: 'rapor', ad: 'Raporlar' }]} />}
+      eylem={<DisaAktarDugmesi rapor={() => koyDurumRaporu(v, oz)} />}>
+      {v.ornek && kip === 'deneme' && <Serit ton="uyari" ikon={<FlaskConical size={16} />}><b>Örnek veri.</b> Bu ekran 7 günlük bir benzetimi gösterir; gerçek ölçüm değildir. Denemek için bazı köylere bilerek sorun kondu: {Object.values(SENARYO).join(' · ')}.</Serit>}
+      {sekme === 'durum' && <>
+        <div style={{ margin: 'var(--s-3) 0' }}><AramaKutusu deger={ara} degis={setAra} yer="Köy, ilçe veya tesis kodu ara…" /></div>
+        <VeriTablosu<Istasyon> etiket="Köy su durumu" satirlar={satirlar} anahtar={i => String(i.id)} secili={secili != null ? String(secili) : null} sec={i => setSecili(i.id)}
+          sutunlar={[
+            { id: 'koy', ad: 'Köy', deger: i => i.koy, hucre: i => <span><b>{i.koy}</b><br /><small style={{ color: 'var(--fg-3)' }}>{i.ilce}</small></span> },
+            { id: 'durum', ad: 'Durum', deger: i => KOY_DURUM[oz.get(i.id)!.durum].sira, hucre: i => { const d = KOY_DURUM[oz.get(i.id)!.durum]; return <Rozet ton={d.ton}>{d.ad}</Rozet>; } },
+            { id: 'doluluk', ad: 'Depo', deger: i => oz.get(i.id)!.doluluk, hucre: i => <DolulukCubugu yuzde={oz.get(i.id)!.doluluk} /> },
+            { id: 'kalan', ad: 'Kalan süre', sag: true, deger: i => oz.get(i.id)!.kalanSaat ?? 1e9, hucre: i => (oz.get(i.id)!.durum === 'bos' ? 'Su yok' : saatMetni(oz.get(i.id)!.kalanSaat)) },
+            { id: 'pompa', ad: 'Pompa', deger: i => oz.get(i.id)!.pompa, hucre: i => { const o = oz.get(i.id)!; const p = o.pompa; return p == null ? '—' : <>{p >= 0.5 ? 'Çalışıyor' : 'Duruyor'}{o.durum === 'veri_yok' && <small style={{ color: 'var(--fg-4)' }}> (son bilinen)</small>}</>; }, ikincil: true },
+            { id: 'bugun', ad: 'Bugün köye', sag: true, deger: i => oz.get(i.id)!.bugunCikisM3, hucre: i => `${sayi(oz.get(i.id)!.bugunCikisM3)} m³`, ikincil: true },
+            { id: 'neden', ad: 'Muhtemel neden', hucre: i => <small>{oz.get(i.id)!.neden[0] || '—'}</small>, ikincil: true },
+            { id: 'son', ad: 'Son veri', deger: i => oz.get(i.id)!.sonVeri, hucre: i => { const t = oz.get(i.id)!.sonVeri; return <small>{t ? goreli(new Date(t).toISOString()) : '—'}</small>; }, ikincil: true }
+          ]}
+          kart={i => { const o = oz.get(i.id)!; const d = KOY_DURUM[o.durum]; return { ust: <b>{i.koy}</b>, alt: <>{i.ilce} · kalan {saatMetni(o.kalanSaat)}{o.neden[0] ? ` · ${o.neden[0]}` : ''}</>, sag: <><Rozet ton={d.ton}>{d.ad}</Rozet><DolulukCubugu yuzde={o.doluluk} /></> }; }}
+          bos={<BosDurum ikon={<Waves />} baslik="İzlenen tesis yok" aciklama="Kuyu-depo zinciri tanımlanınca burada görünür." />} />
+      </>}
+      {sekme === 'denge' && <KacakDenge v={v} oz={oz} simdi={simdi} />}
+      {sekme === 'uyari' && (alarm.length ? <div className="liste-sade" style={{ marginTop: 'var(--s-3)' }}>{alarm.map(a => { const i = v.istasyonlar.find(x => x.id === a.istasyonId)!; return (
+        <button type="button" key={a.anahtar} className="liste-sade__oge" style={{ textAlign: 'left', width: '100%' }} onClick={() => setSecili(i.id)}>
+          <span style={{ flex: 1 }}><b>{i.koy}: {a.baslik}</b><small>{a.ayrinti}{a.zaman ? ` · ${goreli(new Date(a.zaman).toISOString())}` : ''}{a.devreyeAlma ? ' · devreye alma döneminde, yalnız mühendise' : ''}</small></span>
+          <Rozet ton={a.onem === 'kritik' ? 'tehlike' : 'uyari'}>{a.onem === 'kritik' ? 'Kritik' : 'Uyarı'}</Rozet></button>); })}</div>
+        : <BosDurum ikon={<Waves />} baslik="Açık uyarı yok" />)}
+      {sekme === 'vana' && <div style={{ marginTop: 'var(--s-3)', display: 'grid', gap: 'var(--s-4)' }}>{v.istasyonlar.map(i => (
+        <section key={i.id} className="kart"><div className="kart__ust"><h2 className="kart__baslik">{i.koy}</h2><small style={{ color: 'var(--fg-3)' }}>{i.ilce}</small></div>
+          <div className="kart__govde"><VanaListesi vanalar={v.vanalar.filter(x => x.istasyonId === i.id)} komutlar={v.komutlar.filter(k => k.istasyonId === i.id)} /></div></section>))}</div>}
+      {sekme === 'nokta' && <NoktaBolumu v={v} />}
+      {sekme === 'rapor' && <div style={{ marginTop: 'var(--s-3)' }}>
+        <div style={{ display: 'flex', gap: 'var(--s-3)', flexWrap: 'wrap', alignItems: 'center', marginBottom: 'var(--s-4)' }}>
+          <Secim value={rapor} onChange={e => setRapor(e.target.value as typeof rapor)} aria-label="Rapor"><option value="durum">Köy su durumu</option><option value="denge">Kuyu–depo su dengesi (seçili köy)</option><option value="klor">Klor uyumu</option></Secim>
+          {rapor === 'denge' && <Secim value={raporKoy ?? v.istasyonlar[0]?.id ?? ''} onChange={e => setRaporKoy(Number(e.target.value))} aria-label="Köy">{v.istasyonlar.map(i => <option key={i.id} value={i.id}>{i.koy}</option>)}</Secim>}
+        </div>
+        {(() => { const i = v.istasyonlar.find(x => x.id === raporKoy) || v.istasyonlar[0]; const r = rapor === 'durum' ? koyDurumRaporu(v, oz) : rapor === 'klor' ? klorRaporu(v, simdi, 7) : i ? dengeRaporu(v, i, 7, simdi) : null;
+          return r ? <><div style={{ marginBottom: 'var(--s-3)' }}><DisaAktarDugmesi rapor={() => r} /></div><RaporGorunumu rapor={r} /></> : null; })()}
+      </div>}
+    </Sayfa>
+  );
+}

@@ -83,5 +83,36 @@ await adim('Operatör vana kapatır: gerekçe zorunlu, komut uygulanır', async 
   if (!(await s.getByText('Kapalı').count())) throw new Error('kapanmadı');
   await s.screenshot({ path: `/tmp/sen/${on}izleme-8-vana.png` });
 });
+await adim('Sanal tesis: tesis, ilişkiler ve canlı saat görünür', async () => {
+  await sekme('Sanal tesis'); await s.getByText('Tamamen sanal deneme tesisi.').waitFor({ timeout: 5000 });
+  if ((await s.locator('[data-test="iliski-tablosu"] tbody tr').count()) < 6) throw new Error('ilişki satırı eksik');
+  const t0 = await s.locator('[data-test="sanal-saat"]').innerText(); await s.waitForTimeout(2300);
+  if (t0 === await s.locator('[data-test="sanal-saat"]').innerText()) throw new Error('sanal saat ilerlemiyor');
+  if ((await s.locator('main svg[role="img"]').count()) < 4) throw new Error('grafik eksik');
+  await s.screenshot({ path: `/tmp/sen/${on}izleme-9-sanal.png`, fullPage: true });
+});
+await adim('Sanal tesis: elektrik kesilince program uyarır', async () => {
+  await s.getByRole('switch', { name: /Elektrik kesintisi/ }).check({ force: true });
+  await s.getByLabel('Benzetim hızı').selectOption({ label: '1 sn = 1 saat' });
+  await s.locator('[data-test="sanal-uyarilar"]').getByText('Şebeke elektriği yok').waitFor({ timeout: 8000 });
+  await s.getByRole('switch', { name: /Elektrik kesintisi/ }).uncheck({ force: true });
+});
+await adim('Sanal tesis: terfi hattında %20 kaçak bulunur', async () => {
+  await s.getByLabel('Terfi hattında kaçak').selectOption({ label: '%20' });
+  await s.locator('[data-test="sanal-uyarilar"]').getByText('Terfi hattında kaçak').first().waitFor({ timeout: 45000 });
+  await s.screenshot({ path: `/tmp/sen/${on}izleme-10-sanal-kacak.png`, fullPage: true });
+  await s.getByLabel('Terfi hattında kaçak').selectOption({ label: 'yok' });
+});
+await adim('Sanal tesis: köy çıkış vanası kapanır, günlüğe yazılır', async () => {
+  await s.locator('[data-test="vana-cikis"]').getByRole('button', { name: 'Kapat' }).click();
+  await s.locator('[data-test="vana-cikis"]').getByText('Kapalı').waitFor({ timeout: 5000 });
+  await s.locator('[data-test="olay-gunlugu"]').getByText('Köy çıkış vanası kapandı').first().waitFor({ timeout: 3000 });
+});
+await adim('Sanal tesis tanımı değiştirilir ve baştan başlar', async () => {
+  await s.getByRole('button', { name: 'Tesis tanımı' }).click(); await s.getByLabel('Köy nüfusu').fill('1500');
+  await s.getByRole('button', { name: 'Kaydet ve baştan başlat' }).click(); await s.waitForTimeout(800);
+  await s.getByText('1.500 kişi').first().waitFor({ timeout: 3000 });
+  await s.getByRole('button', { name: 'Tesis tanımı' }).click(); await s.getByRole('button', { name: 'Örnek değerlere dön' }).click(); await s.getByRole('button', { name: 'Kaydet ve baştan başlat' }).click();
+});
 console.log(`\n${gecti}/${n} geçti${kalan.length ? ' — kalan: ' + kalan.join('; ') : ''}`);
 await b.close();

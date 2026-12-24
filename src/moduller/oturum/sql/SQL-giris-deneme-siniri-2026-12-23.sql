@@ -1,4 +1,4 @@
--- Giriş deneme sınırı (2026-12-23) — UYGULANMADI, kullanıcı onayı bekliyor.
+-- Giriş deneme sınırı (2026-12-23) — kullanıcı onayıyla canlıya UYGULANDI 2026-12-24 (sürüm 232).
 -- Ne yapar: aynı kullanıcı adına 15 dakikada 5 hatalı şifreden sonra 15 dakika giriş kapanır.
 -- Doğru şifreyle giriş o kullanıcı adının sayacını sıfırlar. Kullanıcı adı yoksa da deneme sayılır
 -- (var olan / olmayan ad ayırt edilemesin diye).

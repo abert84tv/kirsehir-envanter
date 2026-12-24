@@ -10,6 +10,7 @@ import { VanaListesi } from './Vanalar';
 import type { IzlemeAlarm } from './alarm';
 import type { Istasyon, IzlemeVeri, Nokta } from './tipler';
 import { PROFIL } from './profil';
+import { UyariListesi } from './UyariListesi';
 
 const Deger = ({ ad, v, birim, kesir = 1 }: { ad: string; v: number | null | undefined; birim?: string; kesir?: number }) => (
   <div className="ozet-kutu"><span>{ad}</span><b className="sayi">{v == null ? '—' : sayi(v, kesir)} {v != null && birim && <small style={{ fontSize: 12, color: 'var(--fg-3)' }}>{birim}</small>}</b></div>);
@@ -45,12 +46,12 @@ export function IstasyonAyrinti({ i, o, veri, alarmlar, simdi, kapat }: { i: Ist
           <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--fg-3)', marginTop: 'var(--s-2)' }}>Son veri {goreli(o.sonVeri ? new Date(o.sonVeri).toISOString() : null)} · kalan süre {saatMetni(o.kalanSaat)}{o.netCekis != null ? ` · net ${o.netCekis > 0 ? 'çekiş' : 'dolum'} ${sayi(Math.abs(o.netCekis), 1)} m³/h` : ''}</p>
         </Bolum>
         {o.neden.length > 0 && <Bolum baslik="Muhtemel neden"><ul style={{ margin: 0, paddingLeft: 18 }}>{o.neden.map(n => <li key={n}>{n}</li>)}</ul></Bolum>}
-        <Bolum baslik="Uyarılar" say={alarmlar.length}>{alarmlar.length ? <div className="liste-sade">{alarmlar.map(a => <div key={a.anahtar} className="liste-sade__oge"><span style={{ flex: 1 }}><b>{a.baslik}</b><small>{a.ayrinti}</small></span><Rozet ton={a.onem === 'kritik' ? 'tehlike' : 'uyari'}>{a.onem === 'kritik' ? 'Kritik' : 'Uyarı'}</Rozet></div>)}</div> : <p style={{ color: 'var(--fg-3)' }}>Açık uyarı yok.</p>}</Bolum>
+        <Bolum baslik="Uyarılar" say={alarmlar.length}>{alarmlar.length ? <UyariListesi alarmlar={alarmlar} istasyonlar={[i]} /> : <p style={{ color: 'var(--fg-3)' }}>Açık uyarı yok.</p>}</Bolum>
         <Bolum baslik="Terfi hattı karşılaştırması">
           <p style={{ fontSize: 'var(--fs-sm)' }}>{o.kacak.durum === 'hesaplanamaz' ? o.kacak.neden : `Kuyu çıkışı − depo girişi: ${sayi(o.kacak.farkM3h ?? 0, 2)} m³/h (ölçüm hatası sınırı ${sayi(o.kacak.esikM3h ?? 0, 2)} m³/h). ${o.kacak.durum === 'kacak' ? `Sınır ${o.kacak.sureDk} dakikadır aşılıyor: kaçak.` : o.kacak.durum === 'suphe' ? 'Sınır aşıldı, süre dolmadı: şüphe.' : 'Fark ölçüm hatası içinde.'}`}</p>
         </Bolum>
         <Bolum baslik="Diğer ölçümler"><div className="ozet-kutular">
-          {['motor_akim', 'frekans', 'ph', 'iletkenlik', 'ortam_sicaklik', 'aku_v', 'sinyal_dbm'].filter(k => s[k]).map(k => <Deger key={k} ad={PROFIL[k].ad} v={v(k)} birim={PROFIL[k].birim} kesir={k === 'iletkenlik' || k === 'sinyal_dbm' ? 0 : 1} />)}
+          {['motor_akim', 'frekans', 'ph', 'iletkenlik', 'bulaniklik', 'ortam_sicaklik', 'aku_v', 'sinyal_dbm'].filter(k => s[k]).map(k => <Deger key={k} ad={PROFIL[k].ad} v={v(k)} birim={PROFIL[k].birim} kesir={k === 'iletkenlik' || k === 'sinyal_dbm' ? 0 : 1} />)}
         </div></Bolum>
       </>}
       {sekme === 'grafik' && <>

@@ -51,15 +51,16 @@ const kacis = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '
 export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
   zemin?: Zemin; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
+  /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const alanRef = useRef(alan); alanRef.current = alan;
   const kap = useRef<HTMLDivElement>(null);
   const harita = useRef<L.Map | null>(null);
   const zeminK = useRef<L.TileLayer | null>(null);
-  const katman = useRef<{ t: L.LayerGroup; a: L.LayerGroup; h: L.LayerGroup; o: L.LayerGroup; c: L.LayerGroup } | null>(null);
+  const katman = useRef<{ t: L.LayerGroup; a: L.LayerGroup; h: L.LayerGroup; o: L.LayerGroup; c: L.LayerGroup; s: L.LayerGroup } | null>(null);
   const isaretler = useRef(new Map<string, L.Marker>());
   const secRef = useRef(sec); secRef.current = sec;
   const sonSinir = useRef<L.LatLngBounds | null>(null);
@@ -81,7 +82,7 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     m.on('click', (e: L.LeafletMouseEvent) => tiklaRef.current?.(+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)));
     const alanBildir = () => { const b = m.getBounds(); alanRef.current?.({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast() }); };
     m.on('moveend', alanBildir); setTimeout(alanBildir, 0);
-    katman.current = { h: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m), c: L.layerGroup().addTo(m) };
+    katman.current = { h: L.layerGroup().addTo(m), s: L.layerGroup().addTo(m), t: L.layerGroup().addTo(m), a: L.layerGroup().addTo(m), o: L.layerGroup().addTo(m), c: L.layerGroup().addTo(m) };
     harita.current = m;
     // Kullanıcı haritayı oynatana kadar boyut değişince kayıtlara yeniden sığdırılır
     let oynatti = false;
@@ -178,6 +179,11 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     if (odak.etiket) L.marker([odak.lat, odak.lon], { icon: L.divIcon({ className: 'odak-isaret', html: '<span></span>', iconSize: [26, 26] }), keyboard: false, zIndexOffset: 600 }).bindTooltip(kacis(odak.etiket), { permanent: true, direction: 'top', offset: [0, -14] }).addTo(k.o);
   }, [odak?.lat, odak?.lon, odak?.etiket]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Su durumu halkaları (tesis simgesinin altında, renkli halka)
+  useEffect(() => {
+    const k = katman.current; if (!k) return; k.s.clearLayers();
+    for (const h of halkalar || []) L.circleMarker([h.lat, h.lon], { radius: 17, color: h.renk, weight: 4, fillColor: h.renk, fillOpacity: .18, interactive: true }).bindTooltip(kacis(h.ipucu), { direction: 'top', offset: [0, -16] }).addTo(k.s);
+  }, [halkalar]);
   // Ölçüm / kesit çizgisi
   useEffect(() => {
     const k = katman.current; if (!k) return; k.c.clearLayers();

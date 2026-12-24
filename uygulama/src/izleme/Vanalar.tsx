@@ -1,11 +1,13 @@
-// Uzaktan vana kontrolü. Kullanıcının kararı: komutu yalnız OPERATÖR verir; sahadaki ekiplere bu yetki verilmez.
+// Uzaktan vana kontrolü. Kullanıcının kararı: komutu varsayılan olarak yalnız OPERATÖR verir; sahadaki ekiplere verilmez.
+// Yetki "vanaKomut" işlem yetkisidir: Yönetim › Kullanıcılar › Kişiye özel yetkiler'den kişiye açılıp kapatılabilir.
 import { useState } from 'react';
 import { DoorOpen, DoorClosed, Lock } from 'lucide-react';
 import { Pencere, useBildir } from '@/ui/katman';
 import { Alan, Dugme, Metin, Rozet, Serit } from '@/ui/temel';
 import { useOturum } from '@/data/oturum';
 import { goreli } from '@/lib/bicim';
-import { komutYetkisi, useKomut } from './veri';
+import { useKomut } from './veri';
+import { useIzlemeYetki } from './ayar';
 import type { UzakKomut, Vana } from './tipler';
 
 const KONUM = { acik: ['Açık', 'ok'], kapali: ['Kapalı', 'notr'], arada: ['Hareket ediyor', 'uyari'], bilinmiyor: ['Bilinmiyor', 'notr'] } as const;
@@ -17,12 +19,11 @@ const UYARI: Record<Vana['rol'], Record<'ac' | 'kapat', string>> = {
 };
 
 export function VanaListesi({ vanalar, komutlar }: { vanalar: Vana[]; komutlar: UzakKomut[] }) {
-  const { kullanici } = useOturum();
-  const yetkili = komutYetkisi(kullanici?.rol);
+  const yetkili = useIzlemeYetki().vanaKomut;
   const [form, setForm] = useState<{ v: Vana; k: 'ac' | 'kapat' } | null>(null);
   return (
     <>
-      {!yetkili && <Serit ikon={<Lock size={16} />}>Vana komutunu yalnız <b>Operatör</b> rolündeki kullanıcı verir. Sahadaki ekipler vanaları buradan açıp kapatamaz.</Serit>}
+      {!yetkili && <Serit ikon={<Lock size={16} />}>Vana komutu yetkiniz yok. Varsayılan olarak yalnız <b>Operatör</b> verir; sahadaki ekipler vanaları buradan açıp kapatamaz. Yetki, Yönetim › Kullanıcılar › Kişiye özel yetkiler'den verilir.</Serit>}
       <div className="liste-sade" style={{ marginTop: 'var(--s-3)' }}>
         {vanalar.map(v => { const son = komutlar.find(k => k.vanaId === v.id); return (
           <div key={v.id} className="liste-sade__oge">

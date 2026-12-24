@@ -6,6 +6,7 @@ import { kipOku, yazmaAcik } from '@/lib/kip';
 import { kaynak } from '@/data/kaynak';
 import type { Sonuc } from '@/lib/tipler';
 import { izlemeDenemeUret } from './deneme';
+import { ayarOku } from './ayar';
 import type { IzlemeVeri, Nokta, OlcumNoktasi, UzakKomut, Vana } from './tipler';
 
 const DEPO_KEY = 'ks2-izleme-deneme'; // deneme kipinde komutlar, vana konumları ve cihaz değişimleri
@@ -20,8 +21,10 @@ async function denemeVeri(): Promise<IzlemeVeri> {
     const t = await kaynak().tesisler(); if (!t.ok) throw new Error(t.err);
     denemeOnbellek = { zaman: Date.now(), v: izlemeDenemeUret(t.data) };
   }
-  const v = denemeOnbellek.v, d = durumOku();
-  return { ...v, komutlar: d.komutlar, vanalar: v.vanalar.map(x => (d.vana[x.id] ? { ...x, konum: d.vana[x.id] } : x)), noktalar: v.noktalar.map(n => ({ ...n, ...(d.noktalar[n.id] || {}) })) };
+  const v = denemeOnbellek.v, d = durumOku(), a = ayarOku();
+  // Tesis tanımlarındaki değişiklikler örnek tesislerin üstüne yazılır; yeni tanımlanan tesisten henüz veri yoktur
+  const istasyonlar = [...v.istasyonlar.map(i => ({ ...i, ...(a.tanim[i.id] || {}), id: i.id })), ...a.yeniIstasyon.map(i => ({ ...i, ...(a.tanim[i.id] || {}), id: i.id }))];
+  return { ...v, istasyonlar, komutlar: d.komutlar, vanalar: v.vanalar.map(x => (d.vana[x.id] ? { ...x, konum: d.vana[x.id] } : x)), noktalar: v.noktalar.map(n => ({ ...n, ...(d.noktalar[n.id] || {}) })) };
 }
 type Satir = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function canliVeri(saat: number): Promise<IzlemeVeri> {
@@ -35,9 +38,9 @@ async function canliVeri(saat: number): Promise<IzlemeVeri> {
   for (const x of (d.olcumler || []) as Satir[]) ((seriler[x.istasyon_id] ||= {})[x.kanal] ||= []).push([Date.parse(x.zaman), x.deger] as Nokta);
   return { ornek: false, istasyonlar: d.istasyonlar || [], noktalar: d.noktalar || [], vanalar: d.vanalar || [], komutlar: d.komutlar || [], seriler };
 }
-export function useIzleme(saat = 24 * 7) {
+export function useIzleme(saat = 24 * 7, o: { enabled?: boolean } = {}) {
   return useQuery<IzlemeVeri, Error>({
-    queryKey: [kipOku(), 'izleme', saat], staleTime: 60_000, retry: (n, e) => n < 1 && !(e instanceof HazirDegil),
+    queryKey: [kipOku(), 'izleme', saat], enabled: o.enabled ?? true, staleTime: 60_000, retry: (n, e) => n < 1 && !(e instanceof HazirDegil),
     queryFn: () => (kipOku() === 'deneme' ? denemeVeri() : canliVeri(saat))
   });
 }
@@ -75,5 +78,4 @@ export function useNoktaKaydet() {
     return r;
   };
 }
-/** Komut yetkisi: kullanıcının kararı — vana açma/kapama yalnız operatörde, sahadaki ekiplere verilmez */
-export const komutYetkisi = (rol?: string) => rol === 'operator';
+// Komut yetkisi artık işlem yetkisidir (vanaKomut): varsayılan yalnız operatörde, sahadaki ekiplere verilmez; kişiye özel açılıp kapatılır. Bkz. ayar.ts useIzlemeYetki.

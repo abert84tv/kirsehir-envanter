@@ -32,6 +32,6 @@ export interface Istasyon {
   /** Uyarı ayarları */ azalanYuzde: number; kritikSaat: number;
   /** 'rf' mevcut RF+şamandıra, '4g' iki PLC arası, 'yok' */ doluSinyali: 'rf' | '4g' | 'yok';
   /** Kurulumdan sonraki ilk 30 gün: uyarılar yalnız mühendise */ devreyeAlmaBitis: string | null;
-  beklenenDk: number; nufus: number | null; faturalayan: 'muhtarlik' | 'khgb' | 'ioi' | null;
+  beklenenDk: number; nufus: number | null; faturalayan: 'muhtarlik' | 'kaymakamlik' | 'khgb' | 'ioi' | null;
 }
 export interface IzlemeVeri { istasyonlar: Istasyon[]; seriler: Record<number, Record<string, Nokta[]>>; noktalar: OlcumNoktasi[]; vanalar: Vana[]; komutlar: UzakKomut[]; ornek: boolean }

@@ -1,6 +1,9 @@
 // Raporlar: soldaki listeden rapor seçilir, dönem ve süzgeç verilir; aynı rapor ekranda grafik ve tabloyla görünür, Excel/Word/PDF/resim olarak alınır.
 import { useMemo } from 'react';
-import { BarChart3, Boxes, ClipboardList, Database, MessageSquareText, Network, Wrench } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardList, Database, MessageSquareText, Network, Wrench, Waves } from 'lucide-react';
+import { useOturum } from '@/data/oturum';
+import { useIzleme } from '@/izleme/veri';
+import { useIzlemeAyar } from '@/izleme/ayar';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri } from '@/data/sorgular';
 import { Giris, Iskelet, Secim as SecimKutusu } from '@/ui/temel';
@@ -12,7 +15,7 @@ import { ILCELER } from '@/ortak/tesis';
 import { HAREKET_AD, MALZEME_KAT } from '@/ortak/ambar';
 import { TALEP_KANAL, TESIS_TURLERI, TUR } from '@/lib/sabitler';
 
-const GRUP_IKON: Record<string, React.ReactNode> = { Genel: <BarChart3 />, Envanter: <Database />, İşler: <ClipboardList />, Talepler: <MessageSquareText />, Ambar: <Boxes />, Bakım: <Wrench />, Şebeke: <Network /> };
+const GRUP_IKON: Record<string, React.ReactNode> = { Genel: <BarChart3 />, Envanter: <Database />, İşler: <ClipboardList />, Talepler: <MessageSquareText />, Ambar: <Boxes />, Bakım: <Wrench />, Şebeke: <Network />, 'Su izleme': <Waves /> };
 
 export default function Raporlar() {
   const { telefon } = useEkran();
@@ -24,12 +27,15 @@ export default function Raporlar() {
     ilce: useParam('ilce'), tur: useParam('tur'), durum: useParam('durum'), ekip: useParam('ekip'), kanal: useParam('kanal'),
     kat: useParam('kat'), hareket: useParam('hareket'), grupla: useParam('grupla'), koy: useParam('koy')
   };
-  const tanim = RAPORLAR.find(r => r.id === rid) || RAPORLAR[0];
+  const { sayfa } = useOturum();
+  const gruplar = RAPOR_GRUPLARI.filter(g => g !== 'Su izleme' || (sayfa('izleme') !== 'yok' && kurum.data?.modul?.telemetri !== false));
+  const tanim = RAPORLAR.find(r => r.id === rid && gruplar.includes(r.grup)) || RAPORLAR[0];
+  const izleme = useIzleme(24 * 7, { enabled: tanim.grup === 'Su izleme' }); const izAyar = useIzlemeAyar();
   const secim: Secim = { ...bosSecim({ bas, son }), ...Object.fromEntries(Object.entries(p).map(([k, [d]]) => [k, d])) } as Secim;
   const anahtar = JSON.stringify(secim);
-  const yuk = tesis.isLoading || ariza.isLoading || kurum.isLoading;
-  const rapor = useMemo(() => tanim.kur({ tesisler: tesis.data || [], arizalar: ariza.data || [], kurum: kurum.data || null, hatlar: hat.data || [], isEmirleri: isEmri.data || [], cop: cop.data || [] }, JSON.parse(anahtar) as Secim),
-    [tanim, tesis.data, ariza.data, kurum.data, hat.data, isEmri.data, cop.data, anahtar]);
+  const yuk = tesis.isLoading || ariza.isLoading || kurum.isLoading || (tanim.grup === 'Su izleme' && izleme.isLoading);
+  const rapor = useMemo(() => tanim.kur({ tesisler: tesis.data || [], arizalar: ariza.data || [], kurum: kurum.data || null, hatlar: hat.data || [], isEmirleri: isEmri.data || [], cop: cop.data || [], izleme: izleme.data || null, izlemeSinir: izAyar.data?.ayar.sinir }, JSON.parse(anahtar) as Secim),
+    [tanim, tesis.data, ariza.data, kurum.data, hat.data, isEmri.data, cop.data, anahtar, izleme.data, izAyar.data]);
   const ekipler = (kurum.data?.ekip || []).map(e => e.ad);
   const sec = (id: string) => { setRid(id); const yeni = RAPORLAR.find(r => r.id === id); for (const k of Object.keys(p) as SuzgecId[]) if (!yeni?.suzgec.includes(k)) p[k][1](''); };
   const kutu = (id: SuzgecId, ad: string, secenek: [string, string][], hepsi = 'Hepsi') => (
@@ -53,7 +59,7 @@ export default function Raporlar() {
       <div className="raporlar">
         {!telefon && (
           <nav className="raporlar__liste" aria-label="Rapor listesi">
-            {RAPOR_GRUPLARI.map(g => (
+            {gruplar.map(g => (
               <div key={g} className="raporlar__grup">
                 <span className="raporlar__grup-ad">{GRUP_IKON[g]}{g}</span>
                 {RAPORLAR.filter(r => r.grup === g).map(r => <button key={r.id} type="button" className="raporlar__oge" aria-current={r.id === tanim.id ? 'page' : undefined} onClick={() => sec(r.id)}>{r.ad}</button>)}
@@ -62,7 +68,7 @@ export default function Raporlar() {
         <div className="raporlar__icerik">
           {telefon && (
             <label className="raporlar__suzgec-oge raporlar__secici"><span>Rapor</span>
-              <SecimKutusu value={tanim.id} onChange={e => sec(e.target.value)} aria-label="Rapor">{RAPOR_GRUPLARI.map(g => <optgroup key={g} label={g}>{RAPORLAR.filter(r => r.grup === g).map(r => <option key={r.id} value={r.id}>{r.ad}</option>)}</optgroup>)}</SecimKutusu></label>)}
+              <SecimKutusu value={tanim.id} onChange={e => sec(e.target.value)} aria-label="Rapor">{gruplar.map(g => <optgroup key={g} label={g}>{RAPORLAR.filter(r => r.grup === g).map(r => <option key={r.id} value={r.id}>{r.ad}</option>)}</optgroup>)}</SecimKutusu></label>)}
           <header className="raporlar__baslik"><h2>{tanim.ad}</h2><p>{tanim.aciklama}</p></header>
           <section className="kart raporlar__suzgec" aria-label="Dönem ve süzgeçler">
             {tanim.tarihli ? <TarihAraligi deger={{ bas, son }} degis={a => { setBas(a.bas); setSon(a.son); }} /> : <p className="raporlar__anlik">Bu rapor bugünkü durumu gösterir; dönem seçilmez.</p>}

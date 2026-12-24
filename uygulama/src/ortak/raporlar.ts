@@ -8,8 +8,11 @@ import { bakimDurum } from './bakim';
 import { HAREKET_AD, MALZEME_KAT, stokOzeti } from './ambar';
 import { hurdaOku } from './saha';
 import { uzunluk } from './hat';
+import type { IzlemeVeri } from '@/izleme/tipler';
+import type { KaliteSinir } from '@/izleme/kalite';
+import { izlemeRaporu, IZLEME_RAPORLARI, type IzlemeRaporId } from '@/izleme/raporlar';
 
-export interface RaporVeri { tesisler: Tesis[]; arizalar: Ariza[]; kurum: KurumVeri | null; hatlar: Hat[]; isEmirleri: IsEmri[]; cop: CopOge[] }
+export interface RaporVeri { tesisler: Tesis[]; arizalar: Ariza[]; kurum: KurumVeri | null; hatlar: Hat[]; isEmirleri: IsEmri[]; cop: CopOge[]; /** Su izleme verisi: yalnız Su izleme raporları seçilince yüklenir */ izleme?: IzlemeVeri | null; izlemeSinir?: KaliteSinir }
 export interface Secim { aralik: Aralik; ilce: string; tur: string; durum: string; ekip: string; kanal: string; kat: string; hareket: string; grupla: string; koy: string }
 export type SuzgecId = 'ilce' | 'tur' | 'durum' | 'ekip' | 'kanal' | 'kat' | 'hareket' | 'grupla' | 'koy';
 export interface RaporTanim { id: string; ad: string; grup: string; aciklama: string; tarihli: boolean; suzgec: SuzgecId[]; durumlar?: [string, string][]; gruplar?: [string, string][]; kur: (v: RaporVeri, s: Secim) => Rapor }
@@ -289,5 +292,15 @@ export const RAPORLAR: RaporTanim[] = [
           { baslik: 'Hat parçaları', sutunlar: [{ ad: 'Tesis' }, { ad: 'Köy' }, { ad: 'Tür' }, { ad: 'Grup' }, { ad: 'Çap' }, { ad: 'Uzunluk (m)', tur: 'sayi' }, { ad: 'Açıklama' }], satirlar: l.map(x => [x.t?.kod || '', x.t?.koy || '', HAT_TURU[x.h.tur]?.ad || x.h.tur, x.h.grup || '', x.cap, Math.round(x.m), x.h.aciklama || '']) }] };
     } }
 ];
+// ── Su izleme (3. bölüm): aynı raporlar Su izleme › Raporlar sekmesinde de var
+const IZLEME_BOS = (ad: string, s: Secim): Rapor => ({ baslik: ad, altBaslik: 'Kırşehir İl Özel İdaresi · İçme suyu tesisleri uzaktan izleme', aralik: aralikMetni(s.aralik), dosya: ad, tablolar: [{ sutunlar: [{ ad: 'Bilgi' }], satirlar: [['Uzaktan izleme verisi yok: veritabanı hazırlığı uygulanmadı ya da tesislerden henüz ölçüm gelmedi.']] }] });
+for (const r of IZLEME_RAPORLARI.filter(x => x.tarihli)) RAPORLAR.push({ id: `izleme-${r.id}`, grup: 'Su izleme', ad: r.ad, aciklama: r.aciklama + (r.koyGerek ? ' Köy süzgecine yazılan ilk uyan köy gösterilir.' : ''), tarihli: true, suzgec: r.koyGerek ? ['koy'] : ['ilce'],
+  kur(v, s) {
+    if (!v.izleme) return IZLEME_BOS(r.ad, s);
+    const iz = s.ilce ? { ...v.izleme, istasyonlar: v.izleme.istasyonlar.filter(i => i.ilce === s.ilce) } : v.izleme;
+    const ist = iz.istasyonlar.find(i => koyUyar(i.koy, s.koy)) || iz.istasyonlar[0] || null;
+    const rap = izlemeRaporu(r.id as IzlemeRaporId, iz, s.aralik, { oz: new Map(), istasyon: ist, sinir: v.izlemeSinir });
+    return { ...rap, filtre: suzgecMetni(s, this.suzgec, this) };
+  } });
 export const RAPOR_GRUPLARI = [...new Set(RAPORLAR.map(r => r.grup))];
 export const bosSecim = (aralik: Aralik): Secim => ({ aralik, ilce: '', tur: '', durum: '', ekip: '', kanal: '', kat: '', hareket: '', grupla: '', koy: '' });

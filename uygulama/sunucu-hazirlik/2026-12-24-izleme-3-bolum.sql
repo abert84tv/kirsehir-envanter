@@ -4,6 +4,23 @@
 -- İlke: program CİHAZI değil ÖLÇÜM NOKTASINI tanır. PLC/router/sensör değişince nokta ve geçmişi kalır (uygulama/src/izleme/profil.ts: saha profili).
 -- Bütün tablolarda RLS açık; tablolara GRANT verilmez, erişim yalnız aşağıdaki işlevlerle.
 
+-- 0) Su izleme işlem yetkileri: kişiye özel istisna (kullanicilar.yetki_istisna) rolün varsayılanını ezer; programdaki YETKI tablosuyla aynı.
+create or replace function izleme_yetkisi(k kullanicilar, p_yetki text)
+returns boolean language sql stable as $$
+  select coalesce(
+    case when k.rol::text = 'yonetici' then (case when (k.yetki_istisna ->> p_yetki)::boolean is true then true end) else (k.yetki_istisna ->> p_yetki)::boolean end,
+    case p_yetki
+      when 'vanaKomut' then k.rol::text = 'operator'
+      when 'klorAyar' then k.rol::text in ('yonetici', 'mudur', 'muhendis')
+      when 'izlemeTanim' then k.rol::text in ('yonetici', 'mudur', 'muhendis')
+      when 'izlemeBildirim' then k.rol::text in ('yonetici', 'mudur')
+      when 'aboneYonet' then k.rol::text = 'operator'
+      when 'faturaKes' then k.rol::text in ('yonetici', 'mudur')
+      when 'tahsilat' then k.rol::text = 'operator'
+      when 'arizaAc' then k.rol::text in ('yonetici', 'mudur', 'muhendis', 'operator', 'sef')
+      else false end)
+$$;
+
 -- 1) Kuyu–terfi hattı–depo zinciri ("istasyon"): bir köyün su sistemi
 create table if not exists izleme_istasyon (
   id bigint generated always as identity primary key,
@@ -17,7 +34,7 @@ create table if not exists izleme_istasyon (
   dolu_sinyali text not null default 'rf' check (dolu_sinyali in ('rf','4g','yok')),  -- mevcut RF + şamandıra korunur
   devreye_alma_bitis timestamptz,                          -- kurulumdan sonraki 30 gün: uyarılar yalnız mühendise
   beklenen_dk int not null default 15, nufus int,
-  faturalayan text check (faturalayan in ('muhtarlik','khgb','ioi')),
+  faturalayan text check (faturalayan in ('muhtarlik','kaymakamlik','khgb','ioi')),
   aktif boolean not null default true, olusma timestamptz not null default now()
 );
 alter table izleme_istasyon enable row level security;
@@ -127,7 +144,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare k kullanicilar; w izleme_vana; u uzak_komut;
 begin
   k := oturum_sahibi(p_token);
-  if k.rol::text <> 'operator' then raise exception 'Vana komutunu yalnız operatör verir.'; end if;
+  if not izleme_yetkisi(k, 'vanaKomut') then raise exception 'Vana komutu yetkiniz yok (varsayılan: yalnız operatör).'; end if;
   if p_komut not in ('ac','kapat') then raise exception 'Geçersiz komut.'; end if;
   if length(trim(coalesce(p_gerekce,''))) < 5 then raise exception 'Gerekçe yazın.'; end if;
   select * into w from izleme_vana where id = p_vana_id; if not found or not w.uzaktan then raise exception 'Bu vana uzaktan kumandalı değil.'; end if;

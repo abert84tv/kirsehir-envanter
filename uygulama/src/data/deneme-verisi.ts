@@ -103,7 +103,7 @@ export function denemeVerisiUret() {
       },
       zimmet: { 'Merkez Ekibi': { 'Termik röle': 2, 'Pano sigortası': 6 }, 'Kaman Ekibi': { 'Kolon borusu Ø75 (6 m)': 4 } }, hareket: Array.from({ length: 18 }, (_, i) => ({ id: 'h' + i, tur: sec(['giris', 'zimmet', 'sarf', 'iade']), ambar: 'Merkez ambar', malzeme: sec(['Kolon borusu Ø75 (6 m)', 'Küresel vana Ø75', 'Kontaktör', 'Motor kablosu 4×6 mm²', 'Klor tableti (10 kg)', 'Termik röle']), adet: 1 + Math.floor(r() * 20), birim: 'adet', ekip: sec(ekipler), kim: 'Operatör Ayşe', damga: gunOnce(Math.floor(r() * 40)) }))
     },
-    modul: { ariza: true, ambar: true, arac: true, bakim: true, talep: true, telemetri: true } as Record<string, boolean>,
+    modul: { ariza: true, ambar: true, arac: true, bakim: true, talep: true, telemetri: true, abone: true } as Record<string, boolean>,
     muhtar: [{ id: 'mh1', ad: 'DENEME Muhtar Ali Kaya', koy: 'Eşrefli', ilce: 'Akpınar', tel: '0532 000 00 01' }, { id: 'mh2', ad: 'DENEME Muhtar Ayşe Demir', koy: 'Kervansaray', ilce: 'Merkez', tel: '0532 000 00 02' }],
     siparis: [{ id: 's1', tur: 'zimmet', malzeme: 'Kolon borusu Ø75 (6 m)', adet: 4, birim: 'boy', ekip: 'Mucur Ekibi', ambar: 'Merkez ambar', not: 'Kuyu kolon değişimi', ekleyen: 'Operatör Ayşe', damga: gunOnce(0, 3), durum: 'istek' }]
   };

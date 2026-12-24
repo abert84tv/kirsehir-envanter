@@ -1,7 +1,8 @@
 // Harita: tesisler tür simgeleriyle, süzgeçler, köy arama, ekrandaki tesislerin listesi ve ölçüm araçları (hat kesiti, koordinat dönüştür)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, List, Info, X } from 'lucide-react';
+import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, List, Info, X, Waves } from 'lucide-react';
+import { useSuDurumuHalkalari, SU_HALKA_LEJANT } from '@/izleme/haritaKatmani';
 import { Sayfa, AyrintiPanel } from '@/layout/Sayfa';
 import { Harita as HaritaBilesen, simgeHtml, type Zemin } from '@/ui/harita';
 import { hatGorunumleri } from '@/ortak/hat';
@@ -73,6 +74,7 @@ export default function Harita() {
   // Açıklamada görünen hat grupları (Hat 1, Hat 2 …) renkleriyle; en çok 5
   const hatGrup = useMemo(() => { const m = new Map<string, string>(); for (const g of hatGorunumleri(hatlarG).values()) if (!m.has(g.ad)) m.set(g.ad, g.renk); return [...m].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true })).slice(0, 5); }, [hatlarG]);
   const arizaG = useMemo(() => (acik.includes('ariza') ? acikAriza : []), [acik, acikAriza]);
+  const su = useSuDurumuHalkalari(T, acik.includes('su'));
   const ekranda = useMemo(() => (alan ? gorunen.filter(t => t.lat != null && t.lat >= alan.s && t.lat <= alan.n && t.lon! >= alan.w && t.lon! <= alan.e) : []), [gorunen, alan]);
   const secili = sec ? T.find(t => t.id === sec) : null;
   const odak = lat && lon ? { lat: +lat, lon: +lon, z: 14, etiket: ad || undefined } : null;
@@ -115,13 +117,14 @@ export default function Harita() {
         <Cip basili={ozel === 'yaklasik'} degis={() => setOzel(ozel === 'yaklasik' ? '' : 'yaklasik')}>Konumu yaklaşık</Cip>
         <Cip basili={acik.includes('ariza')} degis={() => katmanDegis('ariza')} ikon={<AlertTriangle />} say={acikAriza.length}>Arızaları göster</Cip>
         <Cip basili={acik.includes('hat')} degis={() => katmanDegis('hat')} ikon={<Route />}>Hatları göster</Cip>
+        {su.izinli && <Cip basili={acik.includes('su')} degis={() => katmanDegis('su')} ikon={<Waves />} say={su.sorunlu || undefined}>Köylerde su durumu</Cip>}
         <Bolumlu etiket="Harita zemini" deger={zemin} degis={(z: Zemin) => { setZemin(z); localStorage.setItem('ks2-zemin', z); }} secenek={[{ id: 'sokak', ad: 'Sokak', ikon: <MapIcon /> }, { id: 'uydu', ad: 'Uydu', ikon: <Satellite /> }]} />
         {suzgecSay > 0 && <Dugme boy="kucuk" tur="sade" ikon={<X />} onClick={temizle}>Süzgeçleri temizle</Dugme>}
       </>}
       ayrinti={ayrinti}>
       <div className="icerik-kart harita-alan" style={{ position: 'relative' }}>
         <HaritaBilesen tesisler={gorunen} arizalar={arizaG} hatlar={hatlarG} secili={sec || null} sec={tesisSec} zemin={zemin} odak={odak} etiket="Tesis haritası"
-          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} alan={setAlan} sinirla={!suzgecSay && !q} />
+          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} />
         {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} kapat={() => { setArac(''); setKesit([]); }} />}
         {noktaAcik && telefon && <NoktaPaneli kompakt noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} />}
         {noktaAcik && !nokta.length && <div className="harita-ipucu"><Crosshair size={15} aria-hidden /> Koordinatını almak istediğiniz yere dokunun</div>}
@@ -138,6 +141,7 @@ export default function Harita() {
           <span><i className="lejant-ornek" style={{ background: 'var(--danger)' }}><AlertTriangle aria-hidden /></i>Şebeke arızası</span>
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', opacity: .5 }} />Pasif</span>
           <span><i className="lejant-ornek" style={{ background: '#94a3b8', borderStyle: 'dashed', borderColor: '#334155' }} />Konum yaklaşık</span>
+          {acik.includes('su') && su.halkalar.length > 0 && SU_HALKA_LEJANT.map(([ad, renk]) => <span key={ad}><i className="lejant-ornek" style={{ background: 'transparent', boxShadow: `0 0 0 3px ${renk}` }} />{ad}</span>)}
           {acik.includes('hat') && hatGrup.length > 0 && hatGrup.map(([ad, renk]) => <span key={ad}><i className="lejant-cizgi" style={{ background: renk }} />{ad}</span>)}
         </div>
       </div>

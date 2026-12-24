@@ -124,18 +124,26 @@ export const YETKI: Record<string, { ad: string; roller: Rol[] }> = {
   ekipYonet: { ad: 'Ekip ve personel tanımlama', roller: ['yonetici', 'mudur', 'muhendis'] },
   isEmri: { ad: 'İş emri açma ve düzenleme', roller: ['yonetici', 'mudur', 'muhendis', 'sef'] },
   isEmriKapat: { ad: 'İş emrini kapatma', roller: ['yonetici', 'mudur', 'sef'] },
-  admin: { ad: 'Kullanıcı, rol ve cihaz yönetimi', roller: ['yonetici'] }
+  admin: { ad: 'Kullanıcı, rol ve cihaz yönetimi', roller: ['yonetici'] },
+  // ── Su izleme (3. bölüm) ve abone hizmetleri
+  vanaKomut: { ad: 'Su izleme: vana açma ve kapama komutu', roller: ['operator'] },
+  klorAyar: { ad: 'Su izleme: klor hedefi ve su kalitesi sınırları', roller: ['yonetici', 'mudur', 'muhendis'] },
+  izlemeTanim: { ad: 'Su izleme: tesis, depo, hat ve ölçüm noktası tanımları', roller: ['yonetici', 'mudur', 'muhendis'] },
+  izlemeBildirim: { ad: 'Su izleme: uyarı bildirimlerini (SMS) ayarlama', roller: ['yonetici', 'mudur'] },
+  aboneYonet: { ad: 'Abone: kayıt, sayaç ve okuma', roller: ['operator'] },
+  faturaKes: { ad: 'Abone: tarife ve fatura dönemi oluşturma', roller: ['yonetici', 'mudur'] },
+  tahsilat: { ad: 'Abone: ödeme işleme', roller: ['operator'] }
 };
 // Sunucu da rolle denetlediği için kişiye özel açılamayanlar
 export const ISTISNA_DISI = ['sil', 'admin', 'gor', 'isEmri', 'isEmriKapat'];
 export type SayfaYetki = 'tam' | 'gor' | 'yok';
 // Rolün sayfa varsayılanı (kişiye özel seçim yoksa) — eski sayfa kimlikleriyle
 export const ROL_SAYFA: Partial<Record<Rol, Record<string, SayfaYetki>>> = {
-  sef: { ambar: 'yok', talep: 'yok', arac: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', ozet: 'yok' },
-  muhendis: { ambar: 'yok', talep: 'yok', gunluk: 'yok', ariza: 'gor', arac: 'yok' },
+  sef: { ambar: 'yok', talep: 'yok', arac: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', ozet: 'yok', izleme: 'gor', suKalite: 'gor', abone: 'yok' },
+  muhendis: { ambar: 'yok', talep: 'yok', gunluk: 'yok', ariza: 'gor', arac: 'yok', abone: 'gor' },
   operator: { aktarim: 'yok', yerlesim: 'yok' },
-  muhtar: { harita: 'yok', ariza: 'yok', envanter: 'yok', bakim: 'yok', ozet: 'yok', ambar: 'yok', arac: 'yok', ayarlar: 'yok', talep: 'yok', gunluk: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok' },
-  izleyici: { ambar: 'yok', talep: 'yok', gunluk: 'yok', bakim: 'yok', ariza: 'yok', arac: 'gor', ozet: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok' }
+  muhtar: { harita: 'yok', ariza: 'yok', envanter: 'yok', bakim: 'yok', ozet: 'yok', ambar: 'yok', arac: 'yok', ayarlar: 'yok', talep: 'yok', gunluk: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok', izleme: 'yok', suKalite: 'yok', abone: 'yok' },
+  izleyici: { ambar: 'yok', talep: 'yok', gunluk: 'yok', bakim: 'yok', ariza: 'yok', arac: 'gor', ozet: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok', izleme: 'gor', suKalite: 'gor', abone: 'yok' }
 };
 
 // ── Ekip ve personel (eski programla aynı değerler)

@@ -2,8 +2,9 @@
 import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2, SlidersHorizontal } from 'lucide-react';
+import { UserPlus, KeyRound, Eye, EyeOff, Users, Palette, History, Trash2, MapPinned, HardDrive, Info, ChevronRight, RotateCcw, Moon, Sun, MonitorSmartphone, ShieldCheck, Undo2, SlidersHorizontal, Waves, BellRing } from 'lucide-react';
 import { KurumAyarlari, YetkiPenceresi } from './yonetim/Ayarlar';
+import { IzlemeBildirimleri, IzlemeTanimlari } from '@/izleme/Tanimlar';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri, useYaz, onbellekTemizle, useKuyruk } from '@/data/sorgular';
 import { kuyruktanSil, yenidenDene } from '@/data/kuyruk';
@@ -28,6 +29,8 @@ import { yazmaAcik } from '@/lib/kip';
 const BOLUMLER = [
   { yol: 'kullanicilar', ad: 'Kullanıcılar ve yetkiler', ikon: Users, aciklama: 'Kim programa girebilir, rolü ne', yetki: 'admin' },
   { yol: 'ayarlar', ad: 'Kurum ayarları', ikon: SlidersHorizontal, aciklama: 'Modüller, talep sahibine bilgi mesajları, KVKK' },
+  { yol: 'izleme-tanim', ad: 'Su izleme tanımları', ikon: Waves, aciklama: 'Kuyu–depo eşleşmesi, depo ölçüleri, hat, uyarı eşikleri', yetki: 'izlemeTanim' },
+  { yol: 'izleme-bildirim', ad: 'Su izleme bildirimleri', ikon: BellRing, aciklama: 'Hangi uyarı kime SMS ile gider', yetki: 'izlemeBildirim' },
   { yol: 'denetim', ad: 'Denetim izi', ikon: History, aciklama: 'Kim neyi ne zaman değiştirdi' },
   { yol: 'cop', ad: 'Çöp kutusu', ikon: Trash2, aciklama: 'Silinenler 30 gün burada bekler' },
   { yol: 'koyler', ad: 'Köyler', ikon: MapPinned, aciklama: 'İlçe ve köy listesi, konumlar' },
@@ -55,6 +58,8 @@ export default function Yonetim() {
           <Routes>
             <Route path="kullanicilar" element={<Kullanicilar />} />
             <Route path="ayarlar" element={<KurumAyarlari />} />
+            <Route path="izleme-tanim" element={<IzlemeTanimlari />} />
+            <Route path="izleme-bildirim" element={<IzlemeBildirimleri />} />
             <Route path="denetim" element={<DenetimIzi />} />
             <Route path="cop" element={<Cop />} />
             <Route path="koyler" element={<Koyler />} />

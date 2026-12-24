@@ -12,7 +12,8 @@ const PROFIL_HAM = [0.35, 0.3, 0.28, 0.28, 0.3, 0.5, 0.9, 1.4, 1.5, 1.3, 1.1, 1.
 const PORT = PROFIL_HAM.reduce((a, b) => a + b, 0) / 24;
 export const SENARYO: Record<number, string> = {
   1: 'Terfi hattında kaçak (son 2 gün)', 2: 'Pompa sürücüsü arızada (son 10 saat)', 3: 'Şebekede yeni kaçak (son 3 gece)',
-  4: 'RF "depo dolu" sinyali gelmiyor (son gün)', 5: 'Tesisten veri gelmiyor (son 7 saat)', 6: 'Klor düşük (son 12 saat)', 7: 'Enerji kesintisi (son 3 saat)'
+  4: 'RF "depo dolu" sinyali gelmiyor (son gün)', 5: 'Tesisten veri gelmiyor (son 7 saat)', 6: 'Klor düşük (son 12 saat)', 7: 'Enerji kesintisi (son 3 saat)',
+  9: 'İletkenlik sınırın üstünde (son gün)', 10: 'pH sınır dışında (son 6 saat)'
 };
 
 export function izlemeDenemeUret(tesisler: Tesis[], simdiGercek = Date.now()): IzlemeVeri {
@@ -75,7 +76,7 @@ export function izlemeDenemeUret(tesisler: Tesis[], simdiGercek = Date.now()): I
       ek('debi_depo_giris', t, qg); ek('hacim_depo_giris', t, hg); ek('debi_depo_cikis', t, qc); ek('hacim_depo_cikis', t, hc);
       ek('seviye_depo', t, h); ek('basinc_sebeke', t, 2 + h * 0.1 - qc * 0.01); ek('rf_dolu', t, rf); ek('tasma', t, h >= yuk && pompa ? 1 : 0);
       ek('kapi', t, (i === 8 && kalanSaat > 30 && kalanSaat < 30.4) ? 1 : 0);
-      ek('klor', t, i === 6 && kalanSaat < 12 ? 0.08 + r() * 0.04 : 0.3 + r() * 0.12); ek('ph', t, 7.2 + r() * 0.3); ek('iletkenlik', t, 600 + i * 30 + r() * 20);
+      ek('klor', t, i === 6 && kalanSaat < 12 ? 0.08 + r() * 0.04 : 0.3 + r() * 0.12); ek('ph', t, i === 10 && kalanSaat < 6 ? 9.7 + r() * 0.2 : 7.2 + r() * 0.3); ek('iletkenlik', t, i === 9 && kalanSaat < 24 ? 2650 + r() * 80 : 600 + i * 30 + r() * 20); ek('bulaniklik', t, 0.3 + r() * 0.3);
       ek('ortam_sicaklik', t, 4 + 6 * Math.sin(((saat - 8) / 24) * 2 * Math.PI) + r()); ek('aku_v', t, aku); ek('sinyal_dbm', t, -88 - i * 1.5 - r() * 4);
     }
     seriler[id] = s;
@@ -84,7 +85,7 @@ export function izlemeDenemeUret(tesisler: Tesis[], simdiGercek = Date.now()): I
       noktalar.push({ id: noktalar.length + 1, istasyonId: id, kanal, yer, cihazKod: `${yer === 'kuyu' ? kuyu?.kod : d.kod}-PLC`, markaModel: 'ÖRNEK (katalog girilmedi)', seriNo: '', dogruluk, olcumAlt: alt, olcumUst: ust, kalibrasyon: null, sonrakiKalibrasyon: null, gecmis: [] });
     nokta('debi_kuyu', 'kuyu', 0.005, 0, 80); nokta('seviye_kuyu', 'kuyu', null, 0, 150); nokta('basinc_cikis', 'kuyu', null, 0, 16);
     nokta('debi_depo_giris', 'depo', 0.005, 0, 80); nokta('debi_depo_cikis', 'depo', 0.005, 0, 80); nokta('seviye_depo', 'depo', null, 0, yuk);
-    nokta('klor', 'depo', null, 0, 2); nokta('ph', 'depo', null, 0, 14);
+    nokta('klor', 'depo', null, 0, 2); nokta('ph', 'depo', null, 0, 14); nokta('iletkenlik', 'depo', null, 0, 5000); nokta('bulaniklik', 'depo', null, 0, 100);
     const vana = (rol: Vana['rol'], ad: string, konum: Vana['konum']) => vanalar.push({ id: vanalar.length + 1, istasyonId: id, rol, ad, konum, uzaktan: i % 3 !== 2, enCokAcikDk: rol === 'tahliye' ? 60 : undefined });
     vana('giris', 'Depo giriş vanası', 'acik'); vana('cikis', 'Köy çıkış vanası', 'acik'); vana('tahliye', 'Dip tahliye vanası', 'kapali');
   });

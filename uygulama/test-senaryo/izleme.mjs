@@ -65,9 +65,9 @@ await adim('Cihaz değişimi kaydedilir, geçmiş tutulur', async () => {
   await s.getByText('DENEME Debimetre X').first().waitFor({ timeout: 3000 });
   if (!(await s.getByText('1 değişim').count())) throw new Error('geçmiş yok');
 });
-await adim('Raporlar: üç rapor görünür ve Excel indirilir', async () => {
+await adim('Raporlar: altı rapor (tarih aralıklı) görünür ve Excel indirilir', async () => {
   await sekme('Raporlar');
-  for (const r of ['Köy su durumu', 'Kuyu–depo su dengesi (seçili köy)', 'Klor uyumu']) { await s.getByLabel('Rapor').selectOption({ label: r }); await s.waitForTimeout(400); if (!(await s.locator('.rapor-tablo-kart, .rapor-grafik, table').count())) throw new Error('içerik yok: ' + r); }
+  for (const r of ['Köy su durumu', 'Kuyu–depo su dengesi', 'Su kalitesi uyumu', 'Pompa çalışması ve enerji', 'Kuyu verimi', 'Kesintiler']) { await s.getByLabel('Rapor').selectOption({ label: r }); await s.waitForTimeout(400); if (!(await s.locator('.rapor-tablo-kart, .rapor-grafik, table').count())) throw new Error('içerik yok: ' + r); }
   await s.screenshot({ path: `/tmp/sen/${on}izleme-7-rapor.png` });
   const [d] = await Promise.all([s.waitForEvent('download', { timeout: 30000 }), (async () => { await s.getByRole('button', { name: 'Dışa aktar' }).first().click(); await s.getByRole('menuitem', { name: 'Excel (.xlsx)' }).click(); })()]);
   await d.saveAs('/tmp/sen/' + on + d.suggestedFilename());

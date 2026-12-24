@@ -5,13 +5,14 @@ export const MODULLER: { id: string; ad: string; aciklama: string; bagli?: strin
   { id: 'ambar', ad: 'Ambar ve zimmet', aciklama: 'Stok, ekip zimmeti, malzeme istekleri.' },
   { id: 'arac', ad: 'Araç ve ekipman', aciklama: 'Araç listesi, görev, muayene ve sigorta.' },
   { id: 'talep', ad: 'Dış talep', aciklama: 'Telefon, dilekçe ve web başvuruları.' },
-  { id: 'telemetri', ad: 'Telemetri', aciklama: 'Depo seviyesi, klor, pompa ölçümleri ve alarmlar.' },
+  { id: 'telemetri', ad: 'Telemetri ve su izleme', aciklama: 'Depo seviyesi, klor, pompa ölçümleri, su izleme ve su kalitesi.' },
+  { id: 'abone', ad: 'Abone ve fatura', aciklama: 'Abone sayaçları, okuma, tüketim, şebeke kaybı ve faturalar.' },
   { id: 'sure', ad: 'Hedef süre', aciklama: 'Arızaların önceliğe göre çözülme süresi.', bagli: 'ariza' },
   { id: 'kanit', ad: 'Kanıt zorunluluğu', aciklama: 'Kapatırken fotoğraf ya da not istenir.', bagli: 'ariza' },
   { id: 'onay', ad: 'Merkez onayı', aciklama: 'Saha kapatmasını müdür onaylar.', bagli: 'ariza' }
 ];
-/** Eski programla aynı: hedef süre, telemetri ve merkez onayı ayarı varsayılan kapalı; kanıt zorunluluğu ve diğerleri varsayılan açık. */
-export const modulAcik = (m: Record<string, boolean> | undefined, id: string) => (['sure', 'onay', 'telemetri'].includes(id) ? m?.[id] === true : m?.[id] !== false);
+/** Eski programla aynı: hedef süre, telemetri, abone ve merkez onayı ayarı varsayılan kapalı; kanıt zorunluluğu ve diğerleri varsayılan açık. */
+export const modulAcik = (m: Record<string, boolean> | undefined, id: string) => (['sure', 'onay', 'telemetri', 'abone'].includes(id) ? m?.[id] === true : m?.[id] !== false);
 export function modulDegistir(m: Record<string, boolean>, id: string, ac: boolean): Record<string, boolean> {
   const y = { ...m, [id]: ac };
   const tanim = MODULLER.find(x => x.id === id);

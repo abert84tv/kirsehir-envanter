@@ -11,3 +11,4 @@ drop table if exists izleme_vana;
 drop table if exists olcum_noktasi_gecmis;
 drop table if exists olcum_noktasi;
 drop table if exists izleme_istasyon;
+drop function if exists izleme_yetkisi(kullanicilar, text);

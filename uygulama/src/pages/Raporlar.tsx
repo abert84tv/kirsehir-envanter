@@ -1,58 +1,76 @@
+// Raporlar: soldaki listeden rapor seçilir, dönem ve süzgeç verilir; aynı rapor ekranda grafik ve tabloyla görünür, Excel/Word/PDF/resim olarak alınır.
 import { useMemo } from 'react';
-import { Printer, Download, Timer, AlertTriangle, Database, CheckCircle2 } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardList, Database, MessageSquareText, Network, Wrench } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri } from '@/data/sorgular';
-import { Dugme, Iskelet, SayanSayi } from '@/ui/temel';
-import { CizgiGrafik, CubukGrafik, HalkaGrafik } from '@/ui/grafik';
-import { TESIS_TURLERI, TUR } from '@/lib/sabitler';
-import { ILCELER, csvIndir, doluluk } from '@/ortak/tesis';
-import { acikMi } from '@/ortak/ariza';
-import { sayi } from '@/lib/bicim';
-import { useNavigate } from 'react-router-dom';
+import { Giris, Iskelet, Secim as SecimKutusu } from '@/ui/temel';
+import { DisaAktarDugmesi, RaporGorunumu, TarihAraligi, varsayilanAralik } from '@/ui/rapor';
+import { useEkran } from '@/ui/ekran';
+import { useParam } from '@/ortak/param';
+import { RAPORLAR, RAPOR_GRUPLARI, bosSecim, type Secim, type SuzgecId } from '@/ortak/raporlar';
+import { ILCELER } from '@/ortak/tesis';
+import { HAREKET_AD, MALZEME_KAT } from '@/ortak/ambar';
+import { TALEP_KANAL, TESIS_TURLERI, TUR } from '@/lib/sabitler';
 
-const RENK = ['var(--t-kuyu)', 'var(--t-depo)', 'var(--t-ag)', 'var(--t-ges)', 'var(--t-baca)', 'var(--t-vana)', 'var(--danger)', 'var(--info)'];
+const GRUP_IKON: Record<string, React.ReactNode> = { Genel: <BarChart3 />, Envanter: <Database />, İşler: <ClipboardList />, Talepler: <MessageSquareText />, Ambar: <Boxes />, Bakım: <Wrench />, Şebeke: <Network /> };
+
 export default function Raporlar() {
-  const tesis = useVeri('tesisler');
-  const ariza = useVeri('arizalar');
-  const git = useNavigate();
-  const T = tesis.data || [], A = ariza.data || [];
-  const kapanan = A.filter(f => f.kapandi && f.acildi && f.durum === 'cozuldu');
-  const ortSure = kapanan.length ? kapanan.reduce((a, f) => a + (new Date(f.kapandi!).getTime() - new Date(f.acildi!).getTime()), 0) / kapanan.length / 86400000 : 0;
-  const ortDoluluk = T.length ? T.reduce((a, t) => a + doluluk(t).oran, 0) / T.length : 0;
-  const matris = useMemo(() => ILCELER.map(i => ({ ilce: i, ...Object.fromEntries(TESIS_TURLERI.map(k => [k, T.filter(t => t.ilce === i && t.tur === k).length])), toplam: T.filter(t => t.ilce === i).length, ariza: A.filter(f => f.ilce === i && acikMi(f)).length })), [T, A]);
-  const turDagilim = useMemo(() => { const m = new Map<string, number>(); for (const f of A) m.set(f.tur, (m.get(f.tur) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 7); }, [A]);
-  const enCok = useMemo(() => { const m = new Map<number, number>(); for (const f of A) if (f.tesisDbId) m.set(f.tesisDbId, (m.get(f.tesisDbId) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => ({ t: T.find(x => x.dbId === id), n })).filter(x => x.t); }, [A, T]);
-  const aylik = useMemo(() => Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); const k = d.toISOString().slice(0, 7); return { x: d.toLocaleDateString('tr-TR', { month: 'short' }), y: A.filter(f => f.acildi?.slice(0, 7) === k).length }; }), [A]);
-  const yuk = tesis.isLoading || ariza.isLoading;
-  const kpi = [
-    { ad: 'Tesis', d: T.length, ikon: <Database />, renk: 'var(--accent)' },
-    { ad: 'Bu yıl arıza', d: A.filter(f => f.acildi?.startsWith(String(new Date().getFullYear()))).length, ikon: <AlertTriangle />, renk: 'var(--danger)' },
-    { ad: 'Ortalama onarım (gün)', d: +ortSure.toFixed(1), k: 1, ikon: <Timer />, renk: 'var(--warn)' },
-    { ad: 'Bilgi doluluğu (%)', d: Math.round(ortDoluluk * 100), ikon: <CheckCircle2 />, renk: 'var(--ok)' }
-  ];
+  const { telefon } = useEkran();
+  const tesis = useVeri('tesisler'), ariza = useVeri('arizalar'), kurum = useVeri('kurum'), hat = useVeri('hatlar'), isEmri = useVeri('isEmirleri'), cop = useVeri('cop');
+  const [rid, setRid] = useParam('r', RAPORLAR[0].id);
+  const v0 = varsayilanAralik();
+  const [bas, setBas] = useParam('bas', v0.bas), [son, setSon] = useParam('son', v0.son);
+  const p: Record<SuzgecId, [string, (s: string) => void]> = {
+    ilce: useParam('ilce'), tur: useParam('tur'), durum: useParam('durum'), ekip: useParam('ekip'), kanal: useParam('kanal'),
+    kat: useParam('kat'), hareket: useParam('hareket'), grupla: useParam('grupla'), koy: useParam('koy')
+  };
+  const tanim = RAPORLAR.find(r => r.id === rid) || RAPORLAR[0];
+  const secim: Secim = { ...bosSecim({ bas, son }), ...Object.fromEntries(Object.entries(p).map(([k, [d]]) => [k, d])) } as Secim;
+  const anahtar = JSON.stringify(secim);
+  const yuk = tesis.isLoading || ariza.isLoading || kurum.isLoading;
+  const rapor = useMemo(() => tanim.kur({ tesisler: tesis.data || [], arizalar: ariza.data || [], kurum: kurum.data || null, hatlar: hat.data || [], isEmirleri: isEmri.data || [], cop: cop.data || [] }, JSON.parse(anahtar) as Secim),
+    [tanim, tesis.data, ariza.data, kurum.data, hat.data, isEmri.data, cop.data, anahtar]);
+  const ekipler = (kurum.data?.ekip || []).map(e => e.ad);
+  const sec = (id: string) => { setRid(id); const yeni = RAPORLAR.find(r => r.id === id); for (const k of Object.keys(p) as SuzgecId[]) if (!yeni?.suzgec.includes(k)) p[k][1](''); };
+  const kutu = (id: SuzgecId, ad: string, secenek: [string, string][], hepsi = 'Hepsi') => (
+    <label key={id} className="raporlar__suzgec-oge"><span>{ad}</span>
+      <SecimKutusu value={p[id][0]} onChange={e => p[id][1](e.target.value)} aria-label={ad}><option value="">{hepsi}</option>{secenek.map(([k, a]) => <option key={k} value={k}>{a}</option>)}</SecimKutusu></label>);
+  const suzgec: Record<SuzgecId, () => React.ReactNode> = {
+    ilce: () => kutu('ilce', 'İlçe', ILCELER.map(i => [i, i]), 'Bütün ilçeler'),
+    tur: () => kutu('tur', 'Tesis türü', TESIS_TURLERI.map(k => [k, TUR[k].ad]), 'Bütün türler'),
+    durum: () => kutu('durum', 'Durum', tanim.durumlar || []),
+    ekip: () => kutu('ekip', 'Ekip', ekipler.map(e => [e, e]), 'Bütün ekipler'),
+    kanal: () => kutu('kanal', 'Kanal', Object.entries(TALEP_KANAL), 'Bütün kanallar'),
+    kat: () => kutu('kat', 'Kategori', Object.entries(MALZEME_KAT).filter(([k]) => k !== 'hizmet'), 'Bütün kategoriler'),
+    hareket: () => kutu('hareket', 'Hareket', Object.entries(HAREKET_AD), 'Bütün hareketler'),
+    grupla: () => kutu('grupla', 'Kırılım', (tanim.gruplar || []).filter(g => g[0] !== 'ilce'), 'İlçe'),
+    koy: () => <label key="koy" className="raporlar__suzgec-oge"><span>Köy</span><Giris value={p.koy[0]} onChange={e => p.koy[1](e.target.value)} placeholder="Köy adı" aria-label="Köy" /></label>
+  };
+  const etkin = tanim.suzgec.filter(k => k !== 'grupla' && p[k][0]).length;
   return (
-    <Sayfa baslik="Raporlar" altBaslik="Envanter ve arıza göstergeleri; yazdırılabilir ve dışa aktarılabilir" dolgulu
-      eylem={<><Dugme ikon={<Download />} onClick={() => csvIndir('ilce-ozeti.csv', ['İlçe', ...TESIS_TURLERI.map(k => TUR[k].cogul), 'Toplam', 'Açık arıza'], matris.map(m => [m.ilce, ...TESIS_TURLERI.map(k => (m as unknown as Record<string, number>)[k]), m.toplam, m.ariza]))}>İlçe özeti</Dugme><Dugme tur="ana" ikon={<Printer />} onClick={() => window.print()}>Yazdır / PDF</Dugme></>}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-5)' }} className="rapor">
-        <div className="izgara izgara--4">{kpi.map(k => (
-          <div key={k.ad} className="kart gosterge"><span className="gosterge__ust"><span style={{ color: k.renk, display: 'grid' }}>{k.ikon}</span>{k.ad}</span><span className="gosterge__deger">{yuk ? <Iskelet g={60} y={30} /> : <SayanSayi deger={k.d} kesir={k.k || 0} />}</span></div>))}</div>
-        <section className="kart">
-          <div className="kart__ust"><h2 className="kart__baslik">İlçelere göre tesis ve açık arıza</h2></div>
-          <div className="kart__govde" style={{ overflowX: 'auto' }}>
-            <table className="tablo rapor-tablo"><thead><tr><th>İlçe</th>{TESIS_TURLERI.map(k => <th key={k} className="sag">{TUR[k].cogul}</th>)}<th className="sag">Toplam</th><th className="sag">Açık arıza</th></tr></thead>
-              <tbody>{matris.map(m => <tr key={m.ilce} onClick={() => git(`/envanter?ilce=${encodeURIComponent(m.ilce)}`)}><td style={{ fontWeight: 550 }}>{m.ilce}</td>{TESIS_TURLERI.map(k => <td key={k} className="sag sayi">{(m as unknown as Record<string, number>)[k] || '—'}</td>)}<td className="sag sayi" style={{ fontWeight: 600 }}>{m.toplam}</td><td className="sag sayi" style={{ color: m.ariza ? 'var(--danger-fg)' : undefined }}>{m.ariza || '—'}</td></tr>)}
-                <tr className="toplam"><td>Toplam</td>{TESIS_TURLERI.map(k => <td key={k} className="sag sayi">{T.filter(t => t.tur === k).length}</td>)}<td className="sag sayi">{T.length}</td><td className="sag sayi">{A.filter(acikMi).length}</td></tr></tbody></table>
-          </div>
-        </section>
-        <div className="izgara izgara--2">
-          <section className="kart"><div className="kart__ust"><h2 className="kart__baslik">Son 6 ayda açılan arıza</h2></div><div className="kart__govde"><CizgiGrafik noktalar={aylik} etiket="Aylara göre açılan arıza" /></div></section>
-          <section className="kart"><div className="kart__ust"><h2 className="kart__baslik">En sık arıza türleri</h2></div><div className="kart__govde"><HalkaGrafik boy={150} etiket="Arıza türleri" merkez={String(A.length)} merkezAlt="arıza" veri={turDagilim.map(([ad, n], i) => ({ ad, deger: n, renk: RENK[i % RENK.length] }))} /></div></section>
+    <Sayfa baslik="Raporlar" altBaslik="Rapor seçin, dönemi ve süzgeçleri verin; Excel, Word, PDF ya da resim olarak alın" dolgulu
+      eylem={<DisaAktarDugmesi rapor={() => rapor} devreDisi={yuk} />}>
+      <div className="raporlar">
+        {!telefon && (
+          <nav className="raporlar__liste" aria-label="Rapor listesi">
+            {RAPOR_GRUPLARI.map(g => (
+              <div key={g} className="raporlar__grup">
+                <span className="raporlar__grup-ad">{GRUP_IKON[g]}{g}</span>
+                {RAPORLAR.filter(r => r.grup === g).map(r => <button key={r.id} type="button" className="raporlar__oge" aria-current={r.id === tanim.id ? 'page' : undefined} onClick={() => sec(r.id)}>{r.ad}</button>)}
+              </div>))}
+          </nav>)}
+        <div className="raporlar__icerik">
+          {telefon && (
+            <label className="raporlar__suzgec-oge raporlar__secici"><span>Rapor</span>
+              <SecimKutusu value={tanim.id} onChange={e => sec(e.target.value)} aria-label="Rapor">{RAPOR_GRUPLARI.map(g => <optgroup key={g} label={g}>{RAPORLAR.filter(r => r.grup === g).map(r => <option key={r.id} value={r.id}>{r.ad}</option>)}</optgroup>)}</SecimKutusu></label>)}
+          <header className="raporlar__baslik"><h2>{tanim.ad}</h2><p>{tanim.aciklama}</p></header>
+          <section className="kart raporlar__suzgec" aria-label="Dönem ve süzgeçler">
+            {tanim.tarihli ? <TarihAraligi deger={{ bas, son }} degis={a => { setBas(a.bas); setSon(a.son); }} /> : <p className="raporlar__anlik">Bu rapor bugünkü durumu gösterir; dönem seçilmez.</p>}
+            {tanim.suzgec.length > 0 && <div className="raporlar__suzgecler">{tanim.suzgec.map(k => suzgec[k]())}
+              {etkin > 0 && <button type="button" className="baglanti-dugme" onClick={() => tanim.suzgec.forEach(k => p[k][1](''))}>Süzgeçleri temizle ({etkin})</button>}</div>}
+          </section>
+          {yuk ? <div className="kart" style={{ padding: 'var(--s-5)' }}><Iskelet y={160} /></div> : <RaporGorunumu rapor={rapor} />}
         </div>
-        <div className="izgara izgara--2">
-          <section className="kart"><div className="kart__ust"><h2 className="kart__baslik">Türlere göre bilgi doluluğu</h2></div><div className="kart__govde"><CubukGrafik etiket="Türlere göre ortalama bilgi doluluğu" birim="%" veri={TESIS_TURLERI.filter(k => T.some(t => t.tur === k)).map(k => { const l = T.filter(t => t.tur === k); return { ad: TUR[k].cogul, deger: Math.round(l.reduce((a, t) => a + doluluk(t).oran, 0) / l.length * 100), renk: `var(--t-${k})`, tik: () => git(`/envanter?tur=${k}&eksik=1`) }; })} /></div></section>
-          <section className="kart"><div className="kart__ust"><h2 className="kart__baslik">En çok arızalanan tesisler</h2></div><div className="kart__govde"><CubukGrafik etiket="En çok arızalanan tesisler" veri={enCok.map(x => ({ ad: `${x.t!.kod} · ${x.t!.koy}`, deger: x.n, renk: 'var(--danger)', tik: () => git(`/envanter?sec=${x.t!.id}`) }))} />{!enCok.length && <p style={{ color: 'var(--fg-3)' }}>Kayıt yok.</p>}</div></section>
-        </div>
-        <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--fg-3)' }}>Ortalama onarım süresi çözülen {sayi(kapanan.length)} arızanın açılış ile kapanış arasındaki süresidir.</p>
       </div>
     </Sayfa>
   );

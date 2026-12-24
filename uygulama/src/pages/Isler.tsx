@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, KanbanSquare, List, ClipboardCheck, Inbox, Download, AlertTriangle, Clock, MoreHorizontal } from 'lucide-react';
+import { Plus, KanbanSquare, List, ClipboardCheck, Inbox, AlertTriangle, Clock, MoreHorizontal } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
 import { AramaKutusu, Bolumlu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, TurIsaret, IkonDugme } from '@/ui/temel';
@@ -14,7 +14,9 @@ import { goreli, tarih } from '@/lib/bicim';
 import { asama, slaDurum, yer, acikMi, arizaMetni } from '@/ortak/ariza';
 import { ara, eslesir, kelimeler } from '@/ortak/arama';
 import { useParam } from '@/ortak/param';
-import { ILCELER, csvIndir } from '@/ortak/tesis';
+import { ILCELER } from '@/ortak/tesis';
+import { listeRaporu } from '@/lib/rapor';
+import { DisaAktarDugmesi } from '@/ui/rapor';
 import { useEkran } from '@/ui/ekran';
 import { ArizaAyrinti } from './isler/ArizaAyrinti';
 import { ArizaFormu } from './isler/ArizaFormu';
@@ -72,7 +74,13 @@ export default function Isler() {
   return (
     <Sayfa baslik="İşler" say={gorunum === 'pano' || gorunum === 'liste' ? liste.filter(acikMi).length : undefined} altBaslik={gorunum === 'pano' ? 'Talepten kapanışa bütün arızalar, aşama aşama' : undefined}
       eylem={gorunum === 'isemri' ? (yetki('isEmri') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeniIe(true)}>Yeni iş emri</Dugme> : undefined)
-        : yetki('arizaAc') ? <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Arıza bildir</Dugme> : undefined}
+        : gorunum === 'talep' ? undefined : <>
+          <DisaAktarDugmesi ayrinti="/raporlar?r=ariza" devreDisi={!liste.length} rapor={() => listeRaporu(gorunum === 'pano' ? 'Arıza panosu' : kapali ? 'Arızalar (kapananlar dahil)' : 'Açık arızalar',
+            [{ ad: 'No' }, { ad: 'Arıza' }, { ad: 'Durum' }, { ad: 'Öncelik' }, { ad: 'İlçe' }, { ad: 'Köy' }, { ad: 'Tesis' }, { ad: 'Ekip' }, { ad: 'Açıldı', tur: 'tarih' }, { ad: 'Kapandı', tur: 'tarih' }],
+            liste.map(f => [f.no, f.tur, ARIZA_DURUM[f.durum].ad, f.oncelik, f.ilce, f.koy || f.tesisKoy, f.tesisKod, f.ekip, tarih(f.acildi, true), tarih(f.kapandi, true)]),
+            { filtre: [ekip && `Ekip: ${ekip}`, ilce && `İlçe: ${ilce}`, onc && `Öncelik: ${onc}`, bana && 'Bana atananlar', as && `Aşama: ${IS_ASAMA.find(a => a.id === as)?.ad}`, q && `Arama: ${q}`],
+              grafik: { baslik: 'Aşamalara göre', tur: 'cubuk', etiketler: IS_ASAMA.map(a => a.ad), seriler: [{ ad: 'Arıza', degerler: IS_ASAMA.map(a => liste.filter(f => asama(f) === a.id).length) }] } })} />
+          {yetki('arizaAc') && <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Arıza bildir</Dugme>}</>}
       arac={<>
         <Bolumlu etiket="Görünüm" deger={gorunum as Gorunum} degis={v => { setGorunum(v); setSec(''); }} secenek={telefon ? gorunumler.map(g => ({ ...g, ad: g.ad.split(' ')[0] })) : gorunumler} />
         {(gorunum === 'pano' || gorunum === 'liste') && <>
@@ -89,7 +97,6 @@ export default function Isler() {
         <Secim value={ilce} onChange={e => setIlce(e.target.value)} aria-label="İlçe" style={{ width: 'auto', height: 32 }}><option value="">Bütün ilçeler</option>{ILCELER.map(i => <option key={i}>{i}</option>)}</Secim>
         <Secim value={onc} onChange={e => setOnc(e.target.value)} aria-label="Öncelik" style={{ width: 'auto', height: 32 }}><option value="">Her öncelik</option>{(Object.keys(ONCELIK) as Oncelik[]).map(o => <option key={o}>{o}</option>)}</Secim>
         {gorunum === 'liste' && <Cip basili={!!kapali} degis={() => setKapali(kapali ? '' : '1')}>Kapananlar da</Cip>}
-        {gorunum === 'liste' && <Dugme boy="kucuk" ikon={<Download />} onClick={() => csvIndir('arizalar.csv', ['No', 'Arıza', 'Durum', 'Öncelik', 'İlçe', 'Köy', 'Ekip', 'Açıldı', 'Kapandı'], liste.map(f => [f.no, f.tur, ARIZA_DURUM[f.durum].ad, f.oncelik, f.ilce, f.koy, f.ekip, tarih(f.acildi, true), tarih(f.kapandi, true)]))}>CSV</Dugme>}
       </> : undefined}
       ayrinti={secili ? <ArizaAyrinti key={secili.id} ariza={secili} kapat={() => setSec('')} /> : seciliIe ? <IsEmriAyrinti key={seciliIe.id} ie={seciliIe} kapat={() => setSec('')} /> : null}>
       {ariza.isLoading ? <div className="icerik-kart"><ListeIskeleti /></div>

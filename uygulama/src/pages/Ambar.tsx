@@ -1,6 +1,6 @@
 import { ara } from '@/ortak/arama';
 import { useMemo, useState } from 'react';
-import { Package, PackagePlus, Download, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X, FileText } from 'lucide-react';
+import { Package, PackagePlus, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus, ClipboardList, Check, Truck, X, FileText } from 'lucide-react';
 import { HareketPenceresi, izinliTurler } from './ambar/HareketPenceresi';
 import { TutanakPenceresi } from './ambar/TutanakPenceresi';
 import { MalzemePenceresi } from './ambar/MalzemePenceresi';
@@ -19,7 +19,8 @@ import { useVeri } from '@/data/sorgular';
 import { stokOzeti, MALZEME_KAT, HAREKET_AD, type StokOzet } from '@/ortak/ambar';
 import { useParam } from '@/ortak/param';
 import { goreli, sayi, tarih } from '@/lib/bicim';
-import { csvIndir } from '@/ortak/tesis';
+import { aralikta, listeRaporu } from '@/lib/rapor';
+import { DisaAktarDugmesi, TarihAraligi, varsayilanAralik } from '@/ui/rapor';
 import type { AmbarHareket } from '@/lib/tipler';
 
 export default function Ambar() {
@@ -34,7 +35,11 @@ export default function Ambar() {
   const stok = useMemo(() => stokOzeti(kurum.data), [kurum.data]);
   const ambarlar = useMemo(() => [...new Set(stok.flatMap(s => Object.keys(s.ambarlar)))], [stok]);
   const liste = stok.filter(s => (!kat || s.kat === kat) && (!kritik || s.kritik) && (!amb || s.ambarlar[amb]) && ara(q, s.ad, MALZEME_KAT[s.kat], s.birim));
-  const hareket: AmbarHareket[] = (kurum.data?.ambar?.hareket || []).slice().sort((a, b) => String(b.damga).localeCompare(String(a.damga)));
+  const v0 = varsayilanAralik();
+  const [hbas, setHbas] = useParam('hbas', v0.bas), [hson, setHson] = useParam('hson', v0.son), [htur, setHtur] = useParam('htur'), [hekip, setHekip] = useParam('hekip');
+  const tumHareket: AmbarHareket[] = (kurum.data?.ambar?.hareket || []).slice().sort((a, b) => String(b.damga).localeCompare(String(a.damga)));
+  const hareket = tumHareket.filter(h => aralikta(h.damga, { bas: hbas, son: hson }) && (!htur || h.tur === htur) && (!hekip || h.ekip === hekip) && ara(q, h.malzeme, h.ekip, h.kim, h.not));
+  const ekipAdlari = (kurum.data?.ekip || []).map(e => e.ad);
   const secili = sec ? stok.find(s => s.ad === sec) : null;
   const deger = stok.reduce((a, s) => a + s.toplam * s.fiyat, 0);
   const { yetki, kullanici } = useOturum();
@@ -65,6 +70,10 @@ export default function Ambar() {
   return (
     <Sayfa baslik="Ambar" say={gorunum === 'stok' ? liste.length : gorunum === 'istek' ? istekler.length : hareket.length}
       eylem={<>
+        {gorunum === 'stok' && <DisaAktarDugmesi ayrinti="/raporlar?r=stok" devreDisi={!liste.length} rapor={() => listeRaporu('Stok listesi', [{ ad: 'Malzeme' }, { ad: 'Kategori' }, { ad: 'Birim' }, { ad: 'Ambarda', tur: 'sayi' }, { ad: 'Ekiplerde', tur: 'sayi' }, { ad: 'Kritik eşik', tur: 'sayi' }, { ad: 'Birim fiyat', tur: 'para' }, { ad: 'Ambardaki değer', tur: 'para' }, { ad: 'Durum' }],
+          liste.map(s => [s.ad, MALZEME_KAT[s.kat], s.birim, s.toplam, s.zimmette, s.esik, s.fiyat || null, s.toplam * s.fiyat || null, s.kritik ? 'Kritik' : 'Yeterli']), { filtre: [kat && `Kategori: ${MALZEME_KAT[kat]}`, kritik && 'Yalnız kritik', amb && `Ambar: ${amb}`, q && `Arama: ${q}`], ozet: [{ ad: 'Ambardaki değer', deger: Math.round(liste.reduce((a, s) => a + s.toplam * s.fiyat, 0)), birim: '₺' }] })} />}
+        {gorunum === 'hareket' && <DisaAktarDugmesi ayrinti={`/raporlar?r=hareket&bas=${hbas}&son=${hson}`} devreDisi={!hareket.length} rapor={() => listeRaporu('Ambar hareketleri', [{ ad: 'Tarih', tur: 'tarih' }, { ad: 'Hareket' }, { ad: 'Malzeme' }, { ad: 'Miktar', tur: 'sayi' }, { ad: 'Birim' }, { ad: 'Ekip' }, { ad: 'Ambar' }, { ad: 'Yapan' }, { ad: 'Not' }],
+          hareket.map(h => [tarih(h.damga, true), HAREKET_AD[h.tur] || h.tur, h.malzeme, h.adet, h.birim, h.ekip || '', h.ambar || '', h.kim || '', h.not || '']), { aralik: { bas: hbas, son: hson }, filtre: [htur && `Hareket: ${HAREKET_AD[htur]}`, hekip && `Ekip: ${hekip}`, q && `Arama: ${q}`] })} />}
         <Dugme ikon={<FileText />} onClick={() => setTutanak(true)}>Tutanak</Dugme>
         {yetki('stokKatalog') && <Dugme ikon={<PackagePlus />} onClick={() => setMalz({})}>Yeni malzeme</Dugme>}
         {hareketYetkisi && <Dugme tur="ana" ikon={<Plus />} onClick={() => setForm({})}>Hareket gir</Dugme>}
@@ -82,7 +91,6 @@ export default function Ambar() {
       suzgecSay={amb ? 1 : 0}
       suzgecler={gorunum === 'stok' ? <>
         <Secim value={amb} onChange={e => setAmb(e.target.value)} aria-label="Ambar" style={{ width: 'auto', height: 32 }}><option value="">Bütün ambarlar</option>{ambarlar.map(a => <option key={a}>{a}</option>)}</Secim>
-        <Dugme boy="kucuk" ikon={<Download />} onClick={() => csvIndir('stok.csv', ['Malzeme', 'Kategori', 'Ambarda', 'Birim', 'Ekiplerde', 'Kritik eşik'], liste.map(s => [s.ad, MALZEME_KAT[s.kat], s.toplam, s.birim, s.zimmette, s.esik]))}>CSV</Dugme>
       </> : undefined}
       ayrinti={secili ? (
         <AyrintiPanel etiket={`${secili.ad} stok ayrıntısı`} kapat={() => setSec('')} ikon={<span className="tur-isaret tur-isaret--buyuk" style={{ ['--tc' as string]: secili.kritik ? 'var(--danger)' : 'var(--accent)' }}><Package /></span>}
@@ -96,7 +104,7 @@ export default function Ambar() {
           {hareketYetkisi && <Dugme tam ikon={<Plus />} onClick={() => setForm({ malzeme: secili.ad })}>Bu malzeme için hareket gir</Dugme>}
           {yetki('stokKatalog') && <Dugme tam tur="sade" onClick={() => setMalz({ m: katalog.find(m => m.ad === secili.ad) || { ad: secili.ad, birim: secili.birim, kat: secili.kat, esik: secili.esik, fiyat: secili.fiyat } })}>Fiyat, eşik ve birimi düzenle</Dugme>}
           <Bolum baslik="Ambarlara göre"><dl className="ozellik-liste">{Object.entries(secili.ambarlar).map(([a, n]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd className="sayi">{n} {secili.birim}</dd></div>)}{!Object.keys(secili.ambarlar).length && <><dt>Ambar</dt><dd className="bos">Stok yok</dd></>}</dl></Bolum>
-          <Bolum baslik="Son hareketler">{hareket.filter(h => h.malzeme === secili.ad).length ? <ol className="zaman-cizgisi">{hareket.filter(h => h.malzeme === secili.ad).slice(0, 12).map(h => <li key={h.id}><b>{HAREKET_AD[h.tur] || h.tur} · {h.adet} {secili.birim}</b><span>{goreli(h.damga)}</span><p>{[h.ekip, h.kim].filter(Boolean).join(' · ')}</p></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hareket yok.</p>}</Bolum>
+          <Bolum baslik="Son hareketler">{tumHareket.filter(h => h.malzeme === secili.ad).length ? <ol className="zaman-cizgisi">{tumHareket.filter(h => h.malzeme === secili.ad).slice(0, 12).map(h => <li key={h.id}><b>{HAREKET_AD[h.tur] || h.tur} · {h.adet} {secili.birim}</b><span>{goreli(h.damga)}</span><p>{[h.ekip, h.kim].filter(Boolean).join(' · ')}</p></li>)}</ol> : <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Hareket yok.</p>}</Bolum>
         </AyrintiPanel>) : null}>
       <div className="icerik-kart">
         {kurum.isLoading ? <ListeIskeleti /> : gorunum === 'istek' ? (
@@ -113,7 +121,15 @@ export default function Ambar() {
           <VeriTablosu etiket="Stok listesi" satirlar={liste} sutunlar={sutunlar} anahtar={s => s.ad} secili={sec} sec={s => setSec(s.ad)} varsayilanSira={{ id: 'durum', yon: 1 }}
             kart={s => ({ sol: <span className="tur-isaret" style={{ ['--tc' as string]: s.kritik ? 'var(--danger)' : 'var(--accent)' }}><Package /></span>, ust: s.ad, alt: `${sayi(s.toplam)} ${s.birim} ambarda${s.zimmette ? ` · ${s.zimmette} ekiplerde` : ''}`, sag: s.kritik ? <Rozet ton="tehlike">Kritik</Rozet> : undefined })}
             bos={<BosDurum ikon={<Package />} baslik="Malzeme bulunamadı" />} />
-        ) : (
+        ) : (<>
+          <div className="ambar-hareket-suzgec">
+            <TarihAraligi deger={{ bas: hbas, son: hson }} degis={a => { setHbas(a.bas); setHson(a.son); }} />
+            <div className="raporlar__suzgecler">
+              <AramaKutusu deger={q} degis={setQ} yer="Malzeme, ekip ya da not ara" />
+              <Secim value={htur} onChange={e => setHtur(e.target.value)} aria-label="Hareket türü" style={{ width: 'auto' }}><option value="">Bütün hareketler</option>{Object.entries(HAREKET_AD).map(([k, a]) => <option key={k} value={k}>{a}</option>)}</Secim>
+              <Secim value={hekip} onChange={e => setHekip(e.target.value)} aria-label="Ekip" style={{ width: 'auto' }}><option value="">Bütün ekipler</option>{ekipAdlari.map(e => <option key={e}>{e}</option>)}</Secim>
+            </div>
+          </div>
           <VeriTablosu etiket="Ambar hareketleri" satirlar={hareket} anahtar={h => h.id} varsayilanSira={{ id: 'z', yon: -1 }}
             sutunlar={[
               { id: 'z', ad: 'Tarih', deger: h => h.damga || '', hucre: h => tarih(h.damga, true), ikincil: true },
@@ -124,8 +140,8 @@ export default function Ambar() {
               { id: 'k', ad: 'Kim', deger: h => h.kim || '', hucre: h => h.kim || '—', ikincil: true }
             ]}
             kart={h => ({ sol: <span className="tur-isaret" style={{ ['--tc' as string]: ['giris', 'iade'].includes(h.tur) ? 'var(--ok)' : 'var(--warn)' }}>{['giris', 'iade'].includes(h.tur) ? <ArrowDownLeft /> : <ArrowUpRight />}</span>, ust: `${h.malzeme} · ${h.adet}`, alt: `${HAREKET_AD[h.tur] || h.tur} · ${h.ekip || h.ambar || ''} · ${goreli(h.damga)}` })}
-            bos={<BosDurum ikon={<ArrowDownLeft />} baslik="Hareket yok" />} />
-        )}
+            bos={<BosDurum ikon={<ArrowDownLeft />} baslik="Bu dönemde hareket yok" aciklama="Dönemi genişletin ya da süzgeçleri temizleyin." />} />
+        </>)}
       </div>
       {malz && <MalzemePenceresi kapat={() => setMalz(null)} mevcut={malz.m} liste={katalog} />}
       {form && <HareketPenceresi kapat={() => setForm(null)} baslangic={form} />}

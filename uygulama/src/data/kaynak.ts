@@ -29,6 +29,8 @@ export interface VeriKaynagi {
   arizaKaydet(a: Ariza): Promise<Sonuc<unknown>>;
   notEkle(tesisDbId: number, metin: string, yazan: string): Promise<Sonuc<unknown>>;
   copGeriAl(o: CopOge): Promise<Sonuc<unknown>>;
+  /** Tesisi çöpe atar (30 gün içinde geri alınabilir) */
+  tesisSil(t: Tesis): Promise<Sonuc<unknown>>;
   /** ekip/personel listesini değiştirir; f hata metni döndürürse hiçbir şey yazılmaz */
   ambarHareket(islemler: AmbarIslem[]): Promise<Sonuc<unknown>>;
   talepEkle(g: TalepFormu, alan: string): Promise<Sonuc<Talep>>;
@@ -58,6 +60,7 @@ export const canliKaynak: VeriKaynagi = {
     return r.ok ? { ok: true, data: { id: r.data, no: a.no } } : r;
   }, notEkle: (id, m) => S.notEkle(id, m),
   copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId)),
+  tesisSil: t => (t.dbId ? S.tesisSil(t.dbId) : Promise.resolve({ ok: false, err: 'Kaydı henüz sunucuya yazılmamış tesis silinemez.' } as Sonuc<unknown>)),
   ambarHareket: i => S.ambarHareket(i),
   fotoYukle: (d, t, a, arizaDbId) => S.fotoYukle(d, t.dbId, t.kod, a, arizaDbId),
   async talepEkle(g, alan) {
@@ -209,7 +212,21 @@ export const denemeKaynak: VeriKaynagi = {
     denemeFoto.unshift({ id: Date.now(), tesisDbId: t.dbId, arizaDbId: arizaDbId ?? null, adres: '', aciklama, yukleyen: 'Deneme kullanıcısı', yuklendi: new Date().toISOString(), url: URL.createObjectURL(k.blob) });
     return { ok: true, data: null };
   },
-  async copGeriAl(o) { await bekle(300); const v = await veri(); v.cop = v.cop.filter(x => !(x.dbId === o.dbId && x.tur === o.tur)); sakla(); return { ok: true, data: null }; }
+  async copGeriAl(o) {
+    await bekle(300); const v = await veri(); v.cop = v.cop.filter(x => !(x.dbId === o.dbId && x.tur === o.tur));
+    const yedek = (v as DenemeVerisi & { copTesis?: Tesis[] }).copTesis || [];
+    const t = o.tur === 'tesis' ? yedek.find(x => x.dbId === o.dbId) : undefined;
+    if (t) { v.tesisler.unshift({ ...t, guncellendi: new Date().toISOString() }); (v as DenemeVerisi & { copTesis?: Tesis[] }).copTesis = yedek.filter(x => x !== t); }
+    sakla(); return { ok: true, data: null };
+  },
+  async tesisSil(t) {
+    await bekle(300); const v = await veri();
+    if (v.arizalar.some(f => f.tesisDbId === t.dbId && !['cozuldu', 'iptal'].includes(f.durum))) return { ok: false, err: 'Bu tesiste açık arıza var; önce arızayı kapatın ya da iptal edin.' };
+    v.tesisler = v.tesisler.filter(x => x.id !== t.id);
+    const ek = v as DenemeVerisi & { copTesis?: Tesis[] }; ek.copTesis = [...(ek.copTesis || []), t];
+    v.cop.unshift({ tur: 'tesis', dbId: t.dbId || 0, kod: t.kod, tip: t.tur, ilce: t.ilce, koy: t.koy, silindi: new Date().toISOString(), silen: 'Deneme kullanıcısı', kalanGun: 30 });
+    sakla(); return { ok: true, data: null };
+  }
 };
 
 export const kaynak = (): VeriKaynagi => (kipOku() === 'deneme' ? denemeKaynak : canliKaynak);

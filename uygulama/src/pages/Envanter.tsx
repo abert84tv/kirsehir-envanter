@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Plus, Download, Database, MapPin, SlidersHorizontal, Upload } from 'lucide-react';
+import { Plus, Database, MapPin, SlidersHorizontal, Upload } from 'lucide-react';
 import { AktarimPenceresi } from './envanter/AktarimPenceresi';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu, type Sutun } from '@/ui/tablo';
 import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, Secim, Serit, TurIsaret } from '@/ui/temel';
 import { useVeri } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
-import { TESIS_DURUM, TESIS_TURLERI, TUR, type TesisTuru } from '@/lib/sabitler';
+import { TESIS_DURUM, TESIS_TURLERI, TUR, type TesisDurum, type TesisTuru } from '@/lib/sabitler';
 import type { Tesis } from '@/lib/tipler';
 import { goreli } from '@/lib/bicim';
-import { ILCELER, csvIndir, doluluk, tesisMetni } from '@/ortak/tesis';
+import { ILCELER, doluluk, tesisMetni } from '@/ortak/tesis';
+import { listeRaporu } from '@/lib/rapor';
+import { DisaAktarDugmesi } from '@/ui/rapor';
 import { eslesir, kelimeler } from '@/ortak/arama';
 import { useParam } from '@/ortak/param';
 import { TesisAyrinti } from './envanter/TesisAyrinti';
@@ -47,14 +49,18 @@ export default function Envanter() {
     { id: 'dol', ad: 'Bilgi', deger: t => doluluk(t).oran, hucre: t => { const d = doluluk(t); return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span className="ilerleme" style={{ width: 64 }}><span style={{ width: `${d.oran * 100}%`, background: d.oran > .7 ? 'var(--ok)' : d.oran > .3 ? 'var(--warn)' : 'var(--danger)' }} /></span><span className="sayi" style={{ color: 'var(--fg-3)', fontSize: 12 }}>%{Math.round(d.oran * 100)}</span></span>; } },
     { id: 'gun', ad: 'Güncelleme', deger: t => t.guncellendi || '', hucre: t => goreli(t.guncellendi), ikincil: true }
   ];
-  const disaAktar = () => csvIndir(`envanter-${new Date().toISOString().slice(0, 10)}.csv`, ['Kod', 'Tür', 'Durum', 'İlçe', 'Köy', 'Enlem', 'Boylam', 'Yapım yılı', 'Bilgi doluluğu %'],
-    liste.map(t => [t.kod, TUR[t.tur].ad, TESIS_DURUM[t.durum].ad, t.ilce, t.koy, t.lat, t.lon, t.yil, Math.round(doluluk(t).oran * 100)]));
+  const raporu = () => listeRaporu(tur ? `${TUR[tur as TesisTuru].cogul} listesi` : 'Envanter listesi',
+    [{ ad: 'Kod' }, { ad: 'Tür' }, { ad: 'Durum' }, { ad: 'İlçe' }, { ad: 'Köy' }, { ad: 'Enlem', tur: 'sayi', kesir: 6 }, { ad: 'Boylam', tur: 'sayi', kesir: 6 }, { ad: 'Yapım yılı' }, { ad: 'Bilgi doluluğu', tur: 'yuzde' }],
+    liste.map(t => [t.kod, TUR[t.tur].ad, TESIS_DURUM[t.durum].ad, t.ilce, t.koy, t.lat, t.lon, t.yil, Math.round(doluluk(t).oran * 100)]),
+    { filtre: [ilce && `İlçe: ${ilce}`, durum && `Durum: ${TESIS_DURUM[durum as TesisDurum]?.ad}`, eksik && 'Bilgisi eksik olanlar', q && `Arama: ${q}`],
+      grafik: { baslik: 'İlçelere göre', tur: 'yatay', etiketler: ILCELER.filter(i => liste.some(t => t.ilce === i)), seriler: [{ ad: 'Tesis', degerler: ILCELER.filter(i => liste.some(t => t.ilce === i)).map(i => liste.filter(t => t.ilce === i).length) }] } });
   const suzgecVar = !!(tur || ilce || durum || eksik || q);
   return (
     <Sayfa baslik={tur ? TUR[tur as TesisTuru].cogul : 'Envanter'} yol={tur ? [{ ad: 'Envanter', to: '/envanter' }] : []} say={isLoading ? undefined : liste.length}
       altBaslik={tur ? TUR[tur as TesisTuru].tam : 'Bütün su ve elektrik tesisleri'}
       eylem={<>
         <Dugme ikon={<MapPin />} onClick={() => git('/harita' + (tur ? `?tur=${tur}` : ''))}>Haritada</Dugme>
+        <DisaAktarDugmesi rapor={raporu} devreDisi={!liste.length} />
         {yetki('create') && <Dugme ikon={<Upload />} onClick={() => setAktar(true)}>İçe aktar</Dugme>}
         {yetki('create') && <Dugme tur="ana" ikon={<Plus />} onClick={() => setYeni(true)}>Yeni tesis</Dugme>}
       </>}
@@ -70,7 +76,6 @@ export default function Envanter() {
           <Secim value={ilce} onChange={e => setIlce(e.target.value)} aria-label="İlçe" style={{ width: 'auto', height: 32 }}><option value="">Bütün ilçeler</option>{ILCELER.map(i => <option key={i}>{i}</option>)}</Secim>
           <Secim value={durum} onChange={e => setDurum(e.target.value)} aria-label="Durum" style={{ width: 'auto', height: 32 }}><option value="">Her durum</option>{Object.entries(TESIS_DURUM).map(([k, v]) => <option key={k} value={k}>{v.ad}</option>)}</Secim>
           <Cip basili={!!eksik} degis={() => setEksik(eksik ? '' : '1')} ikon={<SlidersHorizontal />}>Bilgisi eksik</Cip>
-          <Dugme boy="kucuk" ikon={<Download />} onClick={disaAktar} disabled={!liste.length}>CSV</Dugme>
       </>}
       ayrinti={secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} /> : null}>
       {error && !data && <div style={{ padding: '0 var(--s-6) var(--s-4)' }}><Serit ton="tehlike">Tesisler yüklenemedi: {error.message}</Serit></div>}

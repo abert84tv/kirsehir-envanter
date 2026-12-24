@@ -1,14 +1,16 @@
 import { ara } from '@/ortak/arama';
 import { useMemo } from 'react';
-import { CalendarClock, CalendarCheck, CalendarX, Download } from 'lucide-react';
+import { CalendarClock, CalendarCheck, CalendarX } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
 import { VeriTablosu } from '@/ui/tablo';
-import { AramaKutusu, BosDurum, Cip, Dugme, ListeIskeleti, Rozet, TurIsaret, SayanSayi } from '@/ui/temel';
+import { AramaKutusu, BosDurum, Cip, ListeIskeleti, Rozet, TurIsaret, SayanSayi } from '@/ui/temel';
 import { useVeri } from '@/data/sorgular';
 import { TUR } from '@/lib/sabitler';
 import { bakimDurum, type BakimDurum as Durum } from '@/ortak/bakim';
 import { tarih } from '@/lib/bicim';
-import { sonBakim, csvIndir } from '@/ortak/tesis';
+import { sonBakim } from '@/ortak/tesis';
+import { listeRaporu } from '@/lib/rapor';
+import { DisaAktarDugmesi } from '@/ui/rapor';
 import { useParam } from '@/ortak/param';
 import { TesisAyrinti } from './envanter/TesisAyrinti';
 
@@ -32,7 +34,8 @@ export default function Bakim() {
           <Cip basili={suz === 'hepsi'} degis={() => setSuz('hepsi')} say={satirlar.length}>Hepsi</Cip>
         </div>
       </>}
-      suzgecler={<Dugme boy="kucuk" ikon={<Download />} onClick={() => csvIndir('bakim.csv', ['Kod', 'Tür', 'Köy', 'İlçe', 'Son bakım', 'Sıradaki', 'Durum'], liste.map(s => [s.t.kod, TUR[s.t.tur].ad, s.t.koy, s.t.ilce, sonBakim(s.t) || '', s.sonraki || '', AD[s.durum][0]]))}>CSV</Dugme>}
+      eylem={<DisaAktarDugmesi devreDisi={!liste.length} rapor={() => listeRaporu(`Bakım listesi · ${suz === 'hepsi' ? 'Hepsi' : AD[suz as Durum][0]}`, [{ ad: 'Kod' }, { ad: 'Tür' }, { ad: 'Köy' }, { ad: 'İlçe' }, { ad: 'Son bakım', tur: 'tarih' }, { ad: 'Sıradaki', tur: 'tarih' }, { ad: 'Kalan gün', tur: 'sayi' }, { ad: 'Durum' }],
+        liste.map(s => [s.t.kod, TUR[s.t.tur].ad, s.t.koy, s.t.ilce, tarih(sonBakim(s.t)), tarih(s.sonraki), s.kalan, AD[s.durum][0]]), { filtre: [q && `Arama: ${q}`] })} />}
       ayrinti={secili ? <TesisAyrinti key={secili.id} tesis={secili} kapat={() => setSec('')} /> : null}>
       <div className="izgara izgara--4" style={{ padding: '0 var(--s-6) var(--s-4)' }} data-bakim-ozet>
         {([['gecikmis', <CalendarX key="x" />, 'var(--danger)'], ['yaklasan', <CalendarClock key="c" />, 'var(--warn)'], ['guncel', <CalendarCheck key="k" />, 'var(--ok)'], ['kayityok', <CalendarClock key="y" />, 'var(--fg-3)']] as [Durum, React.ReactNode, string][]).map(([d, ikon, renk]) => (

@@ -1,12 +1,12 @@
 // Tesis ayrıntısı — sağ panel (telefonda tam ekran). Sekmeler: Bilgi, Arızalar, Ölçümler, Notlar, Fotoğraflar, Geçmiş.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera, Route, Compass } from 'lucide-react';
+import { Trash2, Pencil, AlertTriangle, MapPin, Navigation, MoreHorizontal, Copy, Printer, Send, ImageOff, Eye, EyeOff, MessageSquarePlus, Camera, Route, Compass } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { ALANLAR, ARIZA_DURUM, TEMEL_ALAN, TESIS_DURUM, TUR } from '@/lib/sabitler';
 import { AyrintiPanel, Bolum } from '@/layout/Sayfa';
 import { Dugme, IkonDugme, Metin, Rozet, Sekmeler, TurIsaret, BosDurum, Iskelet } from '@/ui/temel';
-import { AcilirMenu } from '@/ui/katman';
+import { AcilirMenu, useOnay } from '@/ui/katman';
 import { Harita } from '@/ui/harita';
 import { HatCizimi } from './HatCizimi';
 import { KoordinatPenceresi } from '../harita/KoordinatPenceresi';
@@ -74,6 +74,13 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
   const hatlarim = useMemo(() => (hatV.data || []).filter(h => h.tesisDbId === t.dbId), [hatV.data, t.dbId]);
   const yolTarifi = t.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}` : null;
 
+  const onayla = useOnay();
+  const silYaz = useYaz((x: Tesis) => kaynak().tesisSil(x), ['tesisler', 'cop']);
+  const sil = async () => {
+    if (acikAriza > 0) { bildir({ ton: 'uyari', metin: `${t.kod} tesisinde ${acikAriza} açık arıza var. Önce arızayı kapatın ya da iptal edin.` }); return; }
+    if (!(await onayla({ baslik: `${t.kod} çöpe atılsın mı?`, metin: `${TUR[t.tur].tam} · ${t.koy || '—'} · ${t.ilce}. Kayıt listelerden kalkar; 30 gün içinde Yönetim › Çöp kutusundan geri alınabilir. Arıza ve fotoğraf geçmişi silinmez.`, evet: 'Çöpe at', tehlike: true }))) return;
+    try { await silYaz.mutateAsync(t); bildir({ ton: 'ok', metin: `${t.kod} çöpe atıldı. 30 gün içinde geri alabilirsiniz.` }); kapat(); } catch (e) { kb.hata(e); }
+  };
   return (
     <AyrintiPanel etiket={`${t.kod} ayrıntısı`} kapat={kapat} ikon={<TurIsaret tur={t.tur} buyuk />}
       baslik={t.kod} alt={`${TUR[t.tur].tam} · ${t.koy || '—'} · ${t.ilce}`}
@@ -88,7 +95,8 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
           ...(yolTarifi ? [{ ad: 'Yol tarifi al', ikon: <Navigation />, tik: () => window.open(yolTarifi, '_blank', 'noopener') }] : []),
           { ad: 'Kodu kopyala', ikon: <Copy />, tik: () => { navigator.clipboard?.writeText(t.kod); bildir({ ton: 'ok', metin: 'Kod kopyalandı.' }); } },
           { ad: 'Paylaş', ikon: <Send />, tik: () => { const u = `${location.origin}/yeni/envanter?sec=${t.id}`; (navigator.share ? navigator.share({ title: t.kod, url: u }) : navigator.clipboard?.writeText(u))?.catch?.(() => {}); } },
-          { ad: 'Kartı yazdır', ikon: <Printer />, tik: () => { document.body.classList.add('kart-yazdir'); window.print(); setTimeout(() => document.body.classList.remove('kart-yazdir'), 500); } }
+          { ad: 'Kartı yazdır', ikon: <Printer />, tik: () => { document.body.classList.add('kart-yazdir'); window.print(); setTimeout(() => document.body.classList.remove('kart-yazdir'), 500); } },
+          ...(yetki('sil') && t.dbId ? ['ayrac' as const, { ad: 'Çöpe at', ikon: <Trash2 />, tehlike: true, tik: sil }] : [])
         ]} />
       </>}
       sekmeler={<Sekmeler etiket="Tesis bölümleri" sekmeler={sekmeler} secili={sekme} degis={setSekme} />}>

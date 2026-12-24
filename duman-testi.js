@@ -145,7 +145,9 @@ const vercelPath = path.join(ROOT, 'vercel.json');
 if (fs.existsSync(vercelPath)) {
   const cfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
   for (const r of (cfg.rewrites || [])) {
-    if (dosyaVarMi(r.destination === '/yeni/index.html' ? '/uygulama/index.html' : r.destination)) basari(r.source + ' → ' + r.destination);
+    // cleanUrls açıkken '.html' uzantılı hedef 404 verir (/yeni/bildir QR adresleri böyle kırılmıştı)
+    if (cfg.cleanUrls && r.source.startsWith('/yeni') && /\.html$/.test(r.destination)) { basarisiz(r.source + ' → ' + r.destination + ' (cleanUrls: uzantısız yazın)'); continue; }
+    if (dosyaVarMi(r.destination === '/yeni' ? '/uygulama/index.html' : r.destination)) basari(r.source + ' → ' + r.destination);
     else basarisiz(r.source + ' → ' + r.destination + ' (dosya yok!)');
   }
 } else {

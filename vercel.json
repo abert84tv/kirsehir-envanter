@@ -29,7 +29,7 @@
     },
     {
       "source": "/yeni/:yol*",
-      "destination": "/yeni/index.html"
+      "destination": "/yeni"
     }
   ],
   "headers": [

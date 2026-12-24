@@ -74,4 +74,23 @@ describe('Karahıdır geçmişi', () => {
     expect(g.olaylar.length).toBeGreaterThan(0);
     for (const o of g.olaylar) { expect(o.t).toBeGreaterThanOrEqual(bas); expect(o.t).toBeLessThan(son); expect(o.metin).toBeTruthy(); }
   });
+  it('DEP-0002 giriş vanası kapalıysa pompa kalkmaz', () => {
+    const d = baslat(a, T); d.d2 = a.depoM3 * 0.3; d.top = a.toplamaM3 * 0.9;
+    const x = adim(d, a, { ...OLAY_YOK, vana: { d2Giris: false } });
+    expect(d.pompa).toBe(false); expect(x.qPompa).toBe(0);
+  });
+  it('köy çıkış vanası kapalıysa o depodan köye su gitmez, eksik kalır', () => {
+    const r = calistir(undefined, { vana: { d1Cikis: false } }, 2);
+    expect(r.koy).toBeGreaterThan(0); expect(r.eksik).toBeGreaterThan(0);
+    const d = baslat(a, T); const x = adim(d, a, { ...OLAY_YOK, vana: { d1Cikis: false } }); expect(x.koy1).toBe(0);
+  });
+  it('giriş vanası kapalı depoya DEP-0002’den su girmez', () => {
+    const d = baslat(a, T); d.d1 = a.depoM3 * 0.2; const x = adim(d, a, { ...OLAY_YOK, vana: { d1Giris: false } }); expect(x.q21).toBe(0);
+  });
+  it('dip tahliye açılınca depo boşalır ve dibinde durur', () => {
+    const d = baslat(a, T); const once = d.d3;
+    const x = adim(d, a, { ...OLAY_YOK, vana: { d3Tahliye: true } }); expect(x.tahliye).toBeGreaterThan(0); expect(d.d3).toBeLessThan(once);
+    for (let i = 0; i < 200; i++) adim(d, a, { ...OLAY_YOK, vana: { d3Tahliye: true, d3Giris: false } });
+    expect(d.d3).toBeGreaterThanOrEqual(0); expect(d.d3).toBeLessThan(0.01);
+  });
 });

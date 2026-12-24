@@ -6,6 +6,7 @@ import { YERLESIM } from '@kok/koyler.js';
 import { cerceve, izgara, karoDuzeni, mercator, yerele, type Cerceve, type LL } from './yerel';
 import { kurSahne, type Bakis, type Etiketler, type Sahne } from './maket';
 import type { Canli } from './canli';
+import type { VanaId } from './model';
 import type { Saha } from './saha';
 
 // yükseklik servisinin dakikalık sınırı olduğu için ızgara küçük tutulur (176 nokta, 2 istek)
@@ -43,7 +44,8 @@ function etiketler(c: Canli, terfiM: number): Etiketler {
   };
 }
 
-export default function Sahne3D({ c, saha }: { c: Canli; saha: Saha }) {
+export default function Sahne3D({ c, saha, vanaTikla }: { c: Canli; saha: Saha; vanaTikla?: (id: VanaId) => void }) {
+  const tikRef = useRef(vanaTikla); tikRef.current = vanaTikla;
   const kap = useRef<HTMLDivElement>(null), sahne = useRef<Sahne | null>(null);
   const [bakis, setBakis] = useState<Bakis>('genel');
   const [not, setNot] = useState('Arazi ve uydu görüntüsü yükleniyor…');
@@ -65,7 +67,7 @@ export default function Sahne3D({ c, saha }: { c: Canli; saha: Saha }) {
       if (!gecerli) return;
       try {
         sahne.current = kurSahne(el, { c: cer, kot, nx: NX, nz: NZ, toplama: y(ll(saha.toplama)), d2: y(ll(saha.d2)), d1: y(ll(saha.d1)), d3: y(ll(saha.d3)), koy: y(koy),
-          terfi: saha.terfi.map(y), isale1: saha.isale1.map(y), isale3: saha.isale3.map(y) });
+          terfi: saha.terfi.map(y), isale1: saha.isale1.map(y), isale3: saha.isale3.map(y), vanaTikla: id => tikRef.current?.(id) });
       } catch { setHata(true); return; }
       setBakis('genel'); setKurulu(x => x + 1);
       const yineDene = !kot && tekrar < 2;
@@ -89,6 +91,6 @@ export default function Sahne3D({ c, saha }: { c: Canli; saha: Saha }) {
           {BAKIS.map(([b, ad]) => <button key={b} type="button" aria-pressed={bakis === b} onClick={() => { setBakis(b); sahne.current?.odakla(b); }}>{ad}</button>)}
         </div>
       </div>
-      <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--fg-3)' }}>Sürükleyerek döndürün, iki parmakla ya da tekerlekle yaklaşın. {not}</p>
+      <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--fg-3)' }}>Sürükleyerek döndürün, iki parmakla ya da tekerlekle yaklaşın. Vana çarkına dokununca vana açılır ya da kapanır (yeşil açık, kırmızı kapalı). {not}</p>
     </div>);
 }

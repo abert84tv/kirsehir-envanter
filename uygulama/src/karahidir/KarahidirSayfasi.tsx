@@ -13,7 +13,7 @@ import { sayi } from '@/lib/bicim';
 import { Sema, type Kotlar } from './Sema';
 import { Grafikler } from './grafikler';
 import { canliDurum, uyarilar } from './canli';
-import { adim, gecmisBasi, gecmisUret, OLAY_YOK, VARSAYILAN, type Akis, type Durum, type Olaylar } from './model';
+import { adim, gecmisBasi, gecmisUret, OLAY_YOK, VANALAR, VARSAYILAN, type Akis, type Durum, type Olaylar, type VanaId } from './model';
 import { karahidirRaporu, RAPORLAR, type RaporId } from './rapor';
 import { KODLAR, sahaBul, type Saha } from './saha';
 
@@ -49,12 +49,13 @@ function useCanli(basla: Durum) {
   }, [hiz]);
   // olay açılınca uyarı ve pompa durumu beklemeden güncellensin: bir adım sonrasının kopyası gösterilir
   const c = useMemo(() => canliDurum(ref.current!.d, ref.current!.x, VARSAYILAN, olay, !hiz), [tik, hiz, olay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const olayDegis = (k: keyof Olaylar, v: boolean | number) => {
+  const olayDegis = (k: keyof Olaylar, v: Olaylar[keyof Olaylar]) => {
     const yeni = { ...olay, [k]: v };
     ref.current!.x = adim(ref.current!.d, VARSAYILAN, yeni);
     setOlay(yeni); setTik(n => n + 1);
   };
-  return { c, olay, olayDegis, hiz, setHiz, sifirla };
+  const vanaDegis = (id: VanaId, acik: boolean) => olayDegis('vana', { ...(olay.vana || {}), [id]: acik } as never);
+  return { c, olay, olayDegis, vanaDegis, hiz, setHiz, sifirla };
 }
 
 function useKotlar(saha: Saha): Kotlar | null {
@@ -80,7 +81,7 @@ function Olcer({ ad, v, alt }: { ad: string; v: number; alt?: string }) {
 }
 
 function SahaSekmesi({ saha, basla }: { saha: Saha; basla: Durum }) {
-  const { c, olay, olayDegis, hiz, setHiz, sifirla } = useCanli(basla);
+  const { c, olay, olayDegis, vanaDegis, hiz, setHiz, sifirla } = useCanli(basla);
   const [gorunum, setGorunum] = useState<Gorunum>(webglVar() ? '3b' : 'sema');
   const kot = useKotlar(saha);
   const uy = uyarilar(c, VARSAYILAN);
@@ -98,7 +99,7 @@ function SahaSekmesi({ saha, basla }: { saha: Saha; basla: Durum }) {
           <Dugme boy="kucuk" tur="sade" ikon={<RotateCcw size={16} />} onClick={sifirla}>Sıfırla</Dugme>
           <span style={{ marginLeft: 'auto', color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Benzetim saati <b className="sayi">{new Date(c.t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</b></span>
         </div>
-        {gorunum === '3b' && <Suspense fallback={<div className="sahne3d sahne3d--bekle">3B maket yükleniyor…</div>}><Sahne3D c={c} saha={saha} /></Suspense>}
+        {gorunum === '3b' && <Suspense fallback={<div className="sahne3d sahne3d--bekle">3B maket yükleniyor…</div>}><Sahne3D c={c} saha={saha} vanaTikla={id => vanaDegis(id, !c.vana[id])} /></Suspense>}
         {gorunum === 'sema' && <SemaKap c={c} kot={kot} terfiM={saha.terfiM} />}
         {gorunum === 'harita' && <>
           <div className="kh-harita-kap"><Harita tesisler={tesisler} zemin="uydu" sigdir={yollar} sinirla={false} akis={{ noktalar: saha.terfi, hareket: c.pompa && !c.durdu }}
@@ -119,6 +120,11 @@ function SahaSekmesi({ saha, basla }: { saha: Saha; basla: Durum }) {
         <div data-testid="kh-uyarilar" className="kh-uyarilar" aria-live="polite">
           {uy.length ? uy.map(u => <Serit key={u.metin} ton={u.ton}>{u.metin}</Serit>) : <Serit ton="ok">Uyarı yok, sistem olağan çalışıyor.</Serit>}
         </div>
+        <section className="kart kh-kart" data-testid="kh-vanalar">
+          <b>Vanalar</b>
+          {VANALAR.map(v => <Anahtar key={v.id} acik={c.vana[v.id]} degis={x => vanaDegis(v.id, x)} etiket={`${v.ad}: ${c.vana[v.id] ? 'açık' : 'kapalı'}`} aciklama={v.alt} />)}
+          <small style={{ color: 'var(--fg-3)' }}>3B makette vana çarklarına dokunarak da açıp kapatabilirsiniz. Benzetimdir; gerçek vanaya komut gitmez.</small>
+        </section>
         <section className="kart kh-kart">
           <b>Arıza denemesi</b>
           {OLAY_DUGME.map(([k, ad, alt]) => <Anahtar key={k} acik={!!olay[k]} degis={v => olayDegis(k, v)} etiket={ad} aciklama={alt} />)}

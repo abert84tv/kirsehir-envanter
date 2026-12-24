@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { aradeger, cografyaya, gunIsigi, type Cerceve } from './yerel';
 import type { Canli } from './canli';
+import { VANALAR, type VanaId } from './model';
 
 type XZ = [number, number];
 export type DepoAdi = 'd2' | 'd1' | 'd3';
 export interface SahneVerisi {
   c: Cerceve; /** nx×nz arazi kotu (m); null: taslak yamaç */ kot: number[] | null; nx: number; nz: number;
   /** yerel metre */ toplama: XZ; d2: XZ; d1: XZ; d3: XZ; koy: XZ; terfi: XZ[]; isale1: XZ[]; isale3: XZ[];
+  /** vana çarkına dokununca */ vanaTikla?: (id: VanaId) => void;
 }
 export interface Etiketler { toplama: [string, string]; d2: [string, string]; d1: [string, string]; d3: [string, string]; koy: [string, string]; terfi: [string, string]; kaynak: [string, string] }
 export type Bakis = 'genel' | 'pompa' | DepoAdi | 'koy';
@@ -228,6 +230,35 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   };
   const patlakFiskiye = fiskiyeYap(terfi.egri.getPointAt(.5), 1.2), kacakFiskiye = fiskiyeYap(sebeke1.egri.getPointAt(.5), .8);
 
+  // ── Vanalar: dokunulabilir çarklar (yeşil açık, kırmızı kapalı); dip tahliye açıkken su fışkırır ──
+  const vanaYeri: Record<VanaId, THREE.Vector3> = {
+    d2Giris: depoUc('d2', 2.1, .9), d1Giris: depoUc('d1', 2.1, .8), d3Giris: depoUc('d3', 1.8, .8),
+    d1Cikis: depoUc('d1', -2, .7), d3Cikis: depoUc('d3', -2, .7),
+    d2Tahliye: depolar.d2.yeri.clone().add(v3(.6, .45, 1.8)), d1Tahliye: depolar.d1.yeri.clone().add(v3(.6, .45, 1.8)), d3Tahliye: depolar.d3.yeri.clone().add(v3(.6, .45, 1.8))
+  };
+  const carkGeo = new THREE.TorusGeometry(.34, .08, 10, 24), kolGeo = new THREE.BoxGeometry(.62, .06, .06), milGeo = new THREE.CylinderGeometry(.06, .06, .5, 8), vurGeo = new THREE.SphereGeometry(.75, 12, 8);
+  const vurMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const vanalar = VANALAR.map(v => {
+    const g = ekle(new THREE.Group(), vanaYeri[v.id].x, vanaYeri[v.id].y, vanaYeri[v.id].z);
+    const m = mat('#18c964', { metalness: .4, roughness: .4, emissive: '#18c964', emissiveIntensity: .35 });
+    ekle(ag(milGeo, M.celik), 0, -.25, 0, g);
+    const cark = ekle(new THREE.Group(), 0, .05, 0, g); cark.rotation.x = Math.PI / 2;
+    ekle(ag(carkGeo, m), 0, 0, 0, cark); ekle(ag(kolGeo, m), 0, 0, 0, cark); const k2 = ekle(ag(kolGeo, m), 0, 0, 0, cark); k2.rotation.z = Math.PI / 2;
+    const vur = ekle(new THREE.Mesh(vurGeo, vurMat), 0, 0, 0, g); vur.userData.vana = v.id;
+    return { v, m, cark, vur, fis: v.id.endsWith('Tahliye') ? fiskiyeYap(vanaYeri[v.id].clone().add(v3(0, -.3, .6)), .45) : null };
+  });
+  const isin = new THREE.Raycaster(), fare = new THREE.Vector2();
+  const vanaBul = (e: PointerEvent): VanaId | null => {
+    const r = cizici.domElement.getBoundingClientRect(); fare.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    isin.setFromCamera(fare, kamera); const h = isin.intersectObjects(vanalar.map(x => x.vur), false)[0];
+    return h ? (h.object.userData.vana as VanaId) : null;
+  };
+  let basXY: [number, number] | null = null;
+  const basildi = (e: PointerEvent) => { basXY = [e.clientX, e.clientY]; };
+  const birakildi = (e: PointerEvent) => { if (!basXY || Math.hypot(e.clientX - basXY[0], e.clientY - basXY[1]) > 6) { basXY = null; return; } basXY = null; const id = vanaBul(e); if (id) veri.vanaTikla?.(id); };
+  const gezdi = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; const id = vanaBul(e); cizici.domElement.style.cursor = id ? 'pointer' : ''; cizici.domElement.title = id ? `${VANALAR.find(v => v.id === id)!.ad}: aç / kapat` : ''; };
+  cizici.domElement.addEventListener('pointerdown', basildi); cizici.domElement.addEventListener('pointerup', birakildi); cizici.domElement.addEventListener('pointermove', gezdi);
+
   // ── Gökyüzü ve ışık ──
   const gok = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ust: { value: new THREE.Color() }, ufuk: { value: new THREE.Color() } },
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -298,6 +329,11 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
     const suUst = .4 + th;
     kabarcik.forEach((b, i) => { b.visible = d!.pompa; const f = (simdi / 900 + i / kabarcik.length) % 1; b.position.set(-.4 + Math.sin(i * 2.4 + simdi / 200) * .7, .5 + f * Math.max(.3, suUst - .6), .8 + Math.cos(i) * .6); });
     patlakFiskiye(d.patlak, d.pompa, simdi); kacakFiskiye(d.kacak, d.koy1 > 0, simdi);
+    for (const x of vanalar) {
+      const acik = d.vana?.[x.v.id] ?? !x.v.id.endsWith('Tahliye'), renk = acik ? '#18c964' : '#e5484d';
+      if (x.m.userData.renk !== renk) { x.m.color.set(renk); x.m.emissive.set(renk); x.m.userData.renk = renk; x.cark.rotation.z = acik ? 0 : Math.PI / 4; }
+      x.fis?.(acik, acik && d[x.v.depo] > 1, simdi);
+    }
     for (const a of Object.keys(et) as (keyof typeof et)[]) { const e = et[a], [b, s] = yazilar[a]; if (e.b.textContent !== b) e.b.textContent = b; if (e.s.textContent !== s) e.s.textContent = s; }
     et.toplama.el.dataset.ton = !d.elektrik || d.pompaAriza ? 'tehlike' : d.pompa ? 'ok' : ''; et.terfi.el.dataset.ton = d.patlak ? 'tehlike' : '';
     for (const a of ['d2', 'd1', 'd3'] as const) et[a].el.dataset.ton = d[a] < 15 ? 'tehlike' : '';
@@ -349,6 +385,7 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
     },
     kapat: () => {
       cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); kontrol.dispose();
+      cizici.domElement.removeEventListener('pointerdown', basildi); cizici.domElement.removeEventListener('pointerup', birakildi); cizici.domElement.removeEventListener('pointermove', gezdi);
       sahne.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of ([] as THREE.Material[]).concat((m.material as THREE.Material) || [])) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } });
       cizici.dispose(); cizici.forceContextLoss(); cizici.domElement.remove(); katmanEl.remove();
     }

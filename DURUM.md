@@ -1,6 +1,9 @@
 # Kırşehir Su ve Elektrik Tesisleri Envanteri — Durum Raporu
 4 Eylül 2026 · programın bütünü gözden geçirildi
 
+## Sürüm 230 (24 Aralık 2026)
+- Karahıdır sahası benzetimine 8 vana: DEP-0002 giriş ve dip tahliye; DEP-0001 ve DEP-0003 giriş, köy çıkışı ve dip tahliye. Yan paneldeki düğmelerle ve 3B makette vana çarkına dokunarak açılıp kapanır. Benzetimdir, gerçek vanaya komut gitmez.
+
 ## Yayın düzeni (24 Aralık 2026, sürüm 229)
 - Ana adres yeni programdır: `/` → `/yeni` (vercel.json yönlendirmesi + eski hizmet çalışanı).
 - Eski program silinmedi: `/eski` adresinde yedek (derlemede `index.html` → `eski.html`). `/bildirim` ve diğer eski sayfalar duruyor.

@@ -103,7 +103,7 @@ await adim('Mühendis: abone sayfasını görür ama fatura kesemez ve abone ekl
 });
 await gir('İzleyici');
 await adim('İzleyici: Abone sayfası kapalı, Su izlemede arıza açamaz', async () => {
-  await git('/abone'); await s.getByText('Bu sayfa için yetkiniz yok').waitFor({ timeout: 4000 });
+  await git('/abone'); await s.getByText(/sayfası sizin için kapalı/).first().waitFor({ timeout: 4000 });
   await git('/izleme'); await sekme('Uyarılar'); if (await s.getByRole('button', { name: 'Arıza kaydı aç' }).count()) throw new Error('izleyici arıza açabiliyor');
 });
 await gir('Operatör');

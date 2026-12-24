@@ -32,6 +32,7 @@ import { BakimSekmesi } from './BakimSekmesi';
 import { bakimKayitlari, bakimNotuMu } from '@/ortak/bakim';
 import { modulAcik } from '@/ortak/ayarlar';
 import { ArizaFormu } from '../isler/ArizaFormu';
+import { BaglantiBolumu } from './BaglantiBolumu';
 
 type Sekme = 'bilgi' | 'ariza' | 'olcum' | 'not' | 'bakim' | 'foto' | 'gecmis';
 const deger = (v: unknown, tip: string) => (tip === 'evet' ? (v ? 'Var' : 'Yok') : tip === 'tarih' ? tarih(String(v)) : String(v));
@@ -130,6 +131,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa }: { tesis: Tesis; kapat: (
         </div>
         {t.lat != null && !kisa && <div className="mini-harita"><Harita kucuk tesisler={[t]} hatlar={hatlarim} secili={t.id} odak={{ lat: t.lat, lon: t.lon!, z: 15 }} etiket={`${t.kod} konumu`} /></div>}
         {(hatlarim.length > 0 || (yetki('create') && t.dbId)) && <div className="satir-bilgi"><Route size={15} aria-hidden /><span>{hatlarim.length ? `${hatlarim.length} hat çizili` : 'Bu tesise bağlı hat çizilmemiş'}</span>{yetki('create') && t.dbId && <Dugme boy="kucuk" onClick={() => setHatAc(true)}>{hatlarim.length ? 'Hatları düzenle' : 'Hat çiz'}</Dugme>}</div>}
+        <BaglantiBolumu t={t} yazabilir={yazabilir && !!t.dbId} />
         <dl className="ozellik-liste">
           <dt>Koordinat</dt><dd className="mono">{koordinat(t.lat, t.lon)}</dd>
           <dt>Kaynak</dt><dd>{t.kaynak || '—'}</dd>

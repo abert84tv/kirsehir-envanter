@@ -81,6 +81,23 @@ export function denemeVerisiUret() {
     return kuyular.slice(0, i < 4 ? 2 : 1).map((k, j) => ({ id: ++hatNo, tesisDbId: t.dbId, tur: 'terfi', noktalar: [[k.lat!, k.lon!], [(k.lat! + t.lat!) / 2 + .002 * (j ? -1 : 1), (k.lon! + t.lon!) / 2], [t.lat!, t.lon!]] as [number, number][], aciklama: `Terfi hattı (örnek) · Ø${j ? 90 : 110} mm`, grup: i < 4 ? `Hat ${j + 1}` : null }));
   });
 
+  // Örnek su ağı (Köy 3B benzetim): terfi hatlı kuyular beslediği depoya bağlanır; iki köye cazibeli kaynak, birine ikinci depo eklenir
+  const depoOrnek = tesisler.filter(t => t.tur === 'depo').slice(0, 4);
+  for (const h of hatlar) {
+    const depo = tesisler.find(t => t.dbId === h.tesisDbId), kuyu = tesisler.find(t => t.tur === 'kuyu' && t.lat === h.noktalar[0][0] && t.lon === h.noktalar[0][1]);
+    if (depo && kuyu && depoOrnek.includes(depo)) kuyu.d = { ...kuyu.d, baglanti: [...((kuyu.d.baglanti as unknown[]) || []), { hedef: depo.kod, tur: 'terfi' }] };
+  }
+  let ekId = 9500;
+  const ornekTesis = (tur: 'memba' | 'depo', yanina: Tesis, dLat: number, dLon: number, d: Record<string, unknown>): Tesis => {
+    const id = ++ekId, t: Tesis = { ...yanina, id: 't' + id, dbId: id, surum: 1, tur, kod: `KS-${tur === 'memba' ? 'MEM' : 'DEP'}-${String(id).padStart(4, '0')}`, durum: 'aktif', lat: yanina.lat! + dLat, lon: yanina.lon! + dLon, konumYaklasik: false, foto: 0, d, kaynak: 'Örnek' };
+    tesisler.push(t); return t;
+  };
+  depoOrnek.forEach((depo, i) => {
+    depo.d = { ...depo.d, yapiTip: i === 1 ? 'gomulu' : 'prefabrik', gozSayisi: 2, gozHacim: 25, hacim: '50' };
+    if (i === 1 || i === 2) ornekTesis('memba', depo, .006, -.004, { debi: String(1.5 + i), kaptaj: 'Taş tahkimatlı kaptaj', baglanti: [{ hedef: depo.kod, tur: 'cazibe' }] });
+    if (i === 0) { const ikinci = ornekTesis('depo', depo, -.004, .005, { hacim: '50', gozSayisi: 2, gozHacim: 25, yapiTip: 'prefabrik', nufus: '420' }); depo.d = { ...depo.d, baglanti: [{ hedef: ikinci.kod, tur: 'isale' }] }; }
+  });
+
   const kullanicilar: Kullanici[] = [
     { dbId: 1, kullaniciAd: 'mudur', ad: 'Hasan Yılmaz', rol: 'mudur', unvan: 'Şube Müdürü', tel: '', bolge: '', ekip: null, ilkGiris: false, aktif: true, sonGiris: gunOnce(0) },
     { dbId: 2, kullaniciAd: 'operator', ad: 'Ayşe Demir', rol: 'operator', unvan: 'Operatör', tel: '', bolge: '', ekip: null, ilkGiris: false, aktif: true, sonGiris: gunOnce(1) },

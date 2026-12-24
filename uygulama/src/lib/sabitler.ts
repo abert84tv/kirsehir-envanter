@@ -145,12 +145,12 @@ export const ISTISNA_DISI = ['sil', 'admin', 'gor', 'isEmri', 'isEmriKapat'];
 export type SayfaYetki = 'tam' | 'gor' | 'yok';
 // Rolün sayfa varsayılanı (kişiye özel seçim yoksa) — eski sayfa kimlikleriyle
 /** Sayfa kendi yetki anahtarını alınca eskiden paylaştığı anahtardaki kişiye özel ayar geçerli kalır */
-export const ESKI_SAYFA_ANAHTARI: Record<string, string> = { ekip: 'arac', telemetri: 'ozet', karahidir: 'harita' };
+export const ESKI_SAYFA_ANAHTARI: Record<string, string> = { ekip: 'arac', telemetri: 'ozet', karahidir: 'harita', koy3b: 'harita' };
 export const ROL_SAYFA: Partial<Record<Rol, Record<string, SayfaYetki>>> = {
   sef: { ambar: 'yok', talep: 'yok', arac: 'gor', ekip: 'gor', telemetri: 'yok', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', ozet: 'yok', izleme: 'gor', suKalite: 'gor', abone: 'yok' },
   muhendis: { ambar: 'yok', talep: 'yok', gunluk: 'yok', ariza: 'gor', arac: 'yok', ekip: 'yok', abone: 'gor' },
   operator: { aktarim: 'yok', yerlesim: 'yok' },
-  muhtar: { harita: 'yok', karahidir: 'yok', ekip: 'yok', telemetri: 'yok', ariza: 'yok', envanter: 'yok', bakim: 'yok', ozet: 'yok', ambar: 'yok', arac: 'yok', ayarlar: 'yok', talep: 'yok', gunluk: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok', izleme: 'yok', suKalite: 'yok', abone: 'yok' },
+  muhtar: { harita: 'yok', karahidir: 'yok', koy3b: 'yok', ekip: 'yok', telemetri: 'yok', ariza: 'yok', envanter: 'yok', bakim: 'yok', ozet: 'yok', ambar: 'yok', arac: 'yok', ayarlar: 'yok', talep: 'yok', gunluk: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok', izleme: 'yok', suKalite: 'yok', abone: 'yok' },
   izleyici: { ambar: 'yok', talep: 'yok', gunluk: 'yok', bakim: 'yok', ariza: 'yok', arac: 'gor', ekip: 'gor', ozet: 'gor', telemetri: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok', izleme: 'gor', suKalite: 'gor', abone: 'yok' }
 };
 

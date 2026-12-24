@@ -20,6 +20,7 @@ const Araclar = lazy(() => import('./pages/Araclar'));
 const Ekipler = lazy(() => import('./pages/Ekipler'));
 const Telemetri = lazy(() => import('./pages/Telemetri'));
 const Karahidir = lazy(() => import('./karahidir/KarahidirSayfasi'));
+const Koy3B = lazy(() => import('./koy3b/KoySayfasi'));
 const SuIzleme = lazy(() => import('./izleme/IzlemeSayfasi'));
 const SuKalitesi = lazy(() => import('./izleme/SuKalitesi'));
 const AboneSayfasi = lazy(() => import('./izleme/AboneSayfasi'));
@@ -74,6 +75,7 @@ function Sayfalar() {
             <Route path="/ekipler" element={<Ekipler />} />
             <Route path="/telemetri" element={<Telemetri />} />
             <Route path="/karahidir" element={<Karahidir />} />
+            <Route path="/koy-3b" element={<Koy3B />} />
             <Route path="/izleme" element={<SuIzleme />} />
             <Route path="/su-kalitesi" element={<SuKalitesi />} />
             <Route path="/abone" element={<AboneSayfasi />} />

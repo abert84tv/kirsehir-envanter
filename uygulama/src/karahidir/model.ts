@@ -1,11 +1,11 @@
-// KARAHIDIR İÇME SUYU BENZETİMİ — biriktirme kuyusu (dalgıç pompa) → terfi hattı → DEP-0002 → cazibeyle DEP-0001 ve DEP-0003 → köy.
+// KARAHIDIR İÇME SUYU BENZETİMİ — biriktirme deposu (dalgıç pompa) → terfi hattı → DEP-0002 → cazibeyle DEP-0001 ve DEP-0003 → köy.
 // Gerçek ölçüm değildir; sunucuya hiçbir şey yazmaz. Pompa değerleri Karahıdır metrajından, depo hacmi ve diğerleri VARSAYIMDIR.
 export const ADIM_DK = 5;
 /** Metrajdaki dalgıç motopomp: Q 3,9 L/s, Hm 176 m, 11 kW */
 export const POMPA = { debiLs: 3.9, hmM: 176, motorKw: 11, verim: 0.65 };
 export const VARSAYILAN = {
   toplamaM3: 50, depoM3: 50,
-  /** biriktirme kuyusuna gelen su, L/s (pompadan az: pompa çalışırken depo alçalır) */ kaynakLs: 3,
+  /** biriktirme deposuna gelen su, L/s (pompadan az: pompa çalışırken depo alçalır) */ kaynakLs: 3,
   nufus: 600, kisiBasiL: 150,
   /** DEP-0002'den bir depoya cazibeyle en çok, L/s */ dagitimLs: 4,
   pompaKalkYuzde: 55, pompaDurYuzde: 97, toplamaDurYuzde: 15, toplamaKalkYuzde: 40,
@@ -14,16 +14,20 @@ export const VARSAYILAN = {
 };
 export type Ayar = typeof VARSAYILAN;
 /** Benzetimdeki vanalar: giriş ve köye çıkış vanaları normalde açık, dip tahliye vanaları kapalı. Tahliye debisi VARSAYIMDIR. */
-export type VanaId = 'd2Giris' | 'd2Tahliye' | 'd1Giris' | 'd1Cikis' | 'd1Tahliye' | 'd3Giris' | 'd3Cikis' | 'd3Tahliye';
-export const VANALAR: { id: VanaId; depo: 'd2' | 'd1' | 'd3'; ad: string; alt: string }[] = [
+export type VanaId = 'pompaCikis' | 'd2Giris' | 'd2Cikis1' | 'd2Cikis3' | 'd2Tahliye' | 'd1Giris' | 'd1Cikis' | 'd1Tahliye' | 'd3Giris' | 'd3Cikis' | 'd3Tahliye';
+/** Vanalar: pompa çıkışında (çekvalften sonra) ve her deponun vana odasında. Boru depo içinden geçmez; giriş ve çıkışlar vana odasından. */
+export const VANALAR: { id: VanaId; depo: 'top' | 'd2' | 'd1' | 'd3'; ad: string; alt: string }[] = [
+  { id: 'pompaCikis', depo: 'top', ad: 'Pompa çıkış vanası', alt: 'Biriktirme deposunda, çekvalften sonra; kapanınca pompa durur' },
   { id: 'd2Giris', depo: 'd2', ad: 'DEP-0002 giriş vanası', alt: 'Terfi hattının depoya girişi; kapanınca pompa durur' },
-  { id: 'd2Tahliye', depo: 'd2', ad: 'DEP-0002 dip tahliye vanası', alt: 'Açılınca depo boşalır' },
+  { id: 'd2Cikis1', depo: 'd2', ad: 'DEP-0002 → DEP-0001 çıkış vanası', alt: 'Kapanınca DEP-0001’e su gitmez' },
+  { id: 'd2Cikis3', depo: 'd2', ad: 'DEP-0002 → DEP-0003 çıkış vanası', alt: 'Kapanınca DEP-0003’e su gitmez' },
+  { id: 'd2Tahliye', depo: 'd2', ad: 'DEP-0002 dip tahliye vanası', alt: 'Açılınca depo dışarı boşalır' },
   { id: 'd1Giris', depo: 'd1', ad: 'DEP-0001 giriş vanası', alt: 'DEP-0002’den gelen hat' },
   { id: 'd1Cikis', depo: 'd1', ad: 'DEP-0001 köy çıkış vanası', alt: 'Kapanınca bu depodan köye su gitmez' },
-  { id: 'd1Tahliye', depo: 'd1', ad: 'DEP-0001 dip tahliye vanası', alt: 'Açılınca depo boşalır' },
+  { id: 'd1Tahliye', depo: 'd1', ad: 'DEP-0001 dip tahliye vanası', alt: 'Açılınca depo dışarı boşalır' },
   { id: 'd3Giris', depo: 'd3', ad: 'DEP-0003 giriş vanası', alt: 'DEP-0002’den gelen hat' },
   { id: 'd3Cikis', depo: 'd3', ad: 'DEP-0003 köy çıkış vanası', alt: 'Kapanınca bu depodan köye su gitmez' },
-  { id: 'd3Tahliye', depo: 'd3', ad: 'DEP-0003 dip tahliye vanası', alt: 'Açılınca depo boşalır' }
+  { id: 'd3Tahliye', depo: 'd3', ad: 'DEP-0003 dip tahliye vanası', alt: 'Açılınca depo dışarı boşalır' }
 ];
 export const TAHLIYE_LS = 10;
 /** Vananın açık olup olmadığı (tanımlanmamışsa olağan konumu) */
@@ -52,13 +56,13 @@ export function adim(d: Durum, a: Ayar, o: Olaylar): Akis {
   const dt = ADIM_DK / 60, C = a.depoM3, z = new Date(d.t);
   d.t += ADIM_DK * 60_000;
   let tasma = 0;
-  // kaynak → biriktirme kuyusu (şamandıra dolunca keser)
+  // kaynak → biriktirme deposu (şamandıra dolunca keser)
   const qKaynak = Math.min(a.kaynakLs * 3.6 * (o.kaynakAz ? 0.25 : 1), Math.max(0, a.toplamaM3 - d.top) / dt);
   d.top += qKaynak * dt;
-  // pompa kararı: DEP-0002 seviyesi RF ile; biriktirme kuyusu elektrotlarla korunur
+  // pompa kararı: DEP-0002 seviyesi RF ile; biriktirme deposu elektrotlarla korunur
   const d2y = yuzde(d.d2, C), topY = yuzde(d.top, a.toplamaM3);
-  // DEP-0002 giriş vanası kapalıysa pompa çıkışındaki basınç anahtarı pompayı durdurur
-  const olmaz = o.enerjiKesik || o.pompaAriza || topY <= a.toplamaDurYuzde || !vanaAcik(o, 'd2Giris');
+  // pompa çıkış vanası ya da DEP-0002 giriş vanası kapalıysa pompa çıkışındaki basınç anahtarı pompayı durdurur
+  const olmaz = o.enerjiKesik || o.pompaAriza || topY <= a.toplamaDurYuzde || !vanaAcik(o, 'd2Giris') || !vanaAcik(o, 'pompaCikis');
   if (d.pompa && (olmaz || (d2y >= a.pompaDurYuzde && !o.rfAriza))) d.pompa = false;
   else if (!d.pompa && !olmaz && d2y < a.pompaKalkYuzde && topY >= a.toplamaKalkYuzde) d.pompa = true;
   // RF sinyali yoksa dolu depoyu PLC yedeği durdurur
@@ -72,7 +76,7 @@ export function adim(d: Durum, a: Ayar, o: Olaylar): Akis {
   // DEP-0002 → DEP-0001 ve DEP-0003: şamandıra %97'ye yaklaştıkça kısar
   const olu = C * 0.05;
   const ister = (v: number) => Math.min(a.dagitimLs * 3.6 * Math.min(1, Math.max(0, (C * 0.97 - v) / (C * 0.1))), Math.max(0, C - v) / dt);
-  let q21 = vanaAcik(o, 'd1Giris') ? ister(d.d1) : 0, q23 = vanaAcik(o, 'd3Giris') ? ister(d.d3) : 0;
+  let q21 = vanaAcik(o, 'd2Cikis1') && vanaAcik(o, 'd1Giris') ? ister(d.d1) : 0, q23 = vanaAcik(o, 'd2Cikis3') && vanaAcik(o, 'd3Giris') ? ister(d.d3) : 0;
   const verilebilir = Math.max(0, d.d2 - olu) / dt;
   if (q21 + q23 > verilebilir) { const k = verilebilir / (q21 + q23 || 1); q21 *= k; q23 *= k; }
   d.d2 -= (q21 + q23) * dt; d.d1 += q21 * dt; d.d3 += q23 * dt;

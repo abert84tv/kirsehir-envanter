@@ -1,5 +1,5 @@
-// Karahıdır sahasının 3B maketi: gerçek arazi ve uydu görüntüsü, cazibeli kaynakla dolan biriktirme kuyusu ve dalgıç pompa, terfi hattı,
-// üç depo, isale hatları ve köy. Tesislerin yeri ve hatların güzergâhı ölçeklidir; yapılar görünsün diye büyütülmüştür.
+// Karahıdır sahasının 3B maketi: gerçek arazi ve uydu görüntüsü, topraktan kaynayan cazibeli kaynak, gömülü biriktirme deposu ve dalgıç pompa, terfi hattı,
+// prefabrik depolar (2 × 25 m³ göz + vana odası), isale hatları ve köy. Tesislerin yeri ve hatların güzergâhı ölçeklidir; yapılar görünsün diye büyütülmüştür.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { aradeger, cografyaya, gunIsigi, type Cerceve } from './yerel';
@@ -14,7 +14,7 @@ export interface SahneVerisi {
   /** vana çarkına dokununca */ vanaTikla?: (id: VanaId) => void;
 }
 export interface Etiketler { toplama: [string, string]; d2: [string, string]; d1: [string, string]; d3: [string, string]; koy: [string, string]; terfi: [string, string]; kaynak: [string, string] }
-export type Bakis = 'genel' | 'pompa' | DepoAdi | 'koy';
+export type Bakis = 'genel' | 'kaynak' | 'pompa' | DepoAdi | 'koy';
 export interface Sahne {
   guncelle: (c: Canli, e: Etiketler) => void; odakla: (b: Bakis) => void;
   doku: (resim: HTMLCanvasElement, uv: (lat: number, lon: number) => [number, number]) => void; kapat: () => void;
@@ -85,9 +85,19 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   const cizgi = (n: THREE.Vector3[], r: number, m: THREE.Material, seg = 24) => ag(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(n, false, 'catmullrom', .08), seg, r, 8), m);
   const cati = (w: number, h: number, d: number, m: THREE.Material) => { const o = ag(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4), m); o.geometry.rotateY(Math.PI / 4); o.scale.set(w, h, d); return o; };
 
+  const T = taban(P.toplama), BS = .62, BH = 4.2;   // biriktirme deposu: yeri, ölçeği, iç yüksekliği (m)
   const NX = 180, NZ = 120;
   const zg = new THREE.PlaneGeometry(1, 1, NX, NZ); const yer = zg.attributes.position as THREE.BufferAttribute;
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const k = j * (NX + 1) + i, x = -EN / 2 + (i / NX) * EN, z = zArka + (j / NZ) * (zOn - zArka); yer.setXYZ(k, x, zemin(x, z), z); }
+  { // gömülü biriktirme deposunun üstündeki zemini aç (kenarı beton döşemeyle örtülür)
+    const ix = zg.index!, yeniIx: number[] = [], ax = 4.2 * BS, az = 3 * BS;
+    for (let i = 0; i < ix.count; i += 3) {
+      const a = ix.getX(i), b = ix.getX(i + 1), c2 = ix.getX(i + 2);
+      if (Math.abs((yer.getX(a) + yer.getX(b) + yer.getX(c2)) / 3 - T.x) < ax && Math.abs((yer.getZ(a) + yer.getZ(b) + yer.getZ(c2)) / 3 - T.z) < az) continue;
+      yeniIx.push(a, b, c2);
+    }
+    zg.setIndex(yeniIx);
+  }
   zg.computeVertexNormals();
   const araziMat = mat('#ffffff', { map: zeminDokusu(), roughness: .97 });
   sahne.add(ag(zg, araziMat));
@@ -105,16 +115,38 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   yuz(-EN / 2, zOn, EN / 2, zOn, 120); yuz(EN / 2, zOn, EN / 2, zArka, 80); yuz(EN / 2, zArka, -EN / 2, zArka, 80); yuz(-EN / 2, zArka, -EN / 2, zOn, 80);
   ekle(kutu(EN, .6, zOn - zArka, mat('#3d3833')), 0, TABAN - .3, (zOn + zArka) / 2);
 
-  // ── Biriktirme kuyusu: ön yüzü cam, içinde dalgıç pompa ──
-  const T = taban(P.toplama);
-  const ist = ekle(new THREE.Group(), T.x, T.y, T.z); ist.scale.setScalar(.62);
+  // ── Ortak: düz boru parçaları (dirsekli), vana gövdesi ──
+  const boruGeo = new THREE.CylinderGeometry(1, 1, 1, 14), dirsekGeo = new THREE.SphereGeometry(1, 14, 10);
+  const boruCiz = (n: THREE.Vector3[], r: number, m: THREE.Material, ust: THREE.Object3D = sahne) => {
+    for (let i = 1; i < n.length; i++) {
+      const a = n[i - 1], b = n[i], o = ag(boruGeo, m); o.scale.set(r, a.distanceTo(b), r);
+      o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize()); ust.add(o);
+    }
+    for (let i = 1; i < n.length - 1; i++) { const k = ag(dirsekGeo, m); k.scale.setScalar(r * 1.18); k.position.copy(n[i]); ust.add(k); }
+  };
+  const govde = (yeri: THREE.Vector3, eksen: THREE.Vector3, r: number, boy: number, m: THREE.Material, ust: THREE.Object3D = sahne) => {
+    const o = ag(boruGeo, m); o.scale.set(r, boy, r); o.position.copy(yeri); o.quaternion.setFromUnitVectors(v3(0, 1, 0), eksen.clone().normalize()); ust.add(o);
+    for (const s of [-1, 1]) { const f = ag(boruGeo, M.celik); f.scale.set(r * 1.25, boy * .12, r * 1.25); f.position.copy(yeri).add(eksen.clone().normalize().multiplyScalar(s * boy * .5)); f.quaternion.copy(o.quaternion); ust.add(f); }
+  };
+  const ust = (o: THREE.Object3D, x: number, y: number, z: number) => o.localToWorld(v3(x, y, z));
+  const disari = (bas: THREE.Vector3, yon: THREE.Vector3, ax: number, az: number, pay: number) => {
+    let s = 0; while (Math.abs(bas.x + yon.x * s - T.x) < ax + pay && Math.abs(bas.z + yon.z * s - T.z) < az + pay && s < 20) s += .05; return s;
+  };
+  const vanaKonum = {} as Record<VanaId, { p: THREE.Vector3; s: number }>;
+
+  // ── Biriktirme deposu: toprağa gömülü; üst döşemede içi görünsün diye saydam kapak, içinde dalgıç pompa ──
+  const ist = ekle(new THREE.Group(), T.x, T.y - BH * BS, T.z); ist.scale.setScalar(BS);
   ekle(kutu(8.4, .4, 6, M.betonKoyu), 0, .2, 0, ist);
-  ekle(kutu(7.4, 3.8, .35, M.beton), 0, 2.3, -2.6, ist);
-  for (const x of [-3.5, 3.5]) ekle(kutu(.4, 3.8, 5.2, M.beton), x, 2.3, 0, ist);
-  ekle(ag(new THREE.BoxGeometry(6.6, 3.8, .2), M.cam, false), 0, 2.3, 2.55, ist);
-  for (const y of [.5, 4.25]) ekle(kutu(7.4, .22, .4, M.beton), 0, y, 2.55, ist);
-  const tankSu = ekle(ag(new THREE.BoxGeometry(6.55, 1, 4.9), M.su, false), 0, 1, 0, ist);
-  const tankYuz = ekle(ag(new THREE.PlaneGeometry(6.55, 4.9, 16, 12), mat('#86cdfa', { roughness: .08, metalness: .3, transparent: true, opacity: .85 }), false), 0, 2, 0, ist); tankYuz.rotation.x = -Math.PI / 2;
+  for (const z of [-2.8, 2.8]) ekle(kutu(8.4, 3.8, .4, M.beton), 0, 2.3, z, ist);
+  for (const x of [-4, 4]) ekle(kutu(.4, 3.8, 5.2, M.beton), x, 2.3, 0, ist);
+  // zeminle aynı kotta beton döşeme (ortası saydam kapak), menhol kapağı ve havalık
+  for (const z of [-3, 3]) ekle(kutu(10.6, .25, 2.2, M.betonKoyu), 0, BH + .12, z, ist);
+  for (const x of [-4.2, 4.2]) ekle(kutu(2.2, .25, 3.8, M.betonKoyu), x, BH + .12, 0, ist);
+  ekle(ag(new THREE.BoxGeometry(6.2, .06, 3.8), M.cam, false), 0, BH + .1, 0, ist);
+  ekle(silindir(.55, .55, .08, M.celik, 24), -4.2, BH + .29, .9, ist);
+  ekle(silindir(.08, .08, .9, M.metal, 8), 4.2, BH + .7, -1, ist); ekle(silindir(.28, .2, .22, M.metal, 14), 4.2, BH + 1.2, -1, ist);
+  const tankSu = ekle(ag(new THREE.BoxGeometry(7.55, 1, 5.15), M.su, false), 0, 1, 0, ist);
+  const tankYuz = ekle(ag(new THREE.PlaneGeometry(7.55, 5.15, 16, 12), mat('#86cdfa', { roughness: .08, metalness: .3, transparent: true, opacity: .85 }), false), 0, 2, 0, ist); tankYuz.rotation.x = -Math.PI / 2;
   const pompa = ekle(new THREE.Group(), -.4, 1.45, .8, ist);
   ekle(silindir(.5, .5, 1.1, M.celik), 0, -.55, 0, pompa);                       // motor
   ekle(silindir(.45, .45, 1, M.metal), 0, .6, 0, pompa);                         // kademeler
@@ -123,77 +155,169 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ekle(kutu(.07, .26, .16, M.siyah), Math.cos(a) * .5, 0, Math.sin(a) * .5, emis).rotation.y = -a; }
   const pompaIsik = mat('#596573', { emissive: '#18c964', emissiveIntensity: 0 });
   ekle(ag(new THREE.TorusGeometry(.56, .09, 10, 28), pompaIsik), 0, -.3, 0, pompa).rotation.x = Math.PI / 2;
-  ist.add(cizgi([v3(-.4, 2.5, .8), v3(-.4, 5, .8), v3(-1.6, 5.2, .2), v3(-3.9, 4.6, -.6), v3(-4.3, .8, -.6)], .2, M.boru, 40));
-  ist.add(cizgi([v3(.1, 1.2, .9), v3(.7, 3.8, .9), v3(2.4, 5, -.4), v3(4.6, 3.4, -1.4)], .06, M.siyah, 30));
   const kabarcik = Array.from({ length: 10 }, (_, i) => ekle(ag(new THREE.SphereGeometry(.07 + (i % 3) * .03, 8, 8), mat('#eaf7ff', { transparent: true, opacity: .85 }), false), 0, 1, .8, ist));
-  const bina = ekle(new THREE.Group(), 6, 0, -1.5, ist);
-  ekle(kutu(3, 2.4, 2.6, M.duvar), 0, 1.2, 0, bina); ekle(cati(3.7, 1.3, 3.3, M.kiremit), 0, 3.05, 0, bina);
-  ekle(kutu(.8, 1.6, .08, M.ahsap), -.7, .8, 1.33, bina); ekle(kutu(.8, .6, .06, M.pencere), .7, 1.6, 1.33, bina);
+  ist.updateMatrixWorld(true);
+  // pompa çıkışı: düşey boru döşemenin üstüne çıkar, terfi hattı yönünde döner; çekvalf ve vanadan geçip toprağa girer
+  const tYol = veri.terfi.map(birim), ileri = tYol.find(([x, z]) => Math.hypot(x - T.x, z - T.z) > 6) ?? tYol[tYol.length - 1] ?? [T.x + 1, T.z];
+  const tYon = v3(ileri[0] - T.x, 0, ileri[1] - T.z).normalize();
+  // kaynak, biriktirme deposunun terfi hattına dik yanında, arazide yeri en geniş olan tarafa konur (gösterim)
+  const bosluk = (p: THREE.Vector3) => Math.min(EN / 2 - Math.abs(p.x), zOn - p.z, p.z - zArka);
+  const kd = [v3(-tYon.z, 0, tYon.x), v3(tYon.z, 0, -tYon.x)].map(y => y.add(tYon.clone().multiplyScalar(-.25)).normalize()).sort((a, b) => bosluk(T.clone().addScaledVector(b, 11)) - bosluk(T.clone().addScaledVector(a, 11)))[0], kp = v3(-kd.z, 0, kd.x);
+  const R0 = ust(ist, -.4, 2.1, .8), R1 = ust(ist, -.4, BH + 1.6, .8), dS = disari(R1, tYon, 5.3 * BS, 4.1 * BS, .35);
+  const R2 = R1.clone().add(tYon.clone().multiplyScalar(dS)), G0 = v3(R2.x, zemin(R2.x, R2.z) + .16, R2.z);
+  boruCiz([R0, R1, R2, G0], .1, M.boru);
+  govde(R1.clone().lerp(R2, .32), tYon, .16, .34, mat('#7d2e2e', { metalness: .5, roughness: .45 }));   // çekvalf
+  const pv = R1.clone().lerp(R2, .66); govde(pv, tYon, .15, .3, M.celik);
+  vanaKonum.pompaCikis = { p: pv.clone().add(v3(0, .32, 0)), s: .5 };
+  // elektrik: dalgıç pompa kablosu pano kabinine
+  const PK = taban([T.x + 5.6 * BS + .7, T.z - 1.2]);
+  const pano = ekle(new THREE.Group(), PK.x, PK.y, PK.z);
+  ekle(kutu(1.2, .16, .9, M.betonKoyu), 0, .08, 0, pano);
+  ekle(kutu(.95, 1.45, .5, mat('#c9ccd1', { metalness: .5, roughness: .45 })), 0, .88, 0, pano); ekle(kutu(1.05, .06, .6, M.celik), 0, 1.63, 0, pano);
   const led = mat('#666', { emissive: '#18c964', emissiveIntensity: 1 });
-  ekle(ag(new THREE.SphereGeometry(.16, 12, 12), led, false), .7, .8, 1.36, bina);
-  ekle(silindir(.05, .05, 2.2, M.celik, 6), 1.2, 4.2, 0, bina); ekle(ag(new THREE.TorusGeometry(.35, .05, 8, 20, Math.PI), M.metal), 1.2, 5.3, 0, bina);
-  const lamba = new THREE.PointLight('#ffd9a0', 0, 14, 1.6); ekle(lamba, T.x + 3, T.y + 3, T.z + 2);
+  ekle(ag(new THREE.SphereGeometry(.07, 12, 12), led, false), .3, 1.3, .27, pano);
+  ekle(silindir(.03, .03, 1.2, M.celik, 6), -.35, 2.25, 0, pano); ekle(ag(new THREE.TorusGeometry(.18, .03, 8, 20, Math.PI), M.metal), -.35, 2.85, 0, pano);
+  ekle(silindir(.07, .1, 3.4, M.ahsap), .8, 1.7, -.25, pano);
+  sahne.add(cizgi([ust(ist, .1, 1.2, .9), ust(ist, .1, BH + .2, .9), ust(ist, 4.6, BH + .4, -1.9), PK.clone().add(v3(-.3, .2, .3))], .04, M.siyah, 30));
+  const lamba = new THREE.PointLight('#ffd9a0', 0, 14, 1.6); ekle(lamba, PK.x, PK.y + 3, PK.z + 1);
   const tel = mat('#3a4049', { emissive: '#ffb020', emissiveIntensity: 0 });
-  const direkler = [1, 2, 3].map(i => taban([Math.min(EN / 2 - 2, Math.max(-EN / 2 + 2, T.x + 4 - i * 3.4)), Math.max(zArka + 2, T.z - 1 - i * 2.6)]));
+  const direkler = [1, 2, 3].map(i => taban([Math.min(EN / 2 - 2, Math.max(-EN / 2 + 2, PK.x - kd.x * i * 3.6 + tYon.x * i)), Math.min(zOn - 2, Math.max(zArka + 2, PK.z - kd.z * i * 3.6 + tYon.z * i))]));   // kaynağın ters yönünde
   direkler.forEach((p, i) => {
     ekle(silindir(.07, .12, 3.6, M.ahsap), p.x, p.y + 1.8, p.z); ekle(kutu(.9, .08, .08, M.ahsap), p.x, p.y + 3.45, p.z);
-    const q = i ? direkler[i - 1] : v3(T.x + 3.7, T.y - 1.6, T.z - 1);
-    const a = v3(p.x, p.y + 3.5, p.z), b = v3(q.x, q.y + 3.5, q.z); sahne.add(cizgi([a, a.clone().lerp(b, .5).add(v3(0, -.3, 0)), b], .025, tel, 12));
+    const a = v3(p.x, p.y + 3.5, p.z), b = i ? v3(direkler[i - 1].x, direkler[i - 1].y + 3.5, direkler[i - 1].z) : PK.clone().add(v3(.8, 3.35, -.25));
+    sahne.add(cizgi([a, a.clone().lerp(b, .5).add(v3(0, -.3, 0)), b], .025, tel, 12));
   });
 
-  // ── Cazibeli kaynak: taş kaptaj ve kuyuya inen boru (yeri gösterim için kuyunun yanında) ──
-  const K0 = taban([Math.max(-EN / 2 + 2.5, T.x - 6.5), Math.min(zOn - 2.5, T.z + 3.5)]);
-  const kaptaj = ekle(new THREE.Group(), K0.x, K0.y, K0.z);
-  ekle(kutu(1.6, .9, 1.3, M.tas), 0, .45, 0, kaptaj); ekle(kutu(1.8, .14, 1.5, M.betonKoyu), 0, .97, 0, kaptaj);
-  ekle(ag(new THREE.CircleGeometry(1.5, 32), mat('#4a9bd6', { transparent: true, opacity: .8, roughness: .1, metalness: .3 }), false), 0, .06, 0, kaptaj).rotation.x = -Math.PI / 2;
-  const kaynakEgri = new THREE.CatmullRomCurve3([K0.clone().add(v3(.7, .6, -.2)), K0.clone().lerp(T, .45).add(v3(0, 1.1, .3)), v3(T.x - 2.3, T.y + 2.3, T.z + 1)]);
-  sahne.add(ag(new THREE.TubeGeometry(kaynakEgri, 40, .17, 10), M.boru));
-
-  // ── Depolar ──
-  const depoYap = (yeri: THREE.Vector3) => {
-    const g = ekle(new THREE.Group(), yeri.x, yeri.y, yeri.z); g.scale.setScalar(.3);
-    ekle(kutu(11.2, .6, 8.8, M.betonKoyu), 0, .3, 0, g);
-    ekle(kutu(10, 4.6, .45, M.beton), 0, 2.9, -3.75, g);
-    for (const x of [-4.8, 4.8]) ekle(kutu(.45, 4.6, 7.5, M.beton), x, 2.9, 0, g);
-    ekle(ag(new THREE.BoxGeometry(9.2, 4.6, .3), M.cam, false), 0, 2.9, 3.75, g);
-    for (const y of [.75, 5.1]) ekle(kutu(10.1, .3, .5, M.beton), 0, y, 3.75, g);
-    const su = ekle(ag(new THREE.BoxGeometry(9.1, 1, 7), M.su, false), 0, 1, 0, g);
-    const yuzey = ekle(ag(new THREE.PlaneGeometry(9.1, 7, 16, 16), mat('#86cdfa', { roughness: .08, metalness: .3, transparent: true, opacity: .88 }), false), 0, 2, 0, g); yuzey.rotation.x = -Math.PI / 2;
-    ekle(kutu(10.4, .45, 3.6, M.beton), 0, 5.45, -2.2, g); ekle(kutu(1.6, .3, 1.6, M.celik), -2.4, 5.8, -2.2, g);
-    for (const x of [1.4, 3.4]) { ekle(silindir(.28, .28, 1.3, M.metal), x, 6.2, -2.6, g); ekle(silindir(.55, .55, .22, M.celik), x, 6.9, -2.6, g); }
-    for (let x = -5; x <= 5; x += 1.25) ekle(silindir(.07, .07, 1, M.celik, 6), x, 6.15, -3.9, g);
-    ekle(kutu(10.1, .1, .1, M.celik), 0, 6.65, -3.9, g);
-    for (const z of [-1.2, -.3]) ekle(silindir(.09, .09, 5.6, M.celik, 6), 5.15, 3, z, g);
-    for (let y = .9; y < 5.6; y += .55) ekle(kutu(.1, .1, .95, M.celik), 5.15, y, -.75, g);
-    ekle(kutu(2.6, 2.2, 3, M.duvar2), -6.3, 1.4, -2.7, g); ekle(cati(3.2, 1.1, 3.6, M.cati2), -6.3, 3.05, -2.7, g);
-    return { su, yuzey, yeri };
+  // ── Cazibeli kaynak: bina yok; su topraktan gözler hâlinde kaynar, küçük derelerle birleşir, kaptaj havuzundan boruyla biriktirme deposuna akar ──
+  const sinir = (x: number, z: number): XZ => [Math.min(EN / 2 - 1.5, Math.max(-EN / 2 + 1.5, x)), Math.min(zOn - 1.5, Math.max(zArka + 1.5, z))];
+  const K0 = taban(sinir(T.x + kd.x * 6, T.z + kd.z * 6));
+  const kaynakTaraf = (a: number, b: number) => taban(sinir(K0.x + kd.x * a + kp.x * b, K0.z + kd.z * a + kp.z * b));
+  const gozler = [kaynakTaraf(4.2, -1.8), kaynakTaraf(5, .5), kaynakTaraf(3.6, 2.1)], birlesme = kaynakTaraf(1.7, .2);
+  const dereDoku: THREE.Texture[] = [];
+  const dereMat = mat('#3f8fc9', { transparent: true, opacity: .88, roughness: .1, metalness: .25, side: THREE.DoubleSide, depthWrite: false });
+  const serit = (n: THREE.Vector3[], gen: number) => {
+    const e = new THREE.CatmullRomCurve3(n, false, 'catmullrom', .5), boy = e.getLength(), N = 36, p: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N, o = e.getPointAt(k), t = e.getTangentAt(k), s = v3(-t.z, 0, t.x).normalize().multiplyScalar(gen / 2 * (.55 + .45 * k));
+      for (const [q, u] of [[o.clone().add(s), 0], [o.clone().sub(s), 1]] as const) { p.push(q.x, zemin(q.x, q.z) + .05, q.z); uv.push(k * boy / 1.6, u); }
+      if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    sahne.add(ag(g, dereMat, false));
+    const t = akisDokusu(); t.repeat.set(1, 1); dereDoku.push(t);
+    const ust2 = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide })); ust2.position.y = .015; ust2.renderOrder = 2; sahne.add(ust2);
   };
-  const depolar = { d2: depoYap(taban(P.d2)), d1: depoYap(taban(P.d1)), d3: depoYap(taban(P.d3)) };
+  const islak = mat('#6d5f45', { transparent: true, opacity: .7, roughness: 1, depthWrite: false });
+  const halkalar: { o: THREE.Mesh; m: THREE.MeshStandardMaterial; faz: number }[] = [];
+  gozler.forEach((g, i) => {
+    ekle(ag(new THREE.CircleGeometry(.9, 24), islak, false), g.x, g.y + .03, g.z).rotation.x = -Math.PI / 2;
+    ekle(ag(new THREE.CircleGeometry(.32, 20), dereMat, false), g.x, g.y + .06, g.z).rotation.x = -Math.PI / 2;
+    for (let k = 0; k < 2; k++) {
+      const m = mat('#d8f1ff', { transparent: true, opacity: .8, depthWrite: false }), o = ekle(ag(new THREE.TorusGeometry(.22, .025, 6, 24), m, false), g.x, g.y + .08, g.z);
+      o.rotation.x = Math.PI / 2; halkalar.push({ o, m, faz: (i * .37 + k * .5) % 1 });
+    }
+    const orta = g.clone().lerp(birlesme, .5).add(kp.clone().multiplyScalar((i - 1) * .4));
+    serit([g, orta, birlesme], .32);
+  });
+  serit([birlesme, birlesme.clone().lerp(K0, .5).add(kp.clone().multiplyScalar(.3)), K0], .5);
+  // kaptaj havuzu: dere burada toplanır, boru buradan alır (çevresi taş tahkimat)
+  ekle(ag(new THREE.CircleGeometry(1.1, 32), mat('#4a9bd6', { transparent: true, opacity: .85, roughness: .1, metalness: .3 }), false), K0.x, K0.y + .07, K0.z).rotation.x = -Math.PI / 2;
+  const kaya = new THREE.DodecahedronGeometry(.22);
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 + .3; if (Math.abs(a - Math.atan2(kd.z, kd.x) - Math.PI) < .45) continue; const o = ekle(ag(kaya, M.tas), K0.x + Math.cos(a) * 1.2, K0.y + .08, K0.z + Math.sin(a) * 1.2); o.scale.set(1 + (i % 3) * .3, .7, 1); o.rotation.y = i; }
+  // kaptaj borusu: havuzdan biriktirme deposuna toprak üstünden (gerçekte gömülü) gelir, depo duvarından girip suyu döker
+  const kS = disari(T.clone(), kd, 5.3 * BS, 4.1 * BS, .1), A0 = v3(T.x + kd.x * kS, 0, T.z + kd.z * kS);
+  const kN: THREE.Vector3[] = [];
+  for (let i = 0; i <= 12; i++) { const k = i / 12, x = K0.x - kd.x * 1.05 + (A0.x - K0.x + kd.x * 1.05) * k, z = K0.z - kd.z * 1.05 + (A0.z - K0.z + kd.z * 1.05) * k; kN.push(v3(x, zemin(x, z) + .12, z)); }
+  kN.push(v3(A0.x, zemin(A0.x, A0.z) - .4, A0.z));
+  const kaynakEgri = new THREE.CatmullRomCurve3(kN, false, 'catmullrom', .1);
+  sahne.add(ag(new THREE.TubeGeometry(kaynakEgri, 60, .12, 10), M.boru));
+  const kDuvar = Math.min(3.8 / Math.max(.01, Math.abs(kd.x)), 2.6 / Math.max(.01, Math.abs(kd.z)));
+  const kAgiz = v3(kd.x * (kDuvar - 1.5), 3.7, kd.z * (kDuvar - 1.5));
+  boruCiz([v3(kd.x * kDuvar, 3.7, kd.z * kDuvar), kAgiz], .16, M.boru, ist);
+  const dokus = ekle(ag(new THREE.CylinderGeometry(.1, .14, 1, 10), mat('#6cc0f2', { transparent: true, opacity: .75, depthWrite: false }), false), kAgiz.x, 2, kAgiz.z, ist);
 
-  // ── Hatlar: arazinin üstünden gerçek güzergâh ──
+  // ── Depolar: toprak üstü prefabrik betonarme; her depo 2 adet 25 m³ gözden ve vana (manevra) odasından oluşur ──
+  // Boru depo içinden geçmez: giriş vana odasından vanayla depoya girer, çıkışlar depodan vana odasına ve vanalarla diğer hatlara gider.
+  const DS = .45;
+  const turkuaz = mat('#45c3dd', { roughness: .8 }), bitum = mat('#1c1e21', { roughness: .92 }), kapiMat = mat('#34466f', { metalness: .5, roughness: .5 });
+  const yazi = (metin: string) => new THREE.MeshStandardMaterial({ transparent: true, roughness: .8, map: tuval(512, 128, g => { g.fillStyle = '#2846a6'; g.font = 'bold 76px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(metin, 256, 66); }) });
+  const yaziSu = yazi('SU DEPOSU'), yaziVana = yazi('VANA ODASI');
+  const bant = (u: THREE.Object3D, x: number, z: number, w: number, h: number, d: number) => {
+    ekle(kutu(w, Math.min(1.2, h), d, bitum), x, Math.min(1.2, h) / 2, z, u);
+    if (h > 1.2) ekle(kutu(w, h - 1.2, d, turkuaz), x, 1.2 + (h - 1.2) / 2, z, u);
+  };
+  type DepoBag = { yeri: THREE.Vector3; gosterge: THREE.Mesh[]; giris: THREE.Vector3[]; cikis: THREE.Vector3[][]; tahliye: { agiz: THREE.Vector3; yon: THREE.Vector3 } };
+  const depoYap = (ad: DepoAdi, yeri: THREE.Vector3, cikisZ: number[]): DepoBag => {
+    const g = ekle(new THREE.Group(), yeri.x, yeri.y, yeri.z); g.scale.setScalar(DS);
+    ekle(kutu(11.2, .24, 4, M.beton), 0, -.1, 0, g);
+    const gosterge: THREE.Mesh[] = [];
+    for (const x of [-3.35, .35]) {                                    // iki adet 25 m³ göz
+      bant(g, x, 0, 3.6, 2.8, 3.4);
+      ekle(ag(new THREE.PlaneGeometry(2.3, .58), yaziSu, false), x - .3, 2.05, 1.71, g);
+      for (const dx of [-.9, .9]) ekle(ag(new THREE.TorusGeometry(.2, .05, 8, 18), M.metal), x + dx, 3, 0, g);   // kaldırma halkaları
+      ekle(kutu(.8, .07, .8, M.celik), x - .6, 2.84, -.8, g);           // kapak
+      ekle(silindir(.06, .06, .5, M.metal, 8), x + 1.1, 3.05, -1.1, g); ekle(silindir(.2, .14, .14, M.metal, 12), x + 1.1, 3.33, -1.1, g);
+      // seviye göstergesi (benzetimdeki doluluk)
+      ekle(ag(new THREE.BoxGeometry(.38, 2.34, .06), M.cam, false), x + 1.3, 1.4, 1.73, g);
+      for (const y of [.22, 2.58]) ekle(kutu(.46, .06, .1, M.celik), x + 1.3, y, 1.73, g);
+      gosterge.push(ekle(ag(new THREE.BoxGeometry(.28, 1, .05), mat('#2b86d9', { emissive: '#1d5fa0', emissiveIntensity: .4 }), false), x + 1.3, .3, 1.73, g));
+    }
+    // vana odası: tavanı içi görünsün diye saydam
+    const VX = 3.85, VW = 3, VD = 3, VH = 2.6;
+    ekle(kutu(VW, .1, VD, M.beton), VX, .05, 0, g);
+    bant(g, VX, -VD / 2 + .075, VW, VH, .15);                           // arka duvar
+    bant(g, VX - VW / 2 + .075, 0, .15, VH, VD - .3);                   // depo tarafı
+    bant(g, VX + VW / 2 - .075, 0, .15, VH, VD - .3);                   // hat tarafı
+    bant(g, 2.475, VD / 2 - .075, .25, VH, .15);                         // ön duvar: kapının iki yanı
+    bant(g, 4.375, VD / 2 - .075, 1.95, VH, .15);
+    ekle(kutu(.8, .5, .15, turkuaz), 3, 2.35, VD / 2 - .075, g);       // kapı üstü
+    ekle(ag(new THREE.PlaneGeometry(1.75, .44), yaziVana, false), 4.38, 1.95, VD / 2 + .01, g);
+    const mente = ekle(new THREE.Group(), 3.4, 0, VD / 2, g); mente.rotation.y = 1.9;
+    ekle(kutu(.8, 2.05, .05, kapiMat), -.4, 1.06, 0, mente);
+    ekle(ag(new THREE.BoxGeometry(VW, .05, VD), M.cam, false), VX, VH + .02, 0, g);
+    // borular (yerel ölçü, m)
+    const BR = .2, yb = (x: number, y: number, z: number) => v3(x, y, z);
+    const vana = (id: VanaId, x: number, y: number, z: number) => { govde(yb(x, y, z), v3(1, 0, 0), BR * 1.4, .5, M.celik, g); vanaKonum[id] = { p: ust(g, x, y + .62, z), s: .5 }; };
+    boruCiz([yb(6.6, .45, -.9), yb(4.0, .45, -.9), yb(4.0, 2.2, -.9), yb(2.15, 2.2, -.9)], BR, M.boru, g);    // giriş: depoya üstten girer
+    vana(`${ad}Giris` as VanaId, 4.85, .45, -.9);
+    const cikisId: VanaId[] = ad === 'd2' ? ['d2Cikis1', 'd2Cikis3'] : [`${ad}Cikis` as VanaId];
+    cikisZ.forEach((z, i) => { boruCiz([yb(2.15, .5, z), yb(6.6, .5, z)], BR, M.boru, g); vana(cikisId[i], i ? 4.6 : 3.3, .5, z); });
+    boruCiz([yb(2.15, .22, 1.05), yb(6.05, .22, 1.05)], BR * .8, M.boru, g);                                 // dip tahliye: dışarı atar
+    vana(`${ad}Tahliye` as VanaId, 3.3, .22, 1.05);
+    g.updateMatrixWorld(true);
+    const yerde = (x: number, z: number) => { const p = ust(g, x, 0, z); p.y = zemin(p.x, p.z) + .14; return p; };
+    return {
+      yeri, gosterge, giris: [yerde(8.2, -.9), ust(g, 6.6, .45, -.9)], cikis: cikisZ.map(z => [ust(g, 6.6, .5, z), yerde(8.2, z)]),
+      tahliye: { agiz: ust(g, 6.05, .22, 1.05), yon: v3(1, 0, 0) }
+    };
+  };
+  const depolar = { d2: depoYap('d2', taban(P.d2), [0, .55]), d1: depoYap('d1', taban(P.d1), [0]), d3: depoYap('d3', taban(P.d3), [0]) };
+
+  // ── Hatlar: arazinin üstünden gerçek güzergâh (gerçekte gömülü) ──
   const akisKilifi = (egri: THREE.Curve<THREE.Vector3>, r: number) => {
     const boy = egri.getLength(), t = akisDokusu(); t.repeat.set(boy / 1.6, 1);
     const o = ag(new THREE.TubeGeometry(egri, Math.max(60, Math.round(boy * 8)), r, 10), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), false);
     o.renderOrder = 2; sahne.add(o); return { o, t };
   };
-  const hatYap = (yol: XZ[], basNokta: THREE.Vector3, sonNokta: THREE.Vector3, r: number) => {
-    const iz: THREE.Vector3[] = [basNokta], noktalar = yol.map(birim);
+  // hat, yapıların üstünden geçmesin: biriktirme deposu döşemesi ve depo/vana odası alanı atlanır
+  const yapiAlani = (x: number, z: number) => (Math.abs(x - T.x) < 5.6 * BS && Math.abs(z - T.z) < 4.4 * BS) || Object.values(depolar).some(d => Math.abs(x - d.yeri.x) < 7.4 * DS && Math.abs(z - d.yeri.z) < 2.9 * DS);
+  const hatYap = (yol: XZ[], bas: THREE.Vector3[], son: THREE.Vector3[], r: number) => {
+    const iz: THREE.Vector3[] = [...bas], noktalar = yol.map(birim), b0 = bas[bas.length - 1], s0 = son[0];
     for (let i = 1; i < noktalar.length; i++) {
       const [ax, az] = noktalar[i - 1], [bx, bz] = noktalar[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / .8));
-      for (let k = 1; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (Math.hypot(x - basNokta.x, z - basNokta.z) > 2 && Math.hypot(x - sonNokta.x, z - sonNokta.z) > 2) iz.push(v3(x, zemin(x, z) + r + .06, z)); }
+      for (let k = 1; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (!yapiAlani(x, z) && Math.hypot(x - b0.x, z - b0.z) > 1.6 && Math.hypot(x - s0.x, z - s0.z) > 1.6 && Math.hypot(x - bas[0].x, z - bas[0].z) > 2 && Math.hypot(x - son[son.length - 1].x, z - son[son.length - 1].z) > 2) iz.push(v3(x, zemin(x, z) + r + .06, z)); }
     }
-    iz.push(sonNokta);
+    iz.push(...son);
     const egri = new THREE.CatmullRomCurve3(iz, false, 'catmullrom', .08);
     sahne.add(ag(new THREE.TubeGeometry(egri, Math.max(80, Math.round(egri.getLength() * 6)), r, 10), M.boru));
     return { egri, akis: akisKilifi(egri, r * 1.14) };
   };
-  const depoUc = (ad: DepoAdi, dx: number, yuk: number) => depolar[ad].yeri.clone().add(v3(dx, yuk, 0));
-  const kaynakAkis = akisKilifi(kaynakEgri, .2);
-  const terfi = hatYap(veri.terfi, v3(T.x - 2.7, T.y + .5, T.z - .4), depoUc('d2', 1.5, .5), .2);
-  const isale1 = hatYap(veri.isale1, depoUc('d2', -1.5, .4), depoUc('d1', 1.5, .4), .13);
-  const isale3 = hatYap(veri.isale3, depoUc('d2', -.4, .3), depoUc('d3', 1.2, .4), .13);
+  const kaynakAkis = akisKilifi(kaynakEgri, .14);
+  const terfi = hatYap(veri.terfi, [G0, v3(G0.x + tYon.x * .9, zemin(G0.x + tYon.x * .9, G0.z + tYon.z * .9) + .16, G0.z + tYon.z * .9)], depolar.d2.giris, .14);
+  const isale1 = hatYap(veri.isale1, depolar.d2.cikis[0], depolar.d1.giris, .11);
+  const isale3 = hatYap(veri.isale3, depolar.d2.cikis[1], depolar.d3.giris, .11);
   const koyT = taban(P.koy);
-  const koyeHat = (ad: DepoAdi, kay: number) => { const a = depolar[ad].yeri, orta: XZ[] = [[a.x / S, a.z / S], [(a.x + koyT.x) / 2 / S, ((a.z + koyT.z) / 2 + kay) / S], [koyT.x / S, koyT.z / S]]; return hatYap(orta, depoUc(ad, -1.4, .3), v3(koyT.x + 1.6, zemin(koyT.x + 1.6, koyT.z) + .2, koyT.z + kay * .4), .09); };
+  const koyeHat = (ad: 'd1' | 'd3', kay: number) => { const a = depolar[ad].yeri, orta: XZ[] = [[a.x / S, a.z / S], [(a.x + koyT.x) / 2 / S, ((a.z + koyT.z) / 2 + kay) / S], [koyT.x / S, koyT.z / S]]; return hatYap(orta, depolar[ad].cikis[0], [v3(koyT.x + 1.6, zemin(koyT.x + 1.6, koyT.z) + .2, koyT.z + kay * .4)], .09); };
   const sebeke1 = koyeHat('d1', -.8), sebeke3 = koyeHat('d3', .8);
 
   // ── Köy ──
@@ -230,22 +354,31 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   };
   const patlakFiskiye = fiskiyeYap(terfi.egri.getPointAt(.5), 1.2), kacakFiskiye = fiskiyeYap(sebeke1.egri.getPointAt(.5), .8);
 
-  // ── Vanalar: dokunulabilir çarklar (yeşil açık, kırmızı kapalı); dip tahliye açıkken su fışkırır ──
-  const vanaYeri: Record<VanaId, THREE.Vector3> = {
-    d2Giris: depoUc('d2', 2.1, .9), d1Giris: depoUc('d1', 2.1, .8), d3Giris: depoUc('d3', 1.8, .8),
-    d1Cikis: depoUc('d1', -2, .7), d3Cikis: depoUc('d3', -2, .7),
-    d2Tahliye: depolar.d2.yeri.clone().add(v3(.6, .45, 1.8)), d1Tahliye: depolar.d1.yeri.clone().add(v3(.6, .45, 1.8)), d3Tahliye: depolar.d3.yeri.clone().add(v3(.6, .45, 1.8))
+  // ── Vanalar: dokunulabilir çarklar (yeşil açık, kırmızı kapalı); dip tahliye açıkken su vana odasının dışına atılır ──
+  const jetYap = (agiz: THREE.Vector3, yon: THREE.Vector3) => {
+    const N = 110, dam = new Float32Array(N * 3), faz = Array.from({ length: N }, () => ({ h: r(), s: (r() - .5) * .35, y: .75 + r() * .45 }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(dam, 3));
+    const nokta = new THREE.Points(g, new THREE.PointsMaterial({ color: '#aee0ff', size: .08, transparent: true, opacity: .9, depthWrite: false })); nokta.frustumCulled = false; sahne.add(nokta);
+    const yan = v3(-yon.z, 0, yon.x), dus = agiz.clone().add(yon.clone().multiplyScalar(1.2)), gy = zemin(dus.x, dus.z) + .03;
+    const gol = ekle(ag(new THREE.CircleGeometry(.75, 28), mat('#4a86b8', { transparent: true, opacity: .7, roughness: .1, metalness: .3, depthWrite: false }), false), dus.x, gy, dus.z); gol.rotation.x = -Math.PI / 2; gol.scale.set(1, .7, 1);
+    return (acik: boolean, akiyor: boolean, simdi: number) => {
+      gol.visible = acik; nokta.visible = acik && akiyor;
+      if (!nokta.visible) return;
+      faz.forEach((f, i) => { const t = (simdi / 650 + f.h) % 1, u = t * 1.2 * f.y, y = agiz.y + .22 * t - (agiz.y - gy + .22) * t * t; dam.set([agiz.x + yon.x * u + yan.x * f.s * t, y, agiz.z + yon.z * u + yan.z * f.s * t], i * 3); });
+      g.attributes.position.needsUpdate = true;
+    };
   };
   const carkGeo = new THREE.TorusGeometry(.34, .08, 10, 24), kolGeo = new THREE.BoxGeometry(.62, .06, .06), milGeo = new THREE.CylinderGeometry(.06, .06, .5, 8), vurGeo = new THREE.SphereGeometry(.75, 12, 8);
   const vurMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const vanalar = VANALAR.map(v => {
-    const g = ekle(new THREE.Group(), vanaYeri[v.id].x, vanaYeri[v.id].y, vanaYeri[v.id].z);
+    const k = vanaKonum[v.id], g = ekle(new THREE.Group(), k.p.x, k.p.y, k.p.z); g.scale.setScalar(k.s);
     const m = mat('#18c964', { metalness: .4, roughness: .4, emissive: '#18c964', emissiveIntensity: .35 });
     ekle(ag(milGeo, M.celik), 0, -.25, 0, g);
     const cark = ekle(new THREE.Group(), 0, .05, 0, g); cark.rotation.x = Math.PI / 2;
     ekle(ag(carkGeo, m), 0, 0, 0, cark); ekle(ag(kolGeo, m), 0, 0, 0, cark); const k2 = ekle(ag(kolGeo, m), 0, 0, 0, cark); k2.rotation.z = Math.PI / 2;
     const vur = ekle(new THREE.Mesh(vurGeo, vurMat), 0, 0, 0, g); vur.userData.vana = v.id;
-    return { v, m, cark, vur, fis: v.id.endsWith('Tahliye') ? fiskiyeYap(vanaYeri[v.id].clone().add(v3(0, -.3, .6)), .45) : null };
+    const th = v.id.endsWith('Tahliye') ? depolar[v.depo as DepoAdi].tahliye : null;
+    return { v, m, cark, vur, fis: th ? jetYap(th.agiz, th.yon) : null };
   });
   const isin = new THREE.Raycaster(), fare = new THREE.Vector2();
   const vanaBul = (e: PointerEvent): VanaId | null => {
@@ -284,7 +417,7 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   const katmanEl = document.createElement('div'); katmanEl.className = 'sahne3d__etiketler'; kap.appendChild(katmanEl);
   const etiket = (ad: string, yeri: THREE.Vector3) => { const el = document.createElement('div'); el.className = `sahne3d__etiket sahne3d__etiket--${ad}`; const b = document.createElement('b'), s = document.createElement('span'); el.append(b, s); katmanEl.appendChild(el); return { el, b, s, yeri }; };
   const et = {
-    toplama: etiket('toplama', T.clone().add(v3(0, 4.4, 0))), d2: etiket('d2', depolar.d2.yeri.clone().add(v3(0, 2.6, 0))), d1: etiket('d1', depolar.d1.yeri.clone().add(v3(0, 2.6, 0))),
+    toplama: etiket('toplama', T.clone().add(v3(0, 2.4, 0))), d2: etiket('d2', depolar.d2.yeri.clone().add(v3(0, 2.6, 0))), d1: etiket('d1', depolar.d1.yeri.clone().add(v3(0, 2.6, 0))),
     d3: etiket('d3', depolar.d3.yeri.clone().add(v3(0, 2.6, 0))), koy: etiket('koy', koyT.clone().add(v3(0, 4, 0))), terfi: etiket('terfi', terfi.egri.getPointAt(.4).add(v3(0, 1.6, 0))),
     kaynak: etiket('kaynak', K0.clone().add(v3(0, 1.6, 0)))
   };
@@ -294,11 +427,11 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   const orta = v3((T.x + koyT.x) / 2, 0, (P.d2[1] + P.toplama[1]) / 2);
   const bakisYeri = (b: Bakis) => {
     const oran = en / boy, u = Math.max(1, 1.3 / oran);
-    const h = b === 'genel' ? orta.clone() : b === 'pompa' ? T.clone().add(v3(.5, 1.4, 0)) : b === 'koy' ? koyT.clone().add(v3(0, .8, 0)) : depolar[b].yeri.clone().add(v3(0, .9, 0));
-    // genel bakış: biriktirme kuyusundan köye her şey ekran enine sığacak uzaklık
+    const h = b === 'genel' ? orta.clone() : b === 'kaynak' ? K0.clone().addScaledVector(kd, 2) : b === 'pompa' ? ust(ist, -.4, 1.8, .8) : b === 'koy' ? koyT.clone().add(v3(0, .8, 0)) : depolar[b].yeri.clone().add(v3(0, .9, 0));
+    // genel bakış: biriktirme deposundan köye her şey ekran enine sığacak uzaklık
     const yari = Math.max(...[T, K0, koyT, depolar.d1.yeri, depolar.d2.yeri, depolar.d3.yeri].map(p => Math.abs(p.x - h.x))) + 5;
     const uzak = Math.max(45, yari / (Math.tan((kamera.fov * Math.PI) / 360) * oran));
-    const f = b === 'genel' ? v3(-4, 52, 63).normalize().multiplyScalar(uzak) : b === 'pompa' ? v3(3, 4, 11).multiplyScalar(Math.sqrt(u)) : b === 'koy' ? v3(4, 11, 18).multiplyScalar(Math.sqrt(u)) : v3(2.5, 4, 8).multiplyScalar(Math.sqrt(u));
+    const f = b === 'genel' ? v3(-4, 52, 63).normalize().multiplyScalar(uzak) : b === 'kaynak' ? kd.clone().multiplyScalar(-6).add(v3(0, 8, 0)).add(kp.clone().multiplyScalar(4)).multiplyScalar(Math.sqrt(u)) : b === 'pompa' ? v3(2.5, 7.5, 7).multiplyScalar(Math.sqrt(u)) : b === 'koy' ? v3(4, 11, 18).multiplyScalar(Math.sqrt(u)) : v3(2.5, 4, 8).multiplyScalar(Math.sqrt(u));
     return { h, k: h.clone().add(f) };
   };
   let gecis: { t0: number; k0: THREE.Vector3; h0: THREE.Vector3; k1: THREE.Vector3; h1: THREE.Vector3 } | null = null;
@@ -316,9 +449,10 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
     const hareket = !d.durdu && !hareketAz, k = ilk ? 1 : Math.min(1, dt * 3); ilk = false;
     for (const a of ['top', 'd2', 'd1', 'd3'] as const) dol[a] += (d[a] - dol[a]) * k;
     const th = Math.max(.05, 3.6 * dol.top / 100); tankSu.scale.y = th; tankSu.position.y = .4 + th / 2; tankYuz.position.y = .41 + th; if (hareket) dalgala(tankYuz, simdi, d.pompa ? .07 : .02);
-    for (const a of ['d2', 'd1', 'd3'] as const) {
-      const h = Math.max(.05, 4.1 * dol[a] / 100), g = depolar[a]; g.su.scale.y = h; g.su.position.y = .6 + h / 2; g.yuzey.position.y = .61 + h; if (hareket) dalgala(g.yuzey, simdi, .04);
-    }
+    for (const a of ['d2', 'd1', 'd3'] as const) { const h = Math.max(.02, 2.3 * dol[a] / 100); for (const s of depolar[a].gosterge) { s.scale.y = h; s.position.y = .25 + h / 2; } }
+    const kH = .41 + th; dokus.visible = d.qKaynak > .05; dokus.scale.y = Math.max(.05, 3.7 - kH); dokus.position.y = (3.7 + kH) / 2;
+    for (const t of dereDoku) if (hareket) t.offset.x -= dt * .8;
+    for (const h of halkalar) { const f = ((hareket ? simdi / 1600 : 0) + h.faz) % 1; h.o.scale.setScalar(.6 + f * 1.6); h.m.opacity = .8 * (1 - f); }
     const akar: [ReturnType<typeof hatYap>, boolean, number][] = [[terfi, d.pompa && d.qPompa > 0, 1.6], [isale1, d.q21 > .05, 1], [isale3, d.q23 > .05, 1], [sebeke1, d.koy1 > 0, .6], [sebeke3, d.koy3 > 0, .6]];
     for (const [h, acik, hiz] of akar) { h.akis.o.visible = acik; if (hareket && acik) h.akis.t.offset.x -= dt * hiz; }
     kaynakAkis.o.visible = d.qKaynak > .05; if (hareket && kaynakAkis.o.visible) kaynakAkis.t.offset.x -= dt;

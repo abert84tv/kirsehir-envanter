@@ -90,7 +90,7 @@ export function Sema({ c, kot, terfiM, dar }: { c: Canli; kot: Kotlar | null; te
       {boru(sebeke3, 6, 'sebeke3', c.koy3 > 0)}
       {boru(sebeke1, 6, 'sebeke1', c.koy1 > 0)}
 
-      {/* biriktirme kuyusu ve içindeki dalgıç pompa */}
+      {/* biriktirme deposu ve içindeki dalgıç pompa */}
       <rect x={tx - 8} y={kd - 3} width={tankW + 16} height="9" fill="#7d858d" />
       <rect x={tx} y={kd - tankH} width={tankW} height={tankH - 2} fill="#eef2f5" />
       <rect x={tx + 4} y={kd - 4 - suT} width={tankW - 8} height={suT} fill="url(#kh-su)" opacity=".88" />
@@ -104,7 +104,7 @@ export function Sema({ c, kot, terfiM, dar }: { c: Canli; kot: Kotlar | null; te
       {boru(kaynak, 8, 'kaynak', c.qKaynak > .05)}
       {/* kuyu ağzı: zemin kotunda kapak */}
       <rect x={tx - 10} y={yt - 5} width="10" height="8" fill="#aeb7c0" /><rect x={tx + tankW} y={yt - 5} width="10" height="8" fill="#aeb7c0" />
-      {kutu(x.toplama, yt - tankH - (dar ? 66 : 62), [{ m: 'Biriktirme kuyusu' }, { m: `%${Math.round(c.top)} dolu`, k: true }, { m: `cazibeyle ${sayi(c.qKaynak / 3.6, 1)} L/s`, k: true }])}
+      {kutu(x.toplama, yt - tankH - (dar ? 66 : 62), [{ m: 'Biriktirme deposu' }, { m: `%${Math.round(c.top)} dolu`, k: true }, { m: `cazibeyle ${sayi(c.qKaynak / 3.6, 1)} L/s`, k: true }])}
       {kutu(x.toplama, kd + 10, [{ m: c.pompa ? `Pompa: ${sayi(c.qPompa / 3.6, 1)} L/s` : 'Pompa duruyor', r: c.pompa ? OK : c.elektrik && !c.pompaAriza ? KOYU : KOTU }, { m: !c.elektrik ? 'elektrik yok' : c.pompaAriza ? 'arızada' : c.rf ? 'RF: depo dolu' : 'RF ile DEP-0002’ye bağlı', k: true }])}
       {kutu((x.toplama + x.d2) / 2 + (dar ? 24 : 40), (yt + y2) / 2 + (dar ? -34 : 30), [{ m: `Terfi ${sayi(terfiM)} m`, k: true }, { m: c.patlak ? 'HAT PATLADI' : c.pompa ? 'su yukarı çıkıyor' : 'hat dolu (çek valf)', k: true, r: c.patlak ? KOTU : undefined }])}
       {c.patlak && <g><ellipse cx={(x.toplama + x.d2) / 2 - 10} cy={(yt + y2) / 2 + 8} rx="28" ry="8" fill={SU} opacity=".55" />
@@ -117,6 +117,6 @@ export function Sema({ c, kot, terfiM, dar }: { c: Canli; kot: Kotlar | null; te
 
       {ev(dar ? x.koy - 78 : x.koy - 42, koyY + 8, 0)}{ev(dar ? x.koy - 50 : x.koy - 14, koyY + 16, 1)}{ev(dar ? x.koy - 22 : x.koy + 14, koyY + 6, 2)}
       {kutu(dar ? x.koy - 40 : x.koy - 4, koyY + 36, [{ m: 'Karahıdır' }, { m: c.kacak ? 'şebekede kaçak' : `${sayi(c.koy1 + c.koy3, 1)} m³/h kullanıyor`, k: true, r: c.kacak ? KOTU : undefined }])}
-      {kot && <text x="10" y={H - 12} fontSize="11" fill="#fff" opacity=".9">{dar ? 'Yatay mesafeler ölçekli değildir.' : `Arazi kotu: kuyu ${sayi(k.toplama)} m · DEP-0002 ${sayi(k.d2)} m. Yatay mesafeler ölçekli değildir.`}</text>}
+      {kot && <text x="10" y={H - 12} fontSize="11" fill="#fff" opacity=".9">{dar ? 'Yatay mesafeler ölçekli değildir.' : `Arazi kotu: biriktirme deposu ${sayi(k.toplama)} m · DEP-0002 ${sayi(k.d2)} m. Yatay mesafeler ölçekli değildir.`}</text>}
     </svg>);
 }

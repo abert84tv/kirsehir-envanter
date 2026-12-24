@@ -7,12 +7,12 @@ export const BENZETIM_NOTU = 'BENZETİM VERİSİ: bu rapor gerçek ölçüm değ
 export type RaporId = 'ozet' | 'depo' | 'pompa' | 'su' | 'olay';
 export const RAPORLAR: { id: RaporId; ad: string; aciklama: string }[] = [
   { id: 'ozet', ad: 'Dönem özeti', aciklama: 'Basılan ve köye verilen su, pompa süresi, enerji ve kesinti bir arada' },
-  { id: 'depo', ad: 'Depo seviyeleri', aciklama: 'Biriktirme kuyusu ve üç deponun en düşük, ortalama ve en yüksek doluluğu' },
+  { id: 'depo', ad: 'Depo seviyeleri', aciklama: 'Biriktirme deposu ve üç deponun en düşük, ortalama ve en yüksek doluluğu' },
   { id: 'pompa', ad: 'Pompa ve enerji', aciklama: 'Çalışma saati, kalkış sayısı, kWh ve birim enerji' },
   { id: 'su', ad: 'Su dengesi', aciklama: 'Pompalanan, köye verilen, kaçak, taşan ve verilemeyen su' },
   { id: 'olay', ad: 'Olay ve arıza günlüğü', aciklama: 'Kesinti, arıza, patlak ve kaçaklar, süreleriyle' }
 ];
-export const DEPOLAR = [['top', 'Biriktirme kuyusu'], ['d2', 'DEP-0002'], ['d1', 'DEP-0001'], ['d3', 'DEP-0003']] as const;
+export const DEPOLAR = [['top', 'Biriktirme deposu'], ['d2', 'DEP-0002'], ['d1', 'DEP-0001'], ['d3', 'DEP-0003']] as const;
 
 /** Aralığın [başı, sonu) zaman damgaları */
 export const sinirlar = (a: Aralik): [number, number] => { const s = new Date(a.son + 'T00:00'); s.setDate(s.getDate() + 1); return [new Date(a.bas + 'T00:00').getTime(), s.getTime()]; };

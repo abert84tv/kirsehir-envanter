@@ -1,4 +1,4 @@
-// KARAHIDIR SAHASI: biriktirme kuyusu ve pompa, terfi hattı, üç depo ve köyün canlı benzetimi, grafikleri ve raporları.
+// KARAHIDIR SAHASI: biriktirme deposu ve pompa, terfi hattı, üç depo ve köyün canlı benzetimi, grafikleri ve raporları.
 // Tesisler ve hatlar envanterden okunur; sunucuya hiçbir şey yazılmaz. Ölçümler gerçek değil, benzetimdir.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Pause, Play, RotateCcw } from 'lucide-react';
@@ -25,7 +25,7 @@ const webglVar = () => typeof window !== 'undefined' && 'WebGL2RenderingContext'
 const OLAY_DUGME: [keyof Olaylar, string, string][] = [
   ['enerjiKesik', 'Elektrik kesintisi', 'Pompa durur, köy depodan yer'], ['pompaAriza', 'Pompa arızası', 'Su basılamaz'],
   ['terfiPatlak', 'Terfi hattı patladı', 'Su DEP-0002’ye ulaşmaz'], ['rfAriza', 'RF sinyali yok', 'Depo dolu bilgisi gelmez'],
-  ['sebekeKacak', 'Şebekede kaçak', 'DEP-0001 hızlı boşalır'], ['kaynakAz', 'Kaynakta su az', 'Biriktirme kuyusu az dolar']
+  ['sebekeKacak', 'Şebekede kaçak', 'DEP-0001 hızlı boşalır'], ['kaynakAz', 'Kaynakta su az', 'Biriktirme deposu az dolar']
 ];
 
 /** Şimdiden başlayan canlı benzetim: hız ve deneme olayları kullanıcıdan */
@@ -111,7 +111,7 @@ function SahaSekmesi({ saha, basla }: { saha: Saha; basla: Durum }) {
       <aside className="kh-saha__yan">
         <section className="kart kh-kart">
           <b style={{ color: c.pompa ? 'var(--ok)' : c.elektrik && !c.pompaAriza ? 'var(--fg)' : 'var(--danger)' }}>{c.pompa ? `Pompa çalışıyor · ${sayi(c.qPompa / 3.6, 1)} L/s` : c.pompaAriza ? 'Pompa arızada' : !c.elektrik ? 'Elektrik yok, pompa duruyor' : 'Pompa duruyor'}</b>
-          <Olcer ad="Biriktirme kuyusu" v={c.top} />
+          <Olcer ad="Biriktirme deposu" v={c.top} />
           <Olcer ad="DEP-0002" v={c.d2} alt={m3(c.d2)} />
           <Olcer ad="DEP-0001" v={c.d1} alt={m3(c.d1)} />
           <Olcer ad="DEP-0003" v={c.d3} alt={m3(c.d3)} />
@@ -123,7 +123,7 @@ function SahaSekmesi({ saha, basla }: { saha: Saha; basla: Durum }) {
         <section className="kart kh-kart" data-testid="kh-vanalar">
           <b>Vanalar</b>
           {VANALAR.map(v => <Anahtar key={v.id} acik={c.vana[v.id]} degis={x => vanaDegis(v.id, x)} etiket={`${v.ad}: ${c.vana[v.id] ? 'açık' : 'kapalı'}`} aciklama={v.alt} />)}
-          <small style={{ color: 'var(--fg-3)' }}>3B makette vana çarklarına dokunarak da açıp kapatabilirsiniz. Benzetimdir; gerçek vanaya komut gitmez.</small>
+          <small style={{ color: 'var(--fg-3)' }}>3B makette vana çarklarına dokunarak da açıp kapatabilirsiniz; depo vanaları vana odasında, pompa çıkış vanası biriktirme deposunun üstündedir. Benzetimdir; gerçek vanaya komut gitmez.</small>
         </section>
         <section className="kart kh-kart">
           <b>Arıza denemesi</b>
@@ -155,7 +155,7 @@ export function KarahidirIcerik({ saha }: { saha: Saha }) {
   const rapor = useMemo(() => (sekme === 'saha' ? null : karahidirRaporu(sekme === 'rapor' ? tur : 'ozet', gecmis, aralik)), [sekme, tur, gecmis, aralik]);
   return (
     <div className="kh">
-      <Serit ton="uyari" ikon={<FlaskConical size={16} />}><b>Benzetim.</b> Tesisler ve hatlar envanterinizden okunur; ölçümler gerçek değildir, hiçbir şey kaydedilmez. Varsayım: biriktirme kuyusu ve depolar {VARSAYILAN.depoM3} m³, pompa {sayi(VARSAYILAN.debiLs, 1)} L/s, {VARSAYILAN.hmM} m, 11 kW (metraj), kaynak {VARSAYILAN.kaynakLs} L/s, nüfus {VARSAYILAN.nufus}.</Serit>
+      <Serit ton="uyari" ikon={<FlaskConical size={16} />}><b>Benzetim.</b> Tesisler ve hatlar envanterinizden okunur; ölçümler gerçek değildir, hiçbir şey kaydedilmez. Varsayım: biriktirme deposu ve depolar {VARSAYILAN.depoM3} m³, pompa {sayi(VARSAYILAN.debiLs, 1)} L/s, {VARSAYILAN.hmM} m, 11 kW (metraj), kaynak {VARSAYILAN.kaynakLs} L/s, nüfus {VARSAYILAN.nufus}.</Serit>
       <Sekmeler<Sekme> sekmeler={[{ id: 'saha', ad: 'Saha' }, { id: 'grafik', ad: 'Grafikler' }, { id: 'rapor', ad: 'Raporlar' }]} secili={sekme} degis={setSekme} etiket="Karahıdır bölümleri" />
       {sekme === 'saha' && <SahaSekmesi saha={saha} basla={gecmis.durum} />}
       {sekme !== 'saha' && <>
@@ -175,7 +175,7 @@ export default function KarahidirSayfasi() {
   const tesisler = useVeri('tesisler'), hatlar = useVeri('hatlar');
   const saha = useMemo(() => sahaBul(tesisler.data || [], hatlar.data || []), [tesisler.data, hatlar.data]);
   return (
-    <Sayfa baslik="Karahıdır sahası" altBaslik="Biriktirme kuyusu ve pompa, üç depo, hatlar ve köy" dolgulu>
+    <Sayfa baslik="Karahıdır sahası" altBaslik="Biriktirme deposu ve pompa, üç depo, hatlar ve köy" dolgulu>
       {saha ? <KarahidirIcerik saha={saha} />
         : tesisler.isLoading || hatlar.isLoading ? <ListeIskeleti satir={6} />
         : <div className="bos-durum"><h3>Karahıdır tesisleri envanterde bulunamadı</h3><p>Şu dört kayıt koordinatıyla birlikte envanterde olmalı: {Object.values(KODLAR).join(', ')}.</p></div>}

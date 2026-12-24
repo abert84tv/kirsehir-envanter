@@ -11,7 +11,7 @@ import type { Saha } from './saha';
 
 // yükseklik servisinin dakikalık sınırı olduğu için ızgara küçük tutulur (176 nokta, 2 istek)
 const NX = 16, NZ = 11;
-const BAKIS: [Bakis, string][] = [['genel', 'Genel'], ['pompa', 'Pompa'], ['d2', 'DEP-0002'], ['d1', 'DEP-0001'], ['d3', 'DEP-0003'], ['koy', 'Köy']];
+const BAKIS: [Bakis, string][] = [['genel', 'Genel'], ['kaynak', 'Kaynak'], ['pompa', 'Pompa'], ['d2', 'DEP-0002'], ['d1', 'DEP-0001'], ['d3', 'DEP-0003'], ['koy', 'Köy']];
 const kare = (u: string) => new Promise<HTMLImageElement>((tamam, hata) => { const r = new Image(); r.crossOrigin = 'anonymous'; r.onload = () => tamam(r); r.onerror = hata; r.src = u; });
 
 /** Maketin altına düşen uydu karolarını tek resimde birleştirir (haritadaki görüntüyle aynı kaynak) */
@@ -36,10 +36,10 @@ function koyKonumu(yakin: LL): LL {
 function etiketler(c: Canli, terfiM: number): Etiketler {
   const yz = (v: number) => `%${Math.round(v)} dolu`;
   return {
-    toplama: ['Biriktirme kuyusu + pompa', !c.elektrik ? 'Elektrik yok' : c.pompaAriza ? 'Pompa arızada' : `${yz(c.top)} · ${c.pompa ? `${sayi(c.qPompa / 3.6, 1)} L/s basıyor` : 'pompa duruyor'}`],
+    toplama: ['Biriktirme deposu + pompa', !c.elektrik ? 'Elektrik yok' : c.pompaAriza ? 'Pompa arızada' : `${yz(c.top)} · ${c.pompa ? `${sayi(c.qPompa / 3.6, 1)} L/s basıyor` : 'pompa duruyor'}`],
     d2: ['DEP-0002', `${yz(c.d2)}${c.rf ? ' · RF: dolu' : ''}`], d1: ['DEP-0001', yz(c.d1)], d3: ['DEP-0003', yz(c.d3)],
     koy: ['Karahıdır', `${sayi(c.koy1 + c.koy3, 1)} m³/h kullanıyor`],
-    kaynak: ['Cazibeli kaynak', c.qKaynak > .05 ? `${sayi(c.qKaynak / 3.6, 1)} L/s geliyor` : 'kuyu dolu, giriş kapalı'],
+    kaynak: ['Cazibeli kaynak', c.qKaynak > .05 ? `${sayi(c.qKaynak / 3.6, 1)} L/s geliyor` : 'biriktirme deposu dolu'],
     terfi: [c.patlak ? 'Hat patladı' : `Terfi ${sayi(terfiM)} m`, c.pompa ? 'Su yukarı çıkıyor' : 'Hat dolu (çek valf)']
   };
 }
@@ -60,7 +60,7 @@ export default function Sahne3D({ c, saha, vanaTikla }: { c: Canli; saha: Saha; 
     let gecerli = true, bekle = 0;
     const ll = (t: { lat: number | null; lon: number | null }): LL => [t.lat!, t.lon!];
     const koy = koyKonumu(ll(saha.d1));
-    // eksen biriktirme kuyusundan köye doğru (soldan sağa)
+    // eksen biriktirme deposundan köye doğru (soldan sağa)
     const cer = cerceve([ll(saha.toplama), ...saha.terfi, ...saha.isale1, ...saha.isale3, koy], 1.22);
     const y = (p: LL) => yerele(cer, p[0], p[1]);
     const kur = (kot: number[] | null) => {
@@ -86,7 +86,7 @@ export default function Sahne3D({ c, saha, vanaTikla }: { c: Canli; saha: Saha; 
   return (
     <div>
       <div className="sahne3d sahne3d--genis" data-testid="kh-sahne">
-        <div ref={kap} className="sahne3d__kap" role="img" aria-label="Biriktirme kuyusu ve pompa, terfi hattı, üç depo ve köyün 3B maketi. Sürükleyerek döndürün." />
+        <div ref={kap} className="sahne3d__kap" role="img" aria-label="Biriktirme deposu ve pompa, terfi hattı, üç depo ve köyün 3B maketi. Sürükleyerek döndürün." />
         <div className="sahne3d__bakis" role="group" aria-label="Bakış">
           {BAKIS.map(([b, ad]) => <button key={b} type="button" aria-pressed={bakis === b} onClick={() => { setBakis(b); sahne.current?.odakla(b); }}>{ad}</button>)}
         </div>

@@ -28,7 +28,7 @@ describe('Karahıdır benzetimi', () => {
     expect(d.pompa).toBe(false);
     expect(x.qD2).toBe(0);
   });
-  it('biriktirme kuyusu boşalmaya yakınken pompa korunur ve dolmadan kalkmaz', () => {
+  it('biriktirme deposu boşalmaya yakınken pompa korunur ve dolmadan kalkmaz', () => {
     const d = baslat(a, T); d.pompa = true; d.d2 = a.depoM3 * 0.3; d.top = a.toplamaM3 * 0.1;
     adim(d, a, { ...OLAY_YOK, kaynakAz: true });
     expect(d.pompa).toBe(false);
@@ -92,5 +92,14 @@ describe('Karahıdır geçmişi', () => {
     const x = adim(d, a, { ...OLAY_YOK, vana: { d3Tahliye: true } }); expect(x.tahliye).toBeGreaterThan(0); expect(d.d3).toBeLessThan(once);
     for (let i = 0; i < 200; i++) adim(d, a, { ...OLAY_YOK, vana: { d3Tahliye: true, d3Giris: false } });
     expect(d.d3).toBeGreaterThanOrEqual(0); expect(d.d3).toBeLessThan(0.01);
+  });
+  it('pompa çıkış vanası kapalıysa pompa kalkmaz', () => {
+    const d = baslat(a, T); d.d2 = a.depoM3 * 0.3; d.top = a.toplamaM3 * 0.9;
+    const x = adim(d, a, { ...OLAY_YOK, vana: { pompaCikis: false } });
+    expect(d.pompa).toBe(false); expect(x.qPompa).toBe(0);
+  });
+  it('DEP-0002 çıkış vanası kapalıysa ilgili depoya su gitmez, öbürüne gider', () => {
+    const d = baslat(a, T); d.d1 = a.depoM3 * 0.2; d.d3 = a.depoM3 * 0.2;
+    const x = adim(d, a, { ...OLAY_YOK, vana: { d2Cikis1: false } }); expect(x.q21).toBe(0); expect(x.q23).toBeGreaterThan(0);
   });
 });

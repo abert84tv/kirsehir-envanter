@@ -23,10 +23,10 @@ describe('Karahıdır sayfası', () => {
     expect(s).toBeTruthy();
     expect(s.modul).toBeUndefined();
   });
-  it('saha: biriktirme kuyusu, pompa ve üç depo kesitte görünür; benzetim olduğu söylenir', () => {
+  it('saha: biriktirme deposu, pompa ve üç depo kesitte görünür; benzetim olduğu söylenir', () => {
     ac();
     const sema = screen.getByRole('img', { name: /Karahıdır kesiti/ });
-    for (const ad of ['Biriktirme kuyusu', 'DEP-0002', 'DEP-0001', 'DEP-0003']) expect(sema.textContent).toContain(ad);
+    for (const ad of ['Biriktirme deposu', 'DEP-0002', 'DEP-0001', 'DEP-0003']) expect(sema.textContent).toContain(ad);
     // su kuyuya cazibeyle gelir: giriş borusu çizilir ve debisi yazılır
     expect(sema.querySelector('[data-hat="kaynak"]')).toBeTruthy();
     expect(sema.textContent).toContain('cazibeyle');

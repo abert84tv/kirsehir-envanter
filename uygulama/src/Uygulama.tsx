@@ -21,6 +21,8 @@ const Ekipler = lazy(() => import('./pages/Ekipler'));
 const Telemetri = lazy(() => import('./pages/Telemetri'));
 const Raporlar = lazy(() => import('./pages/Raporlar'));
 const Yonetim = lazy(() => import('./pages/Yonetim'));
+const MuhtarPaneli = lazy(() => import('./pages/MuhtarPaneli'));
+const Bildir = lazy(() => import('./pages/Bildir'));
 
 // Bir sayfadaki hata bütün programı düşürmez: yalnız o sayfa hata kartı gösterir.
 class HataSiniri extends Component<{ children: ReactNode; anahtar: string }, { hata: Error | null }> {
@@ -43,10 +45,16 @@ class HataSiniri extends Component<{ children: ReactNode; anahtar: string }, { h
 }
 
 function Sayfalar() {
-  const { durum } = useOturum();
+  const { durum, kullanici } = useOturum();
   const yer = useLocation();
+  // Herkese açık bildirim formu (vatandaş, muhtar, tesisteki QR kod): giriş istemez
+  if (yer.pathname.startsWith('/bildir')) return <Suspense fallback={<div id="acilis"><div /></div>}><Bildir /></Suspense>;
   if (durum === 'yukleniyor') return <div id="acilis"><div /></div>;
   if (durum === 'giris') return <Giris />;
+  if (kullanici?.rol === 'muhtar') return (
+    <Kabuk><HataSiniri anahtar={yer.pathname}><Suspense fallback={<div style={{ padding: 'var(--s-6)' }}><ListeIskeleti satir={6} /></div>}>
+      <Routes><Route path="/taleplerim" element={<MuhtarPaneli />} /><Route path="*" element={<Navigate to="/taleplerim" replace />} /></Routes>
+    </Suspense></HataSiniri></Kabuk>);
   return (
     <Kabuk>
       <HataSiniri anahtar={yer.pathname}>

@@ -142,7 +142,12 @@ export async function copListesi(): Promise<Sonuc<CopOge[]>> {
   if (f.ok) for (const r of f.data || []) out.push({ tur: 'foto', dbId: r.id, kod: r.kod || '—', tip: r.tur || 'foto', ilce: r.ilce, koy: r.koy || '', silindi: r.silindi, silen: r.silen, kalanGun: r.kalan_gun });
   return { ok: true, data: out.sort((a, b) => String(b.silindi).localeCompare(String(a.silindi))) };
 }
-export const basvuruListesi = () => liste<Basvuru>('basvuru_listesi', r => ({ id: r.id, takip: r.takip, ad: r.ad, sifat: r.sifat || '', ilce: r.ilce || '', koy: r.koy || '', konu: r.konu || '', aciklama: r.aciklama || '', durum: r.durum || 'yeni', sonuc: r.sonuc || '', olusma: r.olusma }));
+export const basvuruListesi = () => liste<Basvuru>('basvuru_listesi', r => ({ id: r.id, takip: r.takip, ad: r.ad, sifat: r.sifat || '', ilce: r.ilce || '', koy: r.koy || '', konu: r.konu || '', aciklama: r.aciklama || '', durum: r.durum || 'yeni', sonuc: r.sonuc || '', olusma: r.olusma, tel: r.tel || '', lat: r.lat ?? null, lon: r.lon ?? null, talepNo: r.talep_no || '' }));
+/** Herkese açık bildirim formu (vatandaş, muhtar, tesisteki QR kod): takip kodu döner */
+export interface BasvuruGirdi { ad: string; tel: string; sifat: string; ilce: string; koy: string; konu: string; aciklama: string; lat: number | null; lon: number | null; kvkk: boolean }
+export const basvuruEkle = (b: BasvuruGirdi) => yaz<string>('basvuru_ekle', { p_ad: b.ad, p_tel: b.tel, p_sifat: b.sifat, p_ilce: b.ilce, p_koy: b.koy, p_konu: b.konu, p_aciklama: b.aciklama, p_lat: b.lat, p_lon: b.lon, p_kvkk: b.kvkk, p_bal: '' });
+export const basvuruDurum = (takip: string) => cagir<{ takip: string; durum: string; konu: string; koy: string; olusma: string; guncelleme: string | null; sonuc: string | null }[]>('basvuru_durum', { p_takip: takip });
+export const basvuruGuncelle = (id: number, durum: string, sonuc: string, talepNo: string) => yaz('basvuru_guncelle', { ...tk(), p_id: id, p_durum: durum, p_sonuc: sonuc, p_talep_no: talepNo });
 export const telemetriCihazListesi = () => liste<TelemetriCihaz>('telemetri_cihaz_listesi', r => ({ id: r.id, kod: r.kod, ad: r.ad, tesisDbId: r.tesis_id, tesisKod: r.tesis_kod, ilce: r.ilce || '', koy: r.koy || '', tur: r.tur || '', aktif: r.aktif !== false, sonGorulme: r.son_gorulme, degerler: r.degerler || {}, acikAlarm: r.acik_alarm || 0 }));
 export const telemetriAlarmListesi = (gun = 30) => liste<TelemetriAlarm>('telemetri_alarm_listesi', r => ({ id: r.id, cihazAd: r.cihaz_ad, tesisKod: r.tesis_kod, kanal: r.kanal, deger: r.deger, esik: r.esik, op: r.op, onem: r.onem, mesaj: r.mesaj || '', acildi: r.acildi, kapandi: r.kapandi }), { p_gun: gun });
 export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
@@ -152,7 +157,7 @@ export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
   const al = (k: string) => (v[k] && typeof v[k] === 'object' && 'veri' in v[k] ? v[k].veri : v[k]);
   return { ok: true, data: {
     ekip: al('ekip') || [], personel: al('personel') || [], talep: al('talep') || [],
-    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}, malzeme: al('malzeme') || undefined, siparis: al('siparis') || []
+    arac: al('arac') || { list: [], hareket: [] }, ambar: al('ambar') || { stok: {}, zimmet: {}, hareket: [] }, modul: al('modul') || {}, malzeme: al('malzeme') || undefined, siparis: al('siparis') || [], muhtar: al('muhtar') || []
   } };
 }
 
@@ -181,7 +186,7 @@ export const notEkle = (tesisDbId: number, metin: string) => yaz('not_ekle', { .
 // Ekip/personel gibi liste kayıtları: sunucudaki güncel listeyi okur, değişikliği onun üstüne uygular,
 // sürümüyle yazar. Bu arada başkası yazdıysa (çakışma) yeniden okuyup değişikliği bir kez daha uygular;
 // böylece iki kişinin eklediği kayıtlar birbirini silmez.
-export type KurumAnahtar = 'ekip' | 'personel' | 'siparis' | 'arac' | 'talep' | 'malzeme' | 'modul';
+export type KurumAnahtar = 'ekip' | 'personel' | 'siparis' | 'arac' | 'talep' | 'malzeme' | 'modul' | 'muhtar';
 export async function kurumListeDegistir<T>(anahtar: KurumAnahtar, f: (eski: T[]) => T[] | string): Promise<Sonuc<T[]>> {
   if (!yazmaAcik()) return { ok: false, salt: true, err: 'Önizleme salt okunur: değişiklik kaydedilmedi.' };
   for (let d = 0; d < 3; d++) {

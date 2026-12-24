@@ -79,7 +79,7 @@ export default function Giris() {
       <Pencere acik={deneme} kapat={() => setDeneme(false)} baslik="Örnek veriyle dene">
         <p style={{ color: 'var(--fg-2)', marginBottom: 'var(--s-4)' }}>Deneme kipinde program örnek verilerle açılır. Kuyu konumları gerçek KML noktalarıdır; arıza, ekip ve stok kayıtları örnektir. Her şeyi değiştirebilirsiniz, sunucuya hiçbir şey gitmez. Hangi gözle bakmak istersiniz?</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 'var(--s-2)' }}>
-          {(['mudur', 'operator', 'muhendis', 'sef', 'yonetici', 'izleyici'] as Rol[]).map(r => (
+          {(['mudur', 'operator', 'muhendis', 'sef', 'yonetici', 'izleyici', 'muhtar'] as Rol[]).map(r => (
             <Dugme key={r} boy="buyuk" onClick={() => denemeyeGir(r)}>{ROL_AD[r]}</Dugme>
           ))}
         </div>

@@ -95,9 +95,9 @@ export const HAT_TURU: Record<string, { ad: string; renk: string }> = {
 };
 
 // ── Roller ve yetkiler (eski programla birebir; sunucu da aynı kuralı uygular)
-export type Rol = 'yonetici' | 'mudur' | 'muhendis' | 'operator' | 'sef' | 'personel' | 'izleyici';
+export type Rol = 'yonetici' | 'mudur' | 'muhendis' | 'operator' | 'sef' | 'personel' | 'izleyici' | 'muhtar';
 export const ROL_AD: Record<Rol, string> = {
-  yonetici: 'Yönetici', mudur: 'Müdür', muhendis: 'Mühendis', operator: 'Operatör', sef: 'Saha Şefi', personel: 'Personel', izleyici: 'İzleyici'
+  yonetici: 'Yönetici', mudur: 'Müdür', muhendis: 'Mühendis', operator: 'Operatör', sef: 'Saha Şefi', personel: 'Personel', izleyici: 'İzleyici', muhtar: 'Muhtar'
 };
 const TUM: Rol[] = ['yonetici', 'mudur', 'muhendis', 'operator', 'sef', 'izleyici'];
 const ISLEM: Rol[] = TUM.filter(r => r !== 'izleyici');
@@ -134,6 +134,7 @@ export const ROL_SAYFA: Partial<Record<Rol, Record<string, SayfaYetki>>> = {
   sef: { ambar: 'yok', talep: 'yok', arac: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', ozet: 'yok' },
   muhendis: { ambar: 'yok', talep: 'yok', gunluk: 'yok', ariza: 'gor', arac: 'yok' },
   operator: { aktarim: 'yok', yerlesim: 'yok' },
+  muhtar: { harita: 'yok', ariza: 'yok', envanter: 'yok', bakim: 'yok', ozet: 'yok', ambar: 'yok', arac: 'yok', ayarlar: 'yok', talep: 'yok', gunluk: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok' },
   izleyici: { ambar: 'yok', talep: 'yok', gunluk: 'yok', bakim: 'yok', ariza: 'yok', arac: 'gor', ozet: 'gor', ayarlar: 'yok', aktarim: 'yok', yerlesim: 'yok', kuyruk: 'yok' }
 };
 
@@ -145,6 +146,10 @@ export const PERSONEL_YOK = ['izin', 'rapor', 'gorevli', 'ayrildi'];
 export const MESLEKLER = ['Elektrik teknisyeni', 'Makine teknisyeni', 'Su tesisatçısı', 'Sondaj operatörü', 'Kaynakçı', 'İş makinesi operatörü', 'Şoför', 'Mühendis', 'Tekniker', 'Düz işçi'];
 
 // ── Talep (eski programla aynı)
-export const TALEP_KANAL: Record<string, string> = { telefon: 'Telefon', whatsapp: 'WhatsApp', telegram: 'Telegram', sms: 'SMS', dilekce: 'Dilekçe', sahsen: 'Şahsen', eposta: 'E-posta', cimer: 'CİMER / BİMER', web: 'Web formu' };
+export const TALEP_KANAL: Record<string, string> = { telefon: 'Telefon (çağrı)', whatsapp: 'WhatsApp', telegram: 'Telegram', sms: 'SMS', muhtar: 'Muhtar paneli', web: 'Web formu', qr: 'Tesisteki QR kod', eposta: 'E-posta', dilekce: 'Dilekçe', sahsen: 'Şahsen', cimer: 'CİMER / BİMER' };
+/** Talep tipi: kimin ne istediğini sınıflar (konu daha ayrıntılıdır) */
+export const TALEP_TIP: Record<string, string> = { ariza: 'Arıza bildirimi', istek: 'Hizmet isteği', sikayet: 'Şikâyet', bilgi: 'Bilgi isteği', oneri: 'Öneri' };
+/** Talep sahibine bilgi mesajının gidebileceği kanallar */
+export const MESAJ_KANAL: Record<string, string> = { sms: 'SMS', whatsapp: 'WhatsApp', telegram: 'Telegram' };
 export const TALEP_SIFAT: Record<string, string> = { muhtar: 'Muhtar', vatandas: 'Vatandaş', kurum: 'Kurum', personel: 'Personel' };
 export const TALEP_KONU = ['Susuzluk / su gelmiyor', 'Su kesintisi', 'Su bulanık / kirli', 'Boru patlağı — kaçak', 'Depo taşması', 'Elektrik kesintisi', 'Yeni kuyu / depo isteği', 'Şebeke genişletme isteği', 'Sayaç / abonelik', 'Şikâyet', 'Bilgi isteği', 'Diğer'];

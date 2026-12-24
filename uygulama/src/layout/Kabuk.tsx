@@ -19,10 +19,10 @@ import { Pencere } from '@/ui/katman';
 import { kipOku, yazmaAcik } from '@/lib/kip';
 
 function useGorunurSayfalar(): Sayfa[] {
-  const { sayfa, kip } = useOturum();
+  const { sayfa, kip, kullanici } = useOturum();
   const kurum = useVeri('kurum');
   const modul = kurum.data?.modul || {};
-  return useMemo(() => SAYFALAR.filter(s => sayfa(s.yetki) !== 'yok' && (!s.modul || modul[s.modul] !== false)), [sayfa, modul, kip]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => SAYFALAR.filter(s => sayfa(s.yetki) !== 'yok' && (!s.rol || (!!kullanici && s.rol.includes(kullanici.rol))) && (!s.modul || modul[s.modul] !== false)), [sayfa, modul, kip, kullanici]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function useCevrimici() {
@@ -107,7 +107,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
       { ad: (tema === 'acik' ? '✓ ' : '') + 'Açık tema', ikon: <Sun />, tik: () => setTema('acik') },
       { ad: (tema === 'koyu' ? '✓ ' : '') + 'Koyu tema', ikon: <Moon />, tik: () => setTema('koyu') },
       { ad: (tema === 'sistem' ? '✓ ' : '') + 'Cihaza göre', ikon: <MonitorSmartphone />, tik: () => setTema('sistem') },
-      ...(kip === 'deneme' ? [{ baslik: 'Deneme: başka gözle bak' }, ...(['operator', 'sef', 'mudur', 'muhendis', 'yonetici', 'izleyici'] as const).map(r => ({ ad: (kullanici?.rol === r ? '✓ ' : '') + ROL_AD[r], ikon: <UserCog />, tik: () => denemeyeGir(r) }))] : []),
+      ...(kip === 'deneme' ? [{ baslik: 'Deneme: başka gözle bak' }, ...(['operator', 'sef', 'mudur', 'muhendis', 'yonetici', 'izleyici', 'muhtar'] as const).map(r => ({ ad: (kullanici?.rol === r ? '✓ ' : '') + ROL_AD[r], ikon: <UserCog />, tik: () => denemeyeGir(r) }))] : []),
       'ayrac',
       { ad: 'Eski ekranı aç', ikon: <ExternalLink />, tik: () => { location.href = '/'; } },
       { ad: kip === 'deneme' ? 'Deneme kipinden çık' : 'Çıkış yap', ikon: <LogOut />, tik: () => cikisYap(), tehlike: true }

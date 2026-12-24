@@ -22,6 +22,7 @@ import { modulAcik } from '@/ortak/ayarlar';
 import { useParam } from '@/ortak/param';
 import { useQueryClient } from '@tanstack/react-query';
 import { kipOku } from '@/lib/kip';
+import { arizaMesajTuru, arizaTalepBildir } from '@/data/talepMesaj';
 import { AlertTriangle } from 'lucide-react';
 
 export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => void }) {
@@ -59,7 +60,11 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
       const d = await yaz.mutateAsync(yeni);
       // Liste yeniden gelene kadar ekranda yeni hâli görünsün; hızlı arka arkaya basışta eski kayıt (ör. eski ekip) geri yazılmasın
       if (!kuyruktaMi(d)) qc.setQueryData<Ariza[]>([kipOku(), 'arizalar'], l => l?.map(x => (x.id === yeni.id ? yeni : x)));
-      kb.basari(mesaj, d); setEkipSor(null); setKapanis(false); setBekleme(false); return true;
+      // Talepten açılan işte talep sahibine "işe başlandı" / "iş bitti" mesajı (ayarlarda açıksa)
+      const tur = arizaMesajTuru(f.durum, yeni.durum);
+      const mesajSay = tur && !kuyruktaMi(d) ? await arizaTalepBildir(yeni, tur, kurum.data, kullanici?.ad || '').catch(() => 0) : 0;
+      if (mesajSay) void qc.invalidateQueries({ queryKey: [kipOku(), 'kurum'] });
+      kb.basari(mesajSay ? `${mesaj} Talep sahibine bilgi mesajı hazırlandı.` : mesaj, d); setEkipSor(null); setKapanis(false); setBekleme(false); return true;
     }
     catch (e) { kb.hata(e); return false; }
   };

@@ -4,7 +4,7 @@ import type { Ariza, Basvuru, CopOge, Deneme, Denetim, Foto, Hat, IsEmri, KurumV
 import { kipOku } from '@/lib/kip';
 import type { DenemeVerisi } from './deneme-verisi';
 import { hareketUygula, type AmbarIslem } from '@/ortak/ambar';
-import { talepKaydi, type TalepFormu } from '@/ortak/talep';
+import { talepKaydi, talepMesajiEkle, type MesajAyar, type TalepFormu } from '@/ortak/talep';
 
 export interface VeriKaynagi {
   tesisler(): Promise<Sonuc<Tesis[]>>;
@@ -33,7 +33,10 @@ export interface VeriKaynagi {
   tesisSil(t: Tesis): Promise<Sonuc<unknown>>;
   /** ekip/personel listesini değiştirir; f hata metni döndürürse hiçbir şey yazılmaz */
   ambarHareket(islemler: AmbarIslem[]): Promise<Sonuc<unknown>>;
-  talepEkle(g: TalepFormu, alan: string): Promise<Sonuc<Talep>>;
+  talepEkle(g: TalepFormu, alan: string, ayar?: MesajAyar): Promise<Sonuc<Talep>>;
+  basvuruEkle(b: S.BasvuruGirdi): Promise<Sonuc<string>>;
+  basvuruDurum(takip: string): Promise<Sonuc<{ takip: string; durum: string; konu: string; koy: string; olusma: string; guncelleme: string | null; sonuc: string | null }[]>>;
+  basvuruGuncelle(id: number, durum: string, sonuc: string, talepNo: string): Promise<Sonuc<unknown>>;
   isEmriKaydet(g: IsEmri): Promise<Sonuc<unknown>>;
   isEmriKapat(g: IsEmri, saat: number | null, detay: string): Promise<Sonuc<unknown>>;
   hatKaydet(tesisDbId: number, hatlar: S.HatGirdi[]): Promise<Sonuc<unknown>>;
@@ -62,12 +65,13 @@ export const canliKaynak: VeriKaynagi = {
   copGeriAl: o => (o.tur === 'foto' ? S.fotoGeriAl(o.dbId) : S.tesisGeriAl(o.dbId)),
   tesisSil: t => (t.dbId ? S.tesisSil(t.dbId) : Promise.resolve({ ok: false, err: 'Kaydı henüz sunucuya yazılmamış tesis silinemez.' } as Sonuc<unknown>)),
   ambarHareket: i => S.ambarHareket(i),
+  basvuruEkle: S.basvuruEkle, basvuruDurum: S.basvuruDurum, basvuruGuncelle: S.basvuruGuncelle,
   fotoYukle: (d, t, a, arizaDbId) => S.fotoYukle(d, t.dbId, t.kod, a, arizaDbId),
-  async talepEkle(g, alan) {
+  async talepEkle(g, alan, ayar) {
     // Numara ancak kayıt kesinleşince sunucudan alınır (hatalı denemede numara yanmasın)
     const n = await S.numaraAl('talep');
     if (!n.ok) return n;
-    const kayit = talepKaydi(g, String(n.data), alan);
+    const kayit = talepMesajiEkle(talepKaydi(g, String(n.data), alan), 'alindi', ayar, false, alan);
     const r = await S.kurumListeDegistir<Talep>('talep', l => [kayit, ...l].slice(0, 1000));
     if (!r.ok) return r;
     void S.denetimEkle('Talep alındı', `${kayit.konu} · ${kayit.koy}`, kayit.no);
@@ -174,12 +178,26 @@ export const denemeKaynak: VeriKaynagi = {
     v.denetim.unshift({ id: Date.now(), olusma: new Date().toISOString(), kim: 'Deneme kullanıcısı', sinif: 'ambar', ne: 'Ambar hareketi', detay: islemler.map(i => `${i.malzeme} × ${i.adet}`).join(', '), kapsam: islemler[0]?.ambar || islemler[0]?.ekip || '', nereden: 'Yeni arayüz' } as never);
     sakla(); return { ok: true, data: null };
   },
-  async talepEkle(g, alan) {
+  async talepEkle(g, alan, ayar) {
     await bekle(350); const v = await veri();
     const y = new Date().getFullYear(); const n = v.kurum.talep.filter(t => String(t.no).includes(`-${y}-`)).length + 1;
-    const kayit = talepKaydi(g, `TLP-${y}-${String(n).padStart(4, '0')}`, alan);
+    const kayit = talepMesajiEkle(talepKaydi(g, `TLP-${y}-${String(n).padStart(4, '0')}`, alan), 'alindi', ayar, true, alan);
     v.kurum.talep = [kayit, ...v.kurum.talep]; sakla();
     return { ok: true, data: kayit };
+  },
+  async basvuruEkle(b) {
+    await bekle(400); const v = await veri();
+    const kod = 'BSV-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+    v.basvurular.unshift({ id: Math.max(0, ...v.basvurular.map(x => x.id)) + 1, takip: kod, ad: b.ad, tel: b.tel, sifat: b.sifat, ilce: b.ilce, koy: b.koy, konu: b.konu, aciklama: b.aciklama, lat: b.lat, lon: b.lon, durum: 'yeni', sonuc: '', olusma: new Date().toISOString() });
+    sakla(); return { ok: true, data: kod };
+  },
+  async basvuruDurum(takip) {
+    await bekle(250); const v = await veri(); const b = v.basvurular.find(x => x.takip === takip.trim().toUpperCase());
+    const t = b?.talepNo ? v.kurum.talep.find(x => x.no === b.talepNo) : undefined;
+    return { ok: true, data: b ? [{ takip: b.takip, durum: t?.durum === 'cozuldu' ? 'cozuldu' : b.durum, konu: b.konu, koy: b.koy, olusma: b.olusma, guncelleme: t?.guncelleme || null, sonuc: t?.sonuc || b.sonuc || null }] : [] };
+  },
+  async basvuruGuncelle(id, durum, sonuc, talepNo) {
+    await bekle(250); const v = await veri(); v.basvurular = v.basvurular.map(b => (b.id === id ? { ...b, durum, sonuc, talepNo } : b)); sakla(); return { ok: true, data: null };
   },
   async isEmriKaydet(g) {
     await bekle(350); const v = await veri(); const i = v.isEmirleri.findIndex(x => x.id === g.id);

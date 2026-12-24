@@ -1,9 +1,11 @@
 // Bilgi mimarisi — menünün tek kaynağı. Her sayfanın bir grubu, simgesi ve sayfa-yetkisi kimliği vardır
 // (yetki kimlikleri eski programın sayfa kimlikleriyle aynıdır; kullanıcı kayıtlarındaki yetkiler değişmez).
-import { LayoutDashboard, Map, Database, ClipboardList, CalendarClock, Package, Truck, Users, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
+import type { Rol } from '@/lib/sabitler';
+import { Megaphone, LayoutDashboard, Map, Database, ClipboardList, CalendarClock, Package, Truck, Users, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
 
-export interface Sayfa { yol: string; ad: string; kisa?: string; ikon: LucideIcon; grup: string; yetki: string; modul?: string; aciklama: string }
+export interface Sayfa { yol: string; ad: string; kisa?: string; ikon: LucideIcon; grup: string; yetki: string; modul?: string; aciklama: string; /** yalnız bu rollerde görünür */ rol?: Rol[] }
 export const SAYFALAR: Sayfa[] = [
+  { yol: '/taleplerim', ad: 'Taleplerim', ikon: Megaphone, grup: 'Muhtarlık', yetki: 'muhtarPanel', rol: ['muhtar'], aciklama: 'Köyünüz için talep açın, durumunu izleyin' },
   { yol: '/', ad: 'Genel bakış', kisa: 'Özet', ikon: LayoutDashboard, grup: 'Çalışma', yetki: 'harita', aciklama: 'Bugün dikkat isteyen işler ve göstergeler' },
   { yol: '/harita', ad: 'Harita', ikon: Map, grup: 'Çalışma', yetki: 'harita', aciklama: 'Bütün tesisler, arızalar ve hatlar haritada' },
   { yol: '/isler', ad: 'İşler', ikon: ClipboardList, grup: 'Çalışma', yetki: 'ariza', modul: 'ariza', aciklama: 'İş panosu, arızalar, iş emirleri ve talepler' },
@@ -17,4 +19,4 @@ export const SAYFALAR: Sayfa[] = [
   { yol: '/yonetim', ad: 'Yönetim', ikon: Settings, grup: 'Çözümleme', yetki: 'ayarlar', aciklama: 'Kullanıcılar, köyler, denetim izi, çöp kutusu, görünüm' }
 ];
 // Telefon alt menüsü: dört ana sayfa + "Daha fazla"
-export const TELEFON_ANA = ['/', '/isler', '/envanter', '/harita'];
+export const TELEFON_ANA = ['/', '/isler', '/envanter', '/harita', '/taleplerim'];

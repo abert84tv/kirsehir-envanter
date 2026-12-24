@@ -27,7 +27,7 @@ import { yazmaAcik } from '@/lib/kip';
 
 const BOLUMLER = [
   { yol: 'kullanicilar', ad: 'Kullanıcılar ve yetkiler', ikon: Users, aciklama: 'Kim programa girebilir, rolü ne', yetki: 'admin' },
-  { yol: 'ayarlar', ad: 'Kurum ayarları', ikon: SlidersHorizontal, aciklama: 'Modüller ve KVKK bilgilendirmesi' },
+  { yol: 'ayarlar', ad: 'Kurum ayarları', ikon: SlidersHorizontal, aciklama: 'Modüller, talep sahibine bilgi mesajları, KVKK' },
   { yol: 'denetim', ad: 'Denetim izi', ikon: History, aciklama: 'Kim neyi ne zaman değiştirdi' },
   { yol: 'cop', ad: 'Çöp kutusu', ikon: Trash2, aciklama: 'Silinenler 30 gün burada bekler' },
   { yol: 'koyler', ad: 'Köyler', ikon: MapPinned, aciklama: 'İlçe ve köy listesi, konumlar' },
@@ -144,7 +144,7 @@ function KullaniciPenceresi({ form, liste, benId, kapat }: { form: KullaniciForm
 }
 const ROL_ACIKLAMA: Record<Rol, string> = {
   yonetici: 'Her şeyi yapar; kullanıcı ekler.', mudur: 'Son onayı verir, kapatır, stok isteklerini onaylar.', muhendis: 'Tesis ekler, ekip ve personel tanımlar, rapor alır.',
-  operator: 'Arıza bildirir, ekip atar, ön onay verir, ambarı yürütür.', sef: 'Ekibinin işlerini sahada yürütür.', personel: 'Sahada iş ve not girer.', izleyici: 'Yalnız görür, değiştiremez.'
+  operator: 'Arıza bildirir, ekip atar, ön onay verir, ambarı yürütür.', sef: 'Ekibinin işlerini sahada yürütür.', personel: 'Sahada iş ve not girer.', izleyici: 'Yalnız görür, değiştiremez.', muhtar: 'Yalnız kendi köyü için talep açar ve durumunu izler.'
 };
 function DenetimIzi() {
   const d = useVeri('denetim');

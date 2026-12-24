@@ -30,8 +30,10 @@ export interface Hat { id: number; tesisDbId: number | null; tur: string; noktal
 export interface Foto { id: number; tesisDbId: number | null; arizaDbId: number | null; adres: string; aciklama: string; yukleyen: string; yuklendi: string; url?: string }
 export interface Denetim { id: number; sinif: string; ne: string; detay: string; kapsam: string; kim: string; rol: string; nereden: string; olusma: string }
 export interface CopOge { tur: 'tesis' | 'foto'; dbId: number; kod: string; tip: string; ilce: string; koy: string; silindi: string; silen: string; kalanGun: number }
-export interface Basvuru { id: number; takip: string; ad: string; sifat: string; ilce: string; koy: string; konu: string; aciklama: string; durum: string; sonuc: string; olusma: string }
-export interface Talep { id: string; no: string; ad: string; koy: string; ilce: string; konu: string; durum: string; kanal: string; aciklama: string; arizaNo?: string; tarih?: string; acilis?: string; guncelleme?: string; tel?: string; sifat?: string; oncelik?: string; sonuc?: string; kvkkOnay?: boolean; alan?: string; noGecici?: boolean }
+export interface Basvuru { id: number; takip: string; ad: string; sifat: string; ilce: string; koy: string; konu: string; aciklama: string; durum: string; sonuc: string; olusma: string; tel?: string; lat?: number | null; lon?: number | null; talepNo?: string; kanal?: string }
+export interface Muhtar { id: string; ad: string; koy: string; ilce: string; tel: string }
+export interface TalepMesaj { tur: 'alindi' | 'basladi' | 'bitti' | 'elle'; kanal: string; tel: string; metin: string; durum: 'deneme' | 'kuyrukta' | 'gonderildi' | 'hata'; zaman: string; kim?: string }
+export interface Talep { tip?: string; mesajIzni?: boolean; mesajKanal?: string; mesajlar?: TalepMesaj[]; takip?: string; nokta?: { lat: number; lon: number } | null; tesisKod?: string; id: string; no: string; ad: string; koy: string; ilce: string; konu: string; durum: string; kanal: string; aciklama: string; arizaNo?: string; tarih?: string; acilis?: string; guncelleme?: string; tel?: string; sifat?: string; oncelik?: string; sonuc?: string; kvkkOnay?: boolean; alan?: string; noGecici?: boolean }
 export interface Ekip { ad: string; tel?: string; sefTel?: string; vardiya?: string; bolgeler?: string[]; uyeIdler?: string[]; sefId?: string; not?: string; yetkinlik?: string[] }
 export interface Personel { id: string; ad: string; meslek?: string; durum?: string; tel?: string; kullanici?: string; not?: string; donus?: string; araclar?: string[]; gunler?: unknown[] }
 export interface Arac { id: string; ad: string; tur?: string; plaka?: string; yil?: string | number; sayac?: string | number; muayene?: string; sigorta?: string; marka?: string; model?: string; durum?: string; ekip?: string; surucu?: string; is?: string }
@@ -45,6 +47,7 @@ export interface KurumVeri {
   ekip: Ekip[]; personel: Personel[]; talep: Talep[]; arac: { list: Arac[]; hareket: unknown[] };
   ambar: { stok: Record<string, Record<string, number>>; zimmet: Record<string, Record<string, number>>; hareket: AmbarHareket[] }; modul: Record<string, boolean>;
   malzeme?: Malzeme[];
+  muhtar?: Muhtar[];
   siparis?: import('@/ortak/ambar').Siparis[];
 }
 export type Sonuc<T> = { ok: true; data: T } | { ok: false; err: string; cevrimdisi?: boolean; salt?: boolean };

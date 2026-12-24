@@ -23,7 +23,9 @@ interface OturumDeger {
 const Bag = createContext<OturumDeger | null>(null);
 export const useOturum = () => { const v = useContext(Bag); if (!v) throw new Error('Oturum yok'); return v; };
 
-const DENEME_KULLANICI = (rol: Rol): Kullanici => ({ dbId: 0, kullaniciAd: 'deneme', ad: 'Deneme Kullanıcısı', rol, unvan: 'Deneme kipi', tel: '', bolge: '', ekip: rol === 'sef' ? 'Merkez Ekibi' : null, ilkGiris: false });
+const DENEME_KULLANICI = (rol: Rol): Kullanici => (rol === 'muhtar'
+  ? { dbId: 0, kullaniciAd: 'deneme-muhtar', ad: 'DENEME Muhtar Ali Kaya', rol, unvan: 'Eşrefli muhtarı', tel: '0532 000 00 01', bolge: 'Eşrefli / Akpınar', ekip: null, ilkGiris: false }
+  : { dbId: 0, kullaniciAd: 'deneme', ad: 'Deneme Kullanıcısı', rol, unvan: 'Deneme kipi', tel: '', bolge: '', ekip: rol === 'sef' ? 'Merkez Ekibi' : null, ilkGiris: false });
 
 export function OturumSaglayici({ children }: { children: ReactNode }) {
   const [durum, setDurum] = useState<Durum>('yukleniyor');

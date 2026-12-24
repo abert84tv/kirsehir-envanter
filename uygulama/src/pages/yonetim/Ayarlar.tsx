@@ -1,12 +1,13 @@
 // Yönetim › Kurum ayarları (modüller, KVKK) ve kişiye özel yetkiler
 import { useState } from 'react';
-import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { MessageSquareText, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { Pencere } from '@/ui/katman';
-import { Alan, Anahtar, Bolumlu, Dugme, Giris, Serit } from '@/ui/temel';
+import { Alan, Anahtar, Bolumlu, Dugme, Giris, Metin, Serit } from '@/ui/temel';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { useOturum } from '@/data/oturum';
 import { kaynak } from '@/data/kaynak';
 import { useKayitBildir } from '@/ortak/kaydet';
+import { mesajAyarOku, mesajMetni, MESAJ_TUR_AD, SABLON_ALANLARI, VARSAYILAN_SABLON, type MesajAyar, type MesajTur } from '@/ortak/talep';
 import { MODULLER, modulAcik, modulDegistir, kvkkMetni, kvkkOku, kvkkYaz, type KvkkAyar } from '@/ortak/ayarlar';
 import { ISTISNA_DISI, ROL_AD, ROL_SAYFA, YETKI, type SayfaYetki } from '@/lib/sabitler';
 import { SAYFALAR } from '@/layout/menu';
@@ -41,6 +42,7 @@ export function KurumAyarlari() {
             </div>))}
         </div>
       </section>
+      <MesajAyarBolumu />
       <section className="kart">
         <div className="kart__ust"><ShieldCheck size={18} aria-hidden /><h2 className="kart__baslik">KVKK bilgilendirmesi</h2></div>
         <div className="kart__govde" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }}>
@@ -91,5 +93,41 @@ export function YetkiPenceresi({ u, kapat }: { u: Kullanici; kapat: () => void }
         </div>
       </div>}
     </Pencere>
+  );
+}
+
+// Talep sahibine giden bilgi mesajları: hangi anda gideceği, metinleri ve imza. Kurum ayarıdır (bütün cihazlarda aynı).
+function MesajAyarBolumu() {
+  const kurum = useVeri('kurum');
+  const { kullanici } = useOturum();
+  const kb = useKayitBildir();
+  const kayitli = mesajAyarOku(kurum.data?.modul as Record<string, unknown> | undefined);
+  const [a, setA] = useState<MesajAyar | null>(null);
+  const g = a || kayitli;
+  const degistirebilir = kullanici?.rol === 'yonetici' || kullanici?.rol === 'mudur';
+  const yaz = useYaz((y: MesajAyar) => kaynak().kurumDegistir<never>('modul', m => ({ ...(m as unknown as Record<string, unknown>), mesaj: y }) as never, { ne: 'Bilgi mesajı ayarı değişti', detay: (['alindi', 'basladi', 'bitti'] as MesajTur[]).map(t => `${MESAJ_TUR_AD[t]}: ${y[t] ? 'açık' : 'kapalı'}`).join(' · '), kapsam: 'Bilgi mesajları' }), ['kurum']);
+  const d = (y: Partial<MesajAyar>) => setA({ ...g, ...y });
+  const ornek = { id: 'x', no: 'TLP-2026-0042', ad: 'Ali Kaya', koy: 'Eşrefli', ilce: 'Akpınar', konu: 'Su kesintisi', durum: 'yeni', kanal: 'telefon', aciklama: '' };
+  const kaydet = async () => { try { await yaz.mutateAsync(g); setA(null); kb.basari('Bilgi mesajı ayarları kaydedildi.'); } catch (e) { kb.hata(e); } };
+  return (
+    <section className="kart">
+      <div className="kart__ust"><MessageSquareText size={18} aria-hidden /><h2 className="kart__baslik">Talep sahibine bilgi mesajları</h2></div>
+      <div className="kart__govde" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-4)' }}>
+        <p style={{ color: 'var(--fg-3)', fontSize: 'var(--fs-sm)', margin: 0 }}>Talep sahibi izin verdiyse ve telefonu kayıtlıysa, seçtiğiniz anlarda SMS, WhatsApp ya da Telegram ile kısa bilgi gider. Her mesaj talebin içinde de görünür.</p>
+        {!degistirebilir && <Serit ton="bilgi">Bu ayarı yalnız müdür ve yönetici değiştirir.</Serit>}
+        {(['alindi', 'basladi', 'bitti'] as MesajTur[]).map(t => (
+          <div key={t} className="mesaj-ayar">
+            <Anahtar acik={g[t]} degis={v => degistirebilir && d({ [t]: v } as Partial<MesajAyar>)} etiket={MESAJ_TUR_AD[t]} aciklama={({ alindi: 'Talep kaydedilince', basladi: 'Bağlı arızada ekip sahaya çıkınca', bitti: 'Bağlı arıza kapanınca' } as Record<MesajTur, string>)[t]} />
+            {g[t] && <>
+              <Metin rows={2} value={g.sablon[t]} disabled={!degistirebilir} aria-label={`${MESAJ_TUR_AD[t]} mesaj metni`} onChange={e => d({ sablon: { ...g.sablon, [t]: e.target.value } })} />
+              <small className="kucuk-not">Örnek: “{mesajMetni(g.sablon[t], ornek, { ekip: 'Akpınar Ekibi' }, g.imza)}”</small>
+            </>}
+          </div>))}
+        <Alan etiket="İmza" ipucu="Her mesajın sonuna eklenir.">{id => <Giris id={id} value={g.imza} disabled={!degistirebilir} onChange={e => d({ imza: e.target.value })} />}</Alan>
+        <p className="kucuk-not">Metinde kullanılabilen alanlar: {SABLON_ALANLARI.join(' ')}</p>
+        <Serit ton="uyari">Mesajların gerçekten gitmesi için kurumun SMS ya da WhatsApp sağlayıcısı (ör. Netgsm, İleti Merkezi, WhatsApp Business) bağlanmalıdır. Bağlanana kadar mesajlar gönderim sırasında bekler; talebin içinde ve Talepler › Giden mesajlar bölümünde görünür.</Serit>
+        {degistirebilir && <div style={{ display: 'flex', gap: 'var(--s-2)' }}><Dugme tur="ana" disabled={!a} yukleniyor={yaz.isPending} onClick={kaydet}>Kaydet</Dugme>{a && <Dugme onClick={() => setA(null)}>Vazgeç</Dugme>}<Dugme tur="sade" disabled={!degistirebilir} onClick={() => d({ sablon: { ...VARSAYILAN_SABLON } })}>Metinleri varsayılana döndür</Dugme></div>}
+      </div>
+    </section>
   );
 }

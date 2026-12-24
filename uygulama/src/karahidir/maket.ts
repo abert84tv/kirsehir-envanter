@@ -132,6 +132,13 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   const disari = (bas: THREE.Vector3, yon: THREE.Vector3, ax: number, az: number, pay: number) => {
     let s = 0; while (Math.abs(bas.x + yon.x * s - T.x) < ax + pay && Math.abs(bas.z + yon.z * s - T.z) < az + pay && s < 20) s += .05; return s;
   };
+  const turkuaz = mat('#45c3dd', { roughness: .8 }), bitum = mat('#1c1e21', { roughness: .92 }), kapiMat = mat('#34466f', { metalness: .5, roughness: .5 });
+  const yazi = (metin: string) => new THREE.MeshStandardMaterial({ transparent: true, roughness: .8, map: tuval(512, 128, g => { g.fillStyle = '#2846a6'; g.font = 'bold 76px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(metin, 256, 66); }) });
+  const yaziSu = yazi('SU DEPOSU'), yaziVana = yazi('VANA ODASI');
+  const bant = (u: THREE.Object3D, x: number, z: number, w: number, h: number, d: number) => {
+    ekle(kutu(w, Math.min(1.2, h), d, bitum), x, Math.min(1.2, h) / 2, z, u);
+    if (h > 1.2) ekle(kutu(w, h - 1.2, d, turkuaz), x, 1.2 + (h - 1.2) / 2, z, u);
+  };
   const vanaKonum = {} as Record<VanaId, { p: THREE.Vector3; s: number }>;
 
   // ── Biriktirme deposu: toprağa gömülü; üst döşemede içi görünsün diye saydam kapak, içinde dalgıç pompa ──
@@ -147,7 +154,8 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   ekle(silindir(.08, .08, .9, M.metal, 8), 4.2, BH + .7, -1, ist); ekle(silindir(.28, .2, .22, M.metal, 14), 4.2, BH + 1.2, -1, ist);
   const tankSu = ekle(ag(new THREE.BoxGeometry(7.55, 1, 5.15), M.su, false), 0, 1, 0, ist);
   const tankYuz = ekle(ag(new THREE.PlaneGeometry(7.55, 5.15, 16, 12), mat('#86cdfa', { roughness: .08, metalness: .3, transparent: true, opacity: .85 }), false), 0, 2, 0, ist); tankYuz.rotation.x = -Math.PI / 2;
-  const pompa = ekle(new THREE.Group(), -.4, 1.45, .8, ist);
+  const PX = 2.7;   // pompa ve manevra odası, deponun bu ucunda
+  const pompa = ekle(new THREE.Group(), PX, 1.45, 0, ist);
   ekle(silindir(.5, .5, 1.1, M.celik), 0, -.55, 0, pompa);                       // motor
   ekle(silindir(.45, .45, 1, M.metal), 0, .6, 0, pompa);                         // kademeler
   for (let i = 0; i < 3; i++) ekle(ag(new THREE.TorusGeometry(.46, .045, 8, 24), M.celik), 0, .3 + i * .3, 0, pompa).rotation.x = Math.PI / 2;
@@ -163,28 +171,39 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   // kaynak, biriktirme deposunun terfi hattına dik yanında, arazide yeri en geniş olan tarafa konur (gösterim)
   const bosluk = (p: THREE.Vector3) => Math.min(EN / 2 - Math.abs(p.x), zOn - p.z, p.z - zArka);
   const kd = [v3(-tYon.z, 0, tYon.x), v3(tYon.z, 0, -tYon.x)].map(y => y.add(tYon.clone().multiplyScalar(-.25)).normalize()).sort((a, b) => bosluk(T.clone().addScaledVector(b, 11)) - bosluk(T.clone().addScaledVector(a, 11)))[0], kp = v3(-kd.z, 0, kd.x);
-  const R0 = ust(ist, -.4, 2.1, .8), R1 = ust(ist, -.4, BH + 1.6, .8), dS = disari(R1, tYon, 5.3 * BS, 4.1 * BS, .35);
+  const R0 = ust(ist, PX, 2.1, 0), R1 = ust(ist, PX, BH + 1.45, 0), dS = disari(R1, tYon, 5.3 * BS, 4.1 * BS, .35);
   const R2 = R1.clone().add(tYon.clone().multiplyScalar(dS)), G0 = v3(R2.x, zemin(R2.x, R2.z) + .16, R2.z);
   boruCiz([R0, R1, R2, G0], .1, M.boru);
-  govde(R1.clone().lerp(R2, .32), tYon, .16, .34, mat('#7d2e2e', { metalness: .5, roughness: .45 }));   // çekvalf
-  const pv = R1.clone().lerp(R2, .66); govde(pv, tYon, .15, .3, M.celik);
+  govde(R1.clone().addScaledVector(tYon, .3), tYon, .16, .34, mat('#7d2e2e', { metalness: .5, roughness: .45 }));   // çekvalf
+  const pv = R1.clone().addScaledVector(tYon, .68); govde(pv, tYon, .15, .3, M.celik);
   vanaKonum.pompaCikis = { p: pv.clone().add(v3(0, .32, 0)), s: .5 };
-  // elektrik: dalgıç pompa kablosu pano kabinine
-  const PK = taban([T.x + 5.6 * BS + .7, T.z - 1.2]);
-  const pano = ekle(new THREE.Group(), PK.x, PK.y, PK.z);
-  ekle(kutu(1.2, .16, .9, M.betonKoyu), 0, .08, 0, pano);
-  ekle(kutu(.95, 1.45, .5, mat('#c9ccd1', { metalness: .5, roughness: .45 })), 0, .88, 0, pano); ekle(kutu(1.05, .06, .6, M.celik), 0, 1.63, 0, pano);
+  // manevra (vana) odası: biriktirme deposunun üstünde, toprak üstü prefabrik; içinde pompa çıkış borusu, çekvalf, vana ve elektrik panosu.
+  // Tavanı içi görünsün diye saydam; zemin döşemesindeki cam kapaktan pompa da görünür.
+  const oda = ekle(new THREE.Group(), PX, BH + .25, 0, ist), OW = 3, OH = 2.5;
+  bant(oda, 0, -OW / 2 + .075, OW, OH, .15);                                   // arka
+  bant(oda, -OW / 2 + .075, 0, .15, OH, OW - .3); bant(oda, OW / 2 - .075, 0, .15, OH, OW - .3);
+  bant(oda, -1.375, OW / 2 - .075, .25, OH, .15); bant(oda, .55, OW / 2 - .075, 1.9, OH, .15);   // ön: kapının iki yanı
+  ekle(kutu(.75, .45, .15, turkuaz), -.875, 2.275, OW / 2 - .075, oda);
+  ekle(ag(new THREE.PlaneGeometry(1.7, .43), yaziVana, false), .55, 1.85, OW / 2 + .01, oda);
+  const odaKapi = ekle(new THREE.Group(), -.5, 0, OW / 2, oda); odaKapi.rotation.y = 1.9; ekle(kutu(.75, 2, .05, kapiMat), -.375, 1.02, 0, odaKapi);
+  ekle(ag(new THREE.BoxGeometry(OW, .05, OW), M.cam, false), 0, OH + .02, 0, oda);
+  ekle(kutu(.3, 1.25, .9, mat('#c9ccd1', { metalness: .5, roughness: .45 })), 1.2, .95, -.85, oda);   // elektrik panosu
   const led = mat('#666', { emissive: '#18c964', emissiveIntensity: 1 });
-  ekle(ag(new THREE.SphereGeometry(.07, 12, 12), led, false), .3, 1.3, .27, pano);
-  ekle(silindir(.03, .03, 1.2, M.celik, 6), -.35, 2.25, 0, pano); ekle(ag(new THREE.TorusGeometry(.18, .03, 8, 20, Math.PI), M.metal), -.35, 2.85, 0, pano);
-  ekle(silindir(.07, .1, 3.4, M.ahsap), .8, 1.7, -.25, pano);
-  sahne.add(cizgi([ust(ist, .1, 1.2, .9), ust(ist, .1, BH + .2, .9), ust(ist, 4.6, BH + .4, -1.9), PK.clone().add(v3(-.3, .2, .3))], .04, M.siyah, 30));
+  ekle(ag(new THREE.SphereGeometry(.09, 12, 12), led, false), 1.03, 1.3, -.6, oda);
+  ekle(silindir(.04, .04, 1.1, M.celik, 6), -1.15, OH + .55, -1.15, oda); ekle(ag(new THREE.TorusGeometry(.2, .035, 8, 20, Math.PI), M.metal), -1.15, OH + 1.1, -1.15, oda);   // GSM anteni
+  ist.updateMatrixWorld(true);
+  sahne.add(cizgi([ust(ist, PX + .3, 1.9, .3), ust(ist, PX + .3, BH + .3, .3), ust(ist, PX + 1.3, BH + .6, -.6)], .035, M.siyah, 20));   // pompa kablosu panoya
+  // enerji hattı: son direkten odanın duvarına
+  const PK = taban([T.x + (PX + 4) * BS, T.z - 1.2]);
+  ekle(silindir(.07, .1, 3.4, M.ahsap), PK.x, PK.y + 1.7, PK.z);
+  const odaUc = ust(ist, PX + 1.5, BH + 2.4, -.9), dUc = PK.clone().add(v3(0, 3.35, 0));
+  sahne.add(cizgi([dUc, dUc.clone().lerp(odaUc, .5).add(v3(0, -.2, 0)), odaUc], .025, M.siyah, 12));
   const lamba = new THREE.PointLight('#ffd9a0', 0, 14, 1.6); ekle(lamba, PK.x, PK.y + 3, PK.z + 1);
   const tel = mat('#3a4049', { emissive: '#ffb020', emissiveIntensity: 0 });
   const direkler = [1, 2, 3].map(i => taban([Math.min(EN / 2 - 2, Math.max(-EN / 2 + 2, PK.x - kd.x * i * 3.6 + tYon.x * i)), Math.min(zOn - 2, Math.max(zArka + 2, PK.z - kd.z * i * 3.6 + tYon.z * i))]));   // kaynağın ters yönünde
   direkler.forEach((p, i) => {
     ekle(silindir(.07, .12, 3.6, M.ahsap), p.x, p.y + 1.8, p.z); ekle(kutu(.9, .08, .08, M.ahsap), p.x, p.y + 3.45, p.z);
-    const a = v3(p.x, p.y + 3.5, p.z), b = i ? v3(direkler[i - 1].x, direkler[i - 1].y + 3.5, direkler[i - 1].z) : PK.clone().add(v3(.8, 3.35, -.25));
+    const a = v3(p.x, p.y + 3.5, p.z), b = i ? v3(direkler[i - 1].x, direkler[i - 1].y + 3.5, direkler[i - 1].z) : PK.clone().add(v3(0, 3.35, 0));
     sahne.add(cizgi([a, a.clone().lerp(b, .5).add(v3(0, -.3, 0)), b], .025, tel, 12));
   });
 
@@ -239,13 +258,6 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   // ── Depolar: toprak üstü prefabrik betonarme; her depo 2 adet 25 m³ gözden ve vana (manevra) odasından oluşur ──
   // Boru depo içinden geçmez: giriş vana odasından vanayla depoya girer, çıkışlar depodan vana odasına ve vanalarla diğer hatlara gider.
   const DS = .45;
-  const turkuaz = mat('#45c3dd', { roughness: .8 }), bitum = mat('#1c1e21', { roughness: .92 }), kapiMat = mat('#34466f', { metalness: .5, roughness: .5 });
-  const yazi = (metin: string) => new THREE.MeshStandardMaterial({ transparent: true, roughness: .8, map: tuval(512, 128, g => { g.fillStyle = '#2846a6'; g.font = 'bold 76px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(metin, 256, 66); }) });
-  const yaziSu = yazi('SU DEPOSU'), yaziVana = yazi('VANA ODASI');
-  const bant = (u: THREE.Object3D, x: number, z: number, w: number, h: number, d: number) => {
-    ekle(kutu(w, Math.min(1.2, h), d, bitum), x, Math.min(1.2, h) / 2, z, u);
-    if (h > 1.2) ekle(kutu(w, h - 1.2, d, turkuaz), x, 1.2 + (h - 1.2) / 2, z, u);
-  };
   type DepoBag = { yeri: THREE.Vector3; gosterge: THREE.Mesh[]; giris: THREE.Vector3[]; cikis: THREE.Vector3[][]; tahliye: { agiz: THREE.Vector3; yon: THREE.Vector3 } };
   const depoYap = (ad: DepoAdi, yeri: THREE.Vector3, cikisZ: number[]): DepoBag => {
     const g = ekle(new THREE.Group(), yeri.x, yeri.y, yeri.z); g.scale.setScalar(DS);
@@ -427,7 +439,7 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
   const orta = v3((T.x + koyT.x) / 2, 0, (P.d2[1] + P.toplama[1]) / 2);
   const bakisYeri = (b: Bakis) => {
     const oran = en / boy, u = Math.max(1, 1.3 / oran);
-    const h = b === 'genel' ? orta.clone() : b === 'kaynak' ? K0.clone().addScaledVector(kd, 2) : b === 'pompa' ? ust(ist, -.4, 1.8, .8) : b === 'koy' ? koyT.clone().add(v3(0, .8, 0)) : depolar[b].yeri.clone().add(v3(0, .9, 0));
+    const h = b === 'genel' ? orta.clone() : b === 'kaynak' ? K0.clone().addScaledVector(kd, 2) : b === 'pompa' ? ust(ist, PX, 1.8, 0) : b === 'koy' ? koyT.clone().add(v3(0, .8, 0)) : depolar[b].yeri.clone().add(v3(0, .9, 0));
     // genel bakış: biriktirme deposundan köye her şey ekran enine sığacak uzaklık
     const yari = Math.max(...[T, K0, koyT, depolar.d1.yeri, depolar.d2.yeri, depolar.d3.yeri].map(p => Math.abs(p.x - h.x))) + 5;
     const uzak = Math.max(45, yari / (Math.tan((kamera.fov * Math.PI) / 360) * oran));
@@ -461,7 +473,7 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
     led.emissive.set(!d.elektrik || d.pompaAriza ? '#ff3b30' : d.pompa ? '#18c964' : '#2f81f7');
     tel.emissiveIntensity = d.elektrik && d.pompa ? .55 + (hareket ? .25 * Math.sin(simdi / 140) : 0) : 0; tel.color.set(d.elektrik ? '#3a4049' : '#b42318');
     const suUst = .4 + th;
-    kabarcik.forEach((b, i) => { b.visible = d!.pompa; const f = (simdi / 900 + i / kabarcik.length) % 1; b.position.set(-.4 + Math.sin(i * 2.4 + simdi / 200) * .7, .5 + f * Math.max(.3, suUst - .6), .8 + Math.cos(i) * .6); });
+    kabarcik.forEach((b, i) => { b.visible = d!.pompa; const f = (simdi / 900 + i / kabarcik.length) % 1; b.position.set(PX + Math.sin(i * 2.4 + simdi / 200) * .7, .5 + f * Math.max(.3, suUst - .6), Math.cos(i) * .6); });
     patlakFiskiye(d.patlak, d.pompa, simdi); kacakFiskiye(d.kacak, d.koy1 > 0, simdi);
     for (const x of vanalar) {
       const acik = d.vana?.[x.v.id] ?? !x.v.id.endsWith('Tahliye'), renk = acik ? '#18c964' : '#e5484d';

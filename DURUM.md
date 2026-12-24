@@ -1,6 +1,10 @@
 # Kırşehir Su ve Elektrik Tesisleri Envanteri — Durum Raporu
 4 Eylül 2026 · programın bütünü gözden geçirildi
 
+## Sürüm 231 (24 Aralık 2026)
+- Karahıdır 3B maketi sahaya uygun hale getirildi: cazibeli kaynak binasız (topraktan kaynayan gözler, dere, kaptaj havuzu); biriktirme deposu gömülü, üstünde vana (manevra) odası (pompa çıkış borusu, çekvalf, vana, elektrik panosu); depolar toprak üstü prefabrik 2 x 25 m³ göz + vana odası, boru depo içinden geçmez, tahliye suyu dışarı atılır. Benzetime pompa çıkış vanası ve DEP-0002'nin DEP-0001/DEP-0003 çıkış vanaları eklendi (toplam 11 vana). 3B bakışlara "Kaynak" eklendi.
+- Ekipler bölümü kendi modül anahtarı ve sayfa yetkisiyle (başka görev, 4b730d8) bu sürümle birlikte canlıya gider.
+
 ## Sürüm 230 (24 Aralık 2026)
 - Karahıdır sahası benzetimine 8 vana: DEP-0002 giriş ve dip tahliye; DEP-0001 ve DEP-0003 giriş, köy çıkışı ve dip tahliye. Yan paneldeki düğmelerle ve 3B makette vana çarkına dokunarak açılıp kapanır. Benzetimdir, gerçek vanaya komut gitmez.
 

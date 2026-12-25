@@ -15,18 +15,23 @@ const KEY = 'ks2-foto-kuyruk';
 let liste: Kayit[] | null = null;
 let ozet: BekleyenFoto[] = [];
 let ozetSahibi = '';
+/** Depo okunamadıysa üstüne yazılmaz (cihazda bekleyen eski fotoğraflar silinmesin) */
+let okunamadi = false;
 const dinleyiciler = new Set<() => void>();
 const ozetle = () => { const k = kuyrukSahibi(); ozetSahibi = k; ozet = (liste || []).filter(x => x.kim === k).map(({ blob: _b, ...m }) => m); };
 async function yukle(): Promise<Kayit[]> {
   if (liste) return liste;
-  try { liste = ((await get(KEY)) as Kayit[] | undefined) || []; } catch { liste = []; }
+  try { liste = ((await get(KEY)) as Kayit[] | undefined) || []; } catch { liste = []; okunamadi = true; }
   ozetle(); dinleyiciler.forEach(f => f());
   return liste;
 }
-async function yaz(l: Kayit[]) {
+/** Cihaza yazılabildiyse true; yazılamazsa liste yalnız bellekte kalır */
+async function yaz(l: Kayit[]): Promise<boolean> {
   liste = l; ozetle();
-  try { await set(KEY, l); } catch { /* depolama dolu: bellekte kalır */ }
+  let yazildi = !okunamadi;
+  if (yazildi) try { await set(KEY, l); } catch { yazildi = false; }
   dinleyiciler.forEach(f => f());
+  return yazildi;
 }
 /** Oturum sahibi değişince ya da sayfa açılınca çağrılır */
 export const fotoKuyrukYenile = () => { if (liste) { ozetle(); dinleyiciler.forEach(f => f()); } else void yukle(); };
@@ -34,13 +39,14 @@ export const fotoKuyrukOku = (): BekleyenFoto[] => { if (!liste) void yukle(); e
 export const fotoKuyrukDinle = (f: () => void) => { dinleyiciler.add(f); return () => { dinleyiciler.delete(f); }; };
 
 const rastgele = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-export async function fotoKuyrugaEkle(blob: Blob, t: { dbId: number | null; kod: string }, aciklama: string, ariza?: { dbId: number | null; id: string } | null): Promise<BekleyenFoto> {
+export async function fotoKuyrugaEkle(blob: Blob, t: { dbId: number | null; kod: string }, aciklama: string, ariza?: { dbId: number | null; id: string } | null): Promise<BekleyenFoto & { /** cihaza kaydedildi mi (yoksa program kapanınca kaybolur) */ kalici: boolean }> {
   const l = await yukle();
   const k: Kayit = { id: 'f' + rastgele(), kim: kuyrukSahibi(), zaman: new Date().toISOString(), durum: 'bekliyor', tesisDbId: t.dbId, kod: t.kod, aciklama,
     arizaDbId: ariza?.dbId ?? null, arizaYerel: ariza && !ariza.dbId ? ariza.id : null, blob };
-  await yaz([...l, k]);
-  const { blob: _b, ...m } = k; return m;
+  const kalici = await yaz([...l, k]);
+  const { blob: _b, ...m } = k; return { ...m, kalici };
 }
+export const FOTO_BELLEKTE = 'Fotoğraf cihaza kaydedilemedi (hafıza dolu olabilir). Programı kapatmayın; internet gelince gönderilir. Kapatırsanız kaybolur.';
 export const fotoKuyruktanSil = async (id: string) => yaz((await yukle()).filter(k => k.id !== id));
 export const fotoYenidenDene = async (id: string) => yaz((await yukle()).map(k => (k.id === id ? { ...k, durum: 'bekliyor', hata: undefined } : k)));
 /** Bu arızaya ait (gönderilmeyi bekleyen) fotoğraflar */

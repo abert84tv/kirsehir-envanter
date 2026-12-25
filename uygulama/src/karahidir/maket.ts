@@ -2,6 +2,7 @@
 // prefabrik depolar (2 × 25 m³ göz + vana odası), isale hatları ve köy. Tesislerin yeri ve hatların güzergâhı ölçeklidir; yapılar görünsün diye büyütülmüştür.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { paylasilanDokuyuBirak, yorungeKapat } from '@/ortak/yorunge';
 import { aradeger, cografyaya, gunIsigi, type Cerceve } from './yerel';
 import type { Canli } from './canli';
 import { VANALAR, type VanaId } from './model';
@@ -530,7 +531,8 @@ export function kurSahne(kap: HTMLElement, veri: SahneVerisi): Sahne {
       a.needsUpdate = true; araziMat.map?.dispose(); araziMat.map = t; araziMat.needsUpdate = true; kirli = true;
     },
     kapat: () => {
-      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); kontrol.dispose();
+      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); yorungeKapat(kontrol);
+      paylasilanDokuyuBirak(cizici, sahne);
       cizici.domElement.removeEventListener('pointerdown', basildi); cizici.domElement.removeEventListener('pointerup', birakildi); cizici.domElement.removeEventListener('pointermove', gezdi);
       sahne.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of ([] as THREE.Material[]).concat((m.material as THREE.Material) || [])) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } });
       cizici.dispose(); cizici.forceContextLoss(); cizici.domElement.remove(); katmanEl.remove();

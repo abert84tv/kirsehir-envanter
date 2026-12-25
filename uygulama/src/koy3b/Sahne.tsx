@@ -20,8 +20,18 @@ async function uyduResmi(c: Cerceve) {
   return { tuval, uv };
 }
 
-// Parça seçeneği değişince sahne yeniden kurulur; arazi ve uydu görüntüsü aynı çerçeve için yeniden indirilmez
+// Parça seçeneği değişince sahne yeniden kurulur; arazi ve uydu görüntüsü aynı çerçeve için yeniden indirilmez.
+// Uydu görüntüsü büyük olduğu için yalnız son bakılan birkaç köyünki tutulur; alınamayan veri önbellekte kalmaz.
+const UYDU_SINIR = 3;
 const kotOnbellek = new Map<string, Promise<number[] | null>>(), uyduOnbellek = new Map<string, ReturnType<typeof uyduResmi>>();
+function uyduGetir(ck: string, c: Cerceve) {
+  let r = uyduOnbellek.get(ck);
+  if (r) uyduOnbellek.delete(ck); // en son bakılan sona alınır
+  else { r = uyduResmi(c); r.catch(() => uyduOnbellek.delete(ck)); }
+  uyduOnbellek.set(ck, r);
+  for (const eski of [...uyduOnbellek.keys()].slice(0, -UYDU_SINIR)) uyduOnbellek.delete(eski);
+  return r;
+}
 
 export default function Koy3BSahne({ ag, koyKonum, durum, bakislar, secili, sec }: { ag: KoyAgi; koyKonum: LL; durum: MaketDurum; bakislar: [string, string][]; secili?: string | null; sec?: (kod: string) => void }) {
   const secRef = useRef(sec); secRef.current = sec;
@@ -42,12 +52,11 @@ export default function Koy3BSahne({ ag, koyKonum, durum, bakislar, secili, sec 
       const s0 = seciliRef.current; if (s0 && ag.dugumler.some(d => d.kod === s0)) { sahne.current.odakla(s0); sahne.current.isaretle(s0); setBakis(s0); } else setBakis('genel');
       setKurulu(x => x + 1);
       const ck = JSON.stringify([cer.lat0, cer.lon0, cer.en, cer.derinlik]);
-      if (!uyduOnbellek.has(ck)) uyduOnbellek.set(ck, uyduResmi(cer));
-      uyduOnbellek.get(ck)!.then(r => { if (gecerli) { sahne.current?.doku(r.tuval, r.uv); setNot(`${kot ? '' : 'Arazi kotu alınamadı, taslak arazi. '}Uydu görüntüsü © Esri. Yerler ve hatlar ölçekli; yapılar ve yükseklik farkı büyütülmüştür.`); } })
+      uyduGetir(ck, cer).then(r => { if (gecerli) { sahne.current?.doku(r.tuval, r.uv); setNot(`${kot ? '' : 'Arazi kotu alınamadı, taslak arazi. '}Uydu görüntüsü © Esri. Yerler ve hatlar ölçekli; yapılar ve yükseklik farkı büyütülmüştür.`); } })
         .catch(() => { if (gecerli) setNot('Uydu görüntüsü alınamadı; arazi düz renkle gösteriliyor.'); });
     };
     const ck = JSON.stringify([cer.lat0, cer.lon0, cer.en, cer.derinlik]);
-    if (!kotOnbellek.has(ck)) kotOnbellek.set(ck, rakimGetir(izgara(cer, NX, NZ).map(p => ({ d: 0, lat: p.lat, lon: p.lon, h: null }))).then(o => (o.every(x => x.h != null) ? o.map(x => x.h!) : null)).catch(() => null));
+    if (!kotOnbellek.has(ck)) kotOnbellek.set(ck, rakimGetir(izgara(cer, NX, NZ).map(p => ({ d: 0, lat: p.lat, lon: p.lon, h: null }))).then(o => (o.every(x => x.h != null) ? o.map(x => x.h!) : null)).catch(() => { kotOnbellek.delete(ck); return null; }));
     kotOnbellek.get(ck)!.then(kur);
     return () => { gecerli = false; sahne.current?.kapat(); sahne.current = null; };
   }, [anahtar]); // eslint-disable-line react-hooks/exhaustive-deps

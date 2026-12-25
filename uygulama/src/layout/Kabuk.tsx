@@ -9,6 +9,7 @@ import { useOturum } from '@/data/oturum';
 import { useFotoKuyruk, useKuyruk, useVeri } from '@/data/sorgular';
 import { kuyrukGonder, kuyrukOku } from '@/data/kuyruk';
 import { fotoBekleyenVar, fotoKuyrukGonder } from '@/data/fotoKuyruk';
+import { modulEtkin } from '@/ortak/ayarlar';
 import { kaynak } from '@/data/kaynak';
 import { KAPALI_DURUM, ROL_AD } from '@/lib/sabitler';
 import { AcilirMenu, useBildir } from '@/ui/katman';
@@ -23,7 +24,7 @@ function useGorunurSayfalar(): Sayfa[] {
   const { sayfa, kip, kullanici } = useOturum();
   const kurum = useVeri('kurum');
   const modul = kurum.data?.modul || {};
-  return useMemo(() => SAYFALAR.filter(s => sayfa(s.yetki) !== 'yok' && (!s.rol || (!!kullanici && s.rol.includes(kullanici.rol))) && (!s.modul || modul[s.modul] !== false)), [sayfa, modul, kip, kullanici]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => SAYFALAR.filter(s => sayfa(s.yetki) !== 'yok' && (!s.rol || (!!kullanici && s.rol.includes(kullanici.rol))) && (!s.modul || modulEtkin(modul, s.modul))), [sayfa, modul, kip, kullanici]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function useCevrimici() {
@@ -91,7 +92,7 @@ export function Kabuk({ children }: { children: ReactNode }) {
   const kapaliSayfa = useMemo(() => {
     const s = SAYFALAR.find(x => x.yol !== '/' && (yer.pathname === x.yol || yer.pathname.startsWith(x.yol + '/')));
     if (!s || sayfalar.includes(s)) return null;
-    const modulKapali = !!s.modul && (kurumM.data?.modul || {})[s.modul] === false;
+    const modulKapali = !!s.modul && !modulEtkin(kurumM.data?.modul, s.modul);
     return { ad: s.ad, neden: modulKapali ? 'Bu bölüm Yönetim → Ayarlar → Modüller’den kapatılmış. Yönetici ya da müdür yeniden açabilir.' : sayfaYetki(s.yetki) === 'yok' ? 'Rolünüzün ya da kişiye özel yetkinizin bu sayfaya izni yok. Yönetici, Yönetim → Kullanıcılar → Yetkiler’den açabilir.' : 'Bu sayfa rolünüz için tanımlı değil.' };
   }, [yer.pathname, sayfalar, kurumM.data, sayfaYetki]);
   const arizalar = useVeri('arizalar', { enabled: sayfalar.some(s => s.yol === '/isler') });

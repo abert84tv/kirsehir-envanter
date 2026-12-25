@@ -13,7 +13,7 @@ const IMZA: Record<string, string> = {
   foto_yukleme_iptal: 'p_token,p_adres', giris: 'p_ad,p_sifre,p_cihaz', hat_listesi: 'p_token', hesap_durum: 'p_token,p_id,p_aktif', is_emri_listesi: 'p_token',
   kullanici_ekle: 'p_token,p_ad,p_kullanici_ad,p_rol,p_sifre,p_unvan,p_tel,p_bolge', kullanici_guncelle: 'p_token,p_id,p_ad,p_kullanici_ad,p_rol,p_unvan,p_tel,p_bolge',
   kullanici_listesi: 'p_token', not_ekle: 'p_token,p_tesis_id,p_metin', not_listesi: 'p_token', numara_al: 'p_token,p_tur', oturum_ac: 'p_token',
-  sifre_degistir: 'p_token,p_yeni', sifre_sifirla: 'p_token,p_id,p_sifre', telemetri_alarm_listesi: 'p_token,p_gun', telemetri_cihaz_listesi: 'p_token',
+  sifre_degistir: 'p_token,p_yeni', sifre_sifirla: 'p_token,p_id,p_sifre', telemetri_alarm_listesi: 'p_token,p_gun', telemetri_cihaz_listesi: 'p_token', telemetri_gecmis: 'p_token,p_cihaz_id,p_kanal,p_saat',
   tesis_geri_al: 'p_token,p_id', tesis_kaydet: 'p_token,p_id,p_kod,p_tur,p_durum,p_ilce,p_koy,p_lat,p_lon,p_yapim_yili,p_barkod,p_direk_barkod,p_veri,p_surum',
   tesis_listesi: 'p_token', tesis_sil: 'p_token,p_id',
   ariza_ek_kaydet: 'p_token,p_ariza_id,p_sla_gun,p_sla_iptal,p_sla_not,p_bekleme_bas,p_bekleme_dk,p_bekleme_neden,p_ana_id,p_planli',

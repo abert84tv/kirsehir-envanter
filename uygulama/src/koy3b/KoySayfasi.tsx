@@ -17,8 +17,8 @@ import type { Tesis } from '@/lib/tipler';
 import { YERLESIM } from '@kok/koyler.js';
 import { ZamanGrafik } from '@/izleme/grafik';
 import { useBaglantiYaz } from '@/pages/envanter/BaglantiBolumu';
-import { AG_TURLERI, BAG_TUR, DEPO_TIP, grupAgi, grupKodlari, haritaBaglari, ODA_TIP, type DepoTip, type Dugum, type KoyAgi, type LL, type MaketSecim, type OdaTip } from './ag';
-import { adim, baslat, kenarAnahtari, OLAY_YOK, uyarilar, vanaAcik, VANA_AD, yuzde, type Akis, type Durum, type Olaylar, type VanaYeri } from './model';
+import { AG_TURLERI, BAG_TUR, DEPO_TIP, grupAgi, grupKodlari, haritaBaglari, ODA_TIP, taslakUygula, type DepoTip, type Dugum, type KoyAgi, type LL, type OdaTip, type Taslak } from './ag';
+import { adim, baslat, kenarAnahtari, OLAY_YOK, pompali, uyarilar, vanaAcik, VANA_AD, yuzde, type Akis, type Durum, type Olaylar, type VanaYeri } from './model';
 import type { MaketDurum } from './maket';
 
 const Sahne = lazy(() => import('./Sahne'));
@@ -53,8 +53,9 @@ function kaydet(ag: KoyAgi, d: Durum, x: Akis, l: Kayit[]) {
 function useBenzetim(ag: KoyAgi) {
   const kur = () => { const g: Kayit[] = [], d = baslat(ag, Date.now() - 72 * 3_600_000); let x: Akis = adim(ag, d, OLAY_YOK); kaydet(ag, d, x, g); while (d.t < Date.now()) { x = adim(ag, d, OLAY_YOK); kaydet(ag, d, x, g); } return { d, x, g }; };
   const ref = useRef<{ d: Durum; x: Akis; g: Kayit[]; ag: KoyAgi } | null>(null);
-  const yapi = JSON.stringify([ag.dugumler.map(n => [n.kod, n.hacimM3, n.debiLs]), ag.kenarlar.map(k => kenarAnahtari(k))]);
-  if (!ref.current || JSON.stringify([ref.current.ag.dugumler.map(n => [n.kod, n.hacimM3, n.debiLs]), ref.current.ag.kenarlar.map(k => kenarAnahtari(k))]) !== yapi) ref.current = { ...kur(), ag };
+  const imza = (a: KoyAgi) => JSON.stringify([a.dugumler.map(n => [n.kod, n.hacimM3, n.debiLs]), a.kenarlar.map(k => [kenarAnahtari(k), k.tur])]);
+  const yapi = imza(ag);
+  if (!ref.current || imza(ref.current.ag) !== yapi) ref.current = { ...kur(), ag };
   else ref.current.ag = ag;
   const [olay, setOlay] = useState<Olaylar>(OLAY_YOK);
   const [hiz, setHiz] = useState(1);
@@ -75,7 +76,7 @@ function useBenzetim(ag: KoyAgi) {
 function maketDurumu(ag: KoyAgi, d: Durum, x: Akis, durdu: boolean): MaketDurum {
   const noktalar: MaketDurum['noktalar'] = {};
   for (const n of ag.dugumler) {
-    if (n.tur === 'depo') { const y = yuzde(d.hacim[n.kod], n.hacimM3); noktalar[n.kod] = { baslik: n.kod, alt: `%${Math.round(y)} dolu · ${sayi(n.hacimM3)} m³`, yuzde: y, ton: y < 15 ? 'tehlike' : '' }; }
+    if (n.tur === 'depo') { const y = yuzde(d.hacim[n.kod], n.hacimM3); noktalar[n.kod] = { baslik: n.kod, alt: `%${Math.round(y)} dolu · ${sayi(n.hacimM3)} m³${d.pompa[n.kod] ? ' · pompa basıyor' : ''}`, yuzde: y, calisiyor: d.pompa[n.kod], ton: y < 15 ? 'tehlike' : '' }; }
     else if (n.tur === 'kuyu') { const c = d.pompa[n.kod]; noktalar[n.kod] = { baslik: `${n.kod} kuyu`, alt: c ? `pompa ${sayi(n.debiLs, 1)} L/s basıyor` : 'pompa duruyor', calisiyor: c, ton: c ? 'ok' : '' }; }
     else { const q = ag.kenarlar.filter(k => k.kaynak === n.kod).reduce((a, k) => a + (x.kenar[kenarAnahtari(k)] || 0), 0); noktalar[n.kod] = { baslik: `${n.kod} kaynak`, alt: q > .05 ? `${sayi(q / 3.6, 1)} L/s geliyor` : 'depo dolu, taşıyor', ton: '' }; }
   }
@@ -86,20 +87,6 @@ function maketDurumu(ag: KoyAgi, d: Durum, x: Akis, durdu: boolean): MaketDurum 
 
 function Olcer({ ad, v, alt }: { ad: string; v: number; alt?: string }) {
   return <div className="kh-olcer"><span><b>{ad}</b><span className="sayi">%{Math.round(v)}</span></span><div className="ilerleme"><span style={{ width: `${v}%`, background: v < 15 ? 'var(--danger)' : 'var(--accent)' }} /></div>{alt && <small>{alt}</small>}</div>;
-}
-
-/** Seçili tesisin taslak görünümü (kaydedilmeden önce 3B'de denenir) */
-export interface Taslak { kod: string; yapiTip?: DepoTip; gozSayisi?: number; gozHacim?: number; maket: Partial<MaketSecim> }
-function taslakUygula(t: Tesis, x: Taslak | null): Tesis {
-  if (!x || x.kod !== t.kod) return t;
-  const d: Record<string, unknown> = { ...t.d, maket: { ...((t.d?.maket as object) || {}), ...x.maket } };
-  if (x.yapiTip) d.yapiTip = x.yapiTip;
-  if (x.gozSayisi || x.gozHacim) {
-    // göz değişince toplam hacim de göz sayısı × göz hacmi olur
-    const n = x.gozSayisi ?? (Number(t.d?.gozSayisi) || 0), h = x.gozHacim ?? (Number(t.d?.gozHacim) || (Number(t.d?.hacim) && n ? Number(t.d?.hacim) / n : 25));
-    d.gozSayisi = n || 1; d.gozHacim = h; d.hacim = (n || 1) * h;
-  }
-  return { ...t, d };
 }
 
 function GorunumDuzenle({ n, taslak, setTaslak, yazabilir }: { n: Dugum; taslak: Taslak | null; setTaslak: (x: Taslak | null) => void; yazabilir: boolean }) {
@@ -118,9 +105,12 @@ function GorunumDuzenle({ n, taslak, setTaslak, yazabilir }: { n: Dugum; taslak:
         {secim('Yapı tipi', x.yapiTip ?? n.depoTip, Object.entries(DEPO_TIP) as [DepoTip, string][], v => degis({ yapiTip: v, maket: { oda: v === 'gomulu' ? 'manevra' : 'vana' } }))}
         {secim('Oda', m.oda, Object.entries(ODA_TIP) as [OdaTip, string][], v => degis({ maket: { oda: v } }))}
         <div style={{ display: 'flex', gap: 'var(--s-2)' }}>
-          {secim('Göz sayısı', x.gozSayisi ?? n.gozSayisi, [1, 2, 3, 4, 5, 6].map(k => [k, String(k)] as [number, string]), v => degis({ gozSayisi: v, gozHacim: x.gozHacim ?? Math.round(n.gozHacim) }))}
+          {secim('Göz sayısı', x.gozSayisi ?? n.gozSayisi, [1, 2, 3, 4, 5, 6].map(k => [k, String(k)] as [number, string]), v => degis({ gozSayisi: v }))}
           {secim('Bir göz', x.gozHacim ?? Math.round(n.gozHacim), [10, 25, 50, 75, 100, 150, 200, 250, 500].map(k => [k, `${k} m³`] as [number, string]).concat(([10, 25, 50, 75, 100, 150, 200, 250, 500].includes(Math.round(n.gozHacim)) ? [] : [[Math.round(n.gozHacim), `${Math.round(n.gozHacim)} m³`]])), v => degis({ gozHacim: v, gozSayisi: x.gozSayisi ?? n.gozSayisi }))}
         </div>
+        {x.gozHacim
+          ? <Serit ton="uyari">Kaydedince depo hacmi {sayi((x.gozSayisi ?? n.gozSayisi) * x.gozHacim)} m³ olarak değişir.</Serit>
+          : <small style={{ color: 'var(--fg-3)' }}>Göz sayısını değiştirmek toplam hacmi değiştirmez; "Bir göz" seçimi değiştirir.</small>}
       </>}
       {n.tur === 'kuyu' && <>
         <Anahtar acik={m.kabin} degis={v => yazabilir && degis({ maket: { kabin: v } })} etiket="Pompa kabini (3,0 × 2,0 m)" aciklama="Kapalıysa açık kuyu başı ve pano" />
@@ -142,12 +132,13 @@ function SeciliTesis({ n, ag, d, g, olay, olayDegis, taslak, setTaslak, yazabili
   const elle = olay.pompaElle?.[n.kod];
   const pompa = (e: 'calistir' | 'durdur' | null) => { const p = { ...(olay.pompaElle || {}) }; if (e) p[n.kod] = e; else delete p[n.kod]; olayDegis({ ...olay, pompaElle: p }); };
   const hedef = ag.kenarlar.find(k => k.kaynak === n.kod);
+  const pompaVar = pompali(ag).some(p => p.kod === n.kod);
   const seri = g.map(k => [k.t, k.v[n.kod] ?? 0] as [number, number]);
   return (
     <section className="kart kh-kart" data-testid="koy3b-secili">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><b style={{ flex: 1 }}>{n.kod} · {TUR[n.tur].ad}</b><Dugme boy="kucuk" tur="sade" onClick={kapat}>Kapat</Dugme></div>
       <small style={{ color: 'var(--fg-3)' }}>{n.koy}{n.tur === 'depo' ? ` · ${sayi(n.hacimM3)} m³ (${n.gozSayisi} × ${sayi(n.gozHacim)} m³)` : ` · ${sayi(n.debiLs, 1)} L/s`}{hedef ? ` · suyu ${hedef.hedef} deposuna ${BAG_TUR[hedef.tur].ad.split(' ')[0].toLocaleLowerCase('tr')}` : ''}</small>
-      {n.tur === 'kuyu' && <div style={{ display: 'grid', gap: 6 }}>
+      {(n.tur === 'kuyu' || pompaVar) && <div style={{ display: 'grid', gap: 6 }}>
         <b style={{ color: d.pompa[n.kod] ? 'var(--ok)' : 'var(--fg)' }}>{d.pompa[n.kod] ? `Pompa çalışıyor · ${sayi(n.debiLs, 1)} L/s basıyor` : 'Pompa duruyor'}{elle ? ' (elle)' : ' (şamandıraya göre)'}</b>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Dugme boy="kucuk" tur={elle === 'calistir' ? 'ana' : 'varsayilan'} ikon={<Power size={14} />} aria-pressed={elle === 'calistir'} onClick={() => pompa('calistir')}>Pompayı çalıştır</Dugme>
@@ -171,7 +162,7 @@ function Benzetim({ ag, secili, sec, taslak, setTaslak, yazabilir }: { ag: KoyAg
   const koyKonum = useMemo(() => koyMerkezi(ag), [ag]);
   const durum = maketDurumu(ag, d, x, !hiz);
   const uy = uyarilar(ag, d, x, olay);
-  const depolar = ag.dugumler.filter(n => n.tur === 'depo'), kuyular = ag.dugumler.filter(n => n.tur === 'kuyu');
+  const depolar = ag.dugumler.filter(n => n.tur === 'depo');
   const vanaDegis = (kod: string, yer: VanaYeri, acik: boolean) => olayDegis({ ...olay, vana: { ...(olay.vana || {}), [`${kod}:${yer}`]: acik } });
   const bakislar: [string, string][] = [['genel', 'Genel'], ...ag.dugumler.map(n => [n.kod, n.kod.replace(/^KS-/, '')] as [string, string]), ['koy', 'Köy']];
   const sn = secili ? ag.dugumler.find(n => n.kod === secili) : undefined;
@@ -192,7 +183,7 @@ function Benzetim({ ag, secili, sec, taslak, setTaslak, yazabilir }: { ag: KoyAg
         {sn ? <SeciliTesis n={sn} ag={ag} d={d} g={g} olay={olay} olayDegis={olayDegis} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir(sn.tesis)} kapat={() => sec(null)} />
           : <Serit ton="bilgi">Bir yapıya dokunun ya da üstteki düğmelerden seçin: pompayı çalıştırma, grafik ve görünüm parçaları açılır.</Serit>}
         <section className="kart kh-kart" data-testid="koy3b-seviyeler">
-          {kuyular.map(n => <b key={n.kod} style={{ color: d.pompa[n.kod] ? 'var(--ok)' : 'var(--fg)' }}>{n.kod}: {d.pompa[n.kod] ? `pompa çalışıyor · ${sayi(n.debiLs, 1)} L/s` : 'pompa duruyor'}</b>)}
+          {pompali(ag).map(n => <b key={n.kod} style={{ color: d.pompa[n.kod] ? 'var(--ok)' : 'var(--fg)' }}>{n.kod}: {d.pompa[n.kod] ? `pompa çalışıyor · ${sayi(n.debiLs, 1)} L/s` : 'pompa duruyor'}</b>)}
           {depolar.map(n => <Olcer key={n.kod} ad={n.kod} v={yuzde(d.hacim[n.kod], n.hacimM3)} alt={`${sayi(d.hacim[n.kod], 1)} / ${sayi(n.hacimM3)} m³ · ${DEPO_TIP[n.depoTip]}`} />)}
           <small style={{ color: 'var(--fg-3)' }}>{ag.koy} şu anda {sayi(x.koy, 1)} m³/h su kullanıyor ({ag.nufus} kişi{ag.nufusVarsayim ? ', varsayım' : ''}).</small>
         </section>

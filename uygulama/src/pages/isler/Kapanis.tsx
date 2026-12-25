@@ -10,7 +10,7 @@ import { Pencere } from '@/ui/katman';
 import { kaynak } from '@/data/kaynak';
 import { kipOku } from '@/lib/kip';
 import { useArizaFotolar, useFotoKuyruk, useVeri, VeriHatasi } from '@/data/sorgular';
-import { arizaninBekleyenleri, fotoKuyrugaEkle } from '@/data/fotoKuyruk';
+import { arizaninBekleyenleri, FOTO_BELLEKTE, fotoKuyrugaEkle } from '@/data/fotoKuyruk';
 import { kucult } from '@/lib/sunucu';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { MALZEME_BASLANGIC } from '@/ortak/ambar';
@@ -40,7 +40,8 @@ export function AsamaFotoDugme({ f, tesis, asama, say, tam }: { f: Ariza; tesis:
         if (!d.length) return;
         const aciklama = `Arıza kaydı · ${ASAMA_AD[asama]}`, hedef = { dbId: tesis?.dbId ?? null, kod: tesis?.kod || f.no };
         // İnternet yoksa ya da arıza henüz sunucuya gitmediyse fotoğraf bu cihazda bekler; bağlantı gelince gider.
-        const sirala = async (x: Blob) => { const k = await kucult(x); await fotoKuyrugaEkle(k.blob, hedef, aciklama, f); };
+        let bellekte = false;
+        const sirala = async (x: Blob) => { const k = await kucult(x); if (!(await fotoKuyrugaEkle(k.blob, hedef, aciklama, f)).kalici) bellekte = true; };
         setBekle(d.length); let tamam = 0, sirada = 0;
         for (const x of d) {
           try {
@@ -55,7 +56,8 @@ export function AsamaFotoDugme({ f, tesis, asama, say, tam }: { f: Ariza; tesis:
           setBekle(n => n - 1);
         }
         setBekle(0);
-        if (sirada) kb.basari(`${sirada} ${ASAMA_AD[asama].toLocaleLowerCase('tr')} fotoğrafı bu cihazda saklandı; internet gelince ${f.no || 'arıza'} kaydına gönderilecek.`);
+        if (bellekte) kb.hata(new VeriHatasi(FOTO_BELLEKTE, false, false));
+        else if (sirada) kb.basari(`${sirada} ${ASAMA_AD[asama].toLocaleLowerCase('tr')} fotoğrafı bu cihazda saklandı; internet gelince ${f.no || 'arıza'} kaydına gönderilecek.`);
         if (tamam) { kb.basari(`${ASAMA_AD[asama]} fotoğrafı ${f.no} kaydına eklendi.`); qc.invalidateQueries({ queryKey: [kipOku(), 'arizaFoto', f.dbId] }); if (tesis?.dbId) qc.invalidateQueries({ queryKey: [kipOku(), 'foto', tesis.dbId] }); }
       }} />
     </label>

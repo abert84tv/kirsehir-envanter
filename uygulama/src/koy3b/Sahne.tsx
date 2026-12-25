@@ -20,37 +20,48 @@ async function uyduResmi(c: Cerceve) {
   return { tuval, uv };
 }
 
-export default function Koy3BSahne({ ag, koyKonum, durum, bakislar }: { ag: KoyAgi; koyKonum: LL; durum: MaketDurum; bakislar: [string, string][] }) {
+// Parça seçeneği değişince sahne yeniden kurulur; arazi ve uydu görüntüsü aynı çerçeve için yeniden indirilmez
+const kotOnbellek = new Map<string, Promise<number[] | null>>(), uyduOnbellek = new Map<string, ReturnType<typeof uyduResmi>>();
+
+export default function Koy3BSahne({ ag, koyKonum, durum, bakislar, secili, sec }: { ag: KoyAgi; koyKonum: LL; durum: MaketDurum; bakislar: [string, string][]; secili?: string | null; sec?: (kod: string) => void }) {
+  const secRef = useRef(sec); secRef.current = sec;
+  const seciliRef = useRef(secili); seciliRef.current = secili;
   const kap = useRef<HTMLDivElement>(null), sahne = useRef<KoyMaketi | null>(null);
   const [bakis, setBakis] = useState('genel');
   const [not, setNot] = useState('Arazi ve uydu görüntüsü yükleniyor…');
   const [hata, setHata] = useState(false);
   const [kurulu, setKurulu] = useState(0);
-  const anahtar = JSON.stringify([ag.dugumler.map(d => [d.kod, d.depoTip, d.gozSayisi, d.konum]), ag.kenarlar.map(k => [k.kaynak, k.hedef, k.yol.length]), koyKonum]);
+  const anahtar = JSON.stringify([ag.dugumler.map(d => [d.kod, d.depoTip, d.gozSayisi, d.gozHacim, d.hacimM3, d.maket, d.konum]), ag.kenarlar.map(k => [k.kaynak, k.hedef, k.yol.length]), koyKonum]);
   useEffect(() => {
     const el = kap.current; if (!el) return;
     let gecerli = true;
     const cer = koyCercevesi([...ag.dugumler.map(d => d.konum), ...ag.kenarlar.flatMap(k => k.yol), koyKonum]);
     const kur = (kot: number[] | null) => {
       if (!gecerli) return;
-      try { sahne.current = kurKoyMaketi(el, ag, cer, kot, NX, NZ, koyKonum); } catch { setHata(true); return; }
-      setBakis('genel'); setKurulu(x => x + 1);
-      uyduResmi(cer).then(r => { if (gecerli) { sahne.current?.doku(r.tuval, r.uv); setNot(`${kot ? '' : 'Arazi kotu alınamadı, taslak arazi. '}Uydu görüntüsü © Esri. Yerler ve hatlar ölçekli; yapılar ve yükseklik farkı büyütülmüştür.`); } })
+      try { sahne.current = kurKoyMaketi(el, ag, cer, kot, NX, NZ, koyKonum, k => secRef.current?.(k)); } catch { setHata(true); return; }
+      const s0 = seciliRef.current; if (s0 && ag.dugumler.some(d => d.kod === s0)) { sahne.current.odakla(s0); sahne.current.isaretle(s0); setBakis(s0); } else setBakis('genel');
+      setKurulu(x => x + 1);
+      const ck = JSON.stringify([cer.lat0, cer.lon0, cer.en, cer.derinlik]);
+      if (!uyduOnbellek.has(ck)) uyduOnbellek.set(ck, uyduResmi(cer));
+      uyduOnbellek.get(ck)!.then(r => { if (gecerli) { sahne.current?.doku(r.tuval, r.uv); setNot(`${kot ? '' : 'Arazi kotu alınamadı, taslak arazi. '}Uydu görüntüsü © Esri. Yerler ve hatlar ölçekli; yapılar ve yükseklik farkı büyütülmüştür.`); } })
         .catch(() => { if (gecerli) setNot('Uydu görüntüsü alınamadı; arazi düz renkle gösteriliyor.'); });
     };
-    rakimGetir(izgara(cer, NX, NZ).map(p => ({ d: 0, lat: p.lat, lon: p.lon, h: null }))).then(o => kur(o.every(x => x.h != null) ? o.map(x => x.h!) : null)).catch(() => kur(null));
+    const ck = JSON.stringify([cer.lat0, cer.lon0, cer.en, cer.derinlik]);
+    if (!kotOnbellek.has(ck)) kotOnbellek.set(ck, rakimGetir(izgara(cer, NX, NZ).map(p => ({ d: 0, lat: p.lat, lon: p.lon, h: null }))).then(o => (o.every(x => x.h != null) ? o.map(x => x.h!) : null)).catch(() => null));
+    kotOnbellek.get(ck)!.then(kur);
     return () => { gecerli = false; sahne.current?.kapat(); sahne.current = null; };
   }, [anahtar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { sahne.current?.guncelle(durum); }, [durum, kurulu]);
+  useEffect(() => { sahne.current?.isaretle(secili ?? null); if (secili) { setBakis(secili); sahne.current?.odakla(secili); } }, [secili, kurulu]);
   if (hata) return <p style={{ color: 'var(--fg-3)' }}>Bu cihazda 3B görünüm açılamıyor.</p>;
   return (
     <div>
       <div className="sahne3d sahne3d--genis" data-testid="koy3b-sahne">
         <div ref={kap} className="sahne3d__kap" role="img" aria-label={`${ag.koy} köyünün su tesislerinin 3B maketi. Sürükleyerek döndürün.`} />
         <div className="sahne3d__bakis" role="group" aria-label="Bakış">
-          {bakislar.map(([b, ad]) => <button key={b} type="button" aria-pressed={bakis === b} onClick={() => { setBakis(b); sahne.current?.odakla(b); }}>{ad}</button>)}
+          {bakislar.map(([b, ad]) => <button key={b} type="button" aria-pressed={bakis === b} onClick={() => { setBakis(b); sahne.current?.odakla(b); if (b !== 'genel' && b !== 'koy') secRef.current?.(b); }}>{ad}</button>)}
         </div>
       </div>
-      <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--fg-3)' }}>Sürükleyerek döndürün, iki parmakla ya da tekerlekle yaklaşın. {not}</p>
+      <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--fg-3)' }}>Tek parmakla döndürün, iki parmakla yaklaşın ya da kaydırın; bir yapıya dokununca seçilir. {not}</p>
     </div>);
 }

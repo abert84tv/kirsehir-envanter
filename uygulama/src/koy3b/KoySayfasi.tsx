@@ -1,16 +1,23 @@
-// KÖY 3B BENZETİMİ: envanterde birbirine bağlanan kuyu, cazibeli kaynak ve depolardan her köyün su sistemi kendiliğinden kurulur.
-// Bağlantı ekledikçe köy burada açılır. Boş ölçüler varsayımla dolar ve listelenir. Sunucuya hiçbir şey yazılmaz; ölçümler benzetimdir.
+// 3B HARİTA: haritada köy aranır; birbirine bağlı kuyu, cazibeli kaynak ve depolardan birine dokununca yalnız o su ağının 3B maketi ve benzetimi açılır
+// (900 tesis aynı anda 3B çizilmez). Maket tesis kaydından kurulur (depo hacmi, göz sayısı, oda; kuyu kabini, çit, GES; kaynak gözleri) ve parça parça
+// düzenlenip kaydedilebilir. Benzetim tarayıcıda çalışır, sunucuya ölçüm yazmaz; yalnız "Görünümü kaydet" tesis kaydını günceller.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Boxes, Link2, Pause, Play, RotateCcw, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Link2, MapPin, Pause, Play, Power, RotateCcw, Save, Search, Wand2 } from 'lucide-react';
 import { Sayfa } from '@/layout/Sayfa';
-import { Anahtar, BosDurum, Dugme, Giris, ListeIskeleti, Rozet, Secim, Serit } from '@/ui/temel';
+import { Alan, Anahtar, Dugme, Giris, ListeIskeleti, Rozet, Secim, Serit } from '@/ui/temel';
+import { Harita as HaritaBilesen } from '@/ui/harita';
 import { useVeri } from '@/data/sorgular';
+import { useOturum } from '@/data/oturum';
 import { uzunlukYaz } from '@/ortak/hat';
+import { koyAra, koyIndeksiYukle, type Koy } from '@/ortak/koyAra';
 import { norm, sayi } from '@/lib/bicim';
 import { TUR } from '@/lib/sabitler';
+import type { Tesis } from '@/lib/tipler';
 import { YERLESIM } from '@kok/koyler.js';
-import { BAG_TUR, DEPO_TIP, koyAgi, koyOzetleri, type KoyAgi, type LL } from './ag';
+import { ZamanGrafik } from '@/izleme/grafik';
+import { useBaglantiYaz } from '@/pages/envanter/BaglantiBolumu';
+import { AG_TURLERI, BAG_TUR, DEPO_TIP, grupAgi, grupKodlari, haritaBaglari, ODA_TIP, type DepoTip, type Dugum, type KoyAgi, type LL, type MaketSecim, type OdaTip } from './ag';
 import { adim, baslat, kenarAnahtari, OLAY_YOK, uyarilar, vanaAcik, VANA_AD, yuzde, type Akis, type Durum, type Olaylar, type VanaYeri } from './model';
 import type { MaketDurum } from './maket';
 
@@ -31,25 +38,38 @@ function koyMerkezi(ag: KoyAgi): LL {
   return en && Math.hypot(en[1] - orta[0], en[2] - orta[1]) < 0.06 ? [en[1], en[2]] : [orta[0] - 0.004, orta[1] + 0.002];
 }
 
-/** Şimdiden başlayan benzetim; ilk açılışta 3 gün ısındırılır ki depolar gerçekçi seviyede başlasın */
+/** Geçmiş kaydı (grafikler için): her adımda depo doluluğu, pompa ve kaynak debisi; en çok 3 gün */
+type Kayit = { t: number; v: Record<string, number> };
+const GECMIS_ADIM = 864;
+function kaydet(ag: KoyAgi, d: Durum, x: Akis, l: Kayit[]) {
+  const v: Record<string, number> = {};
+  for (const n of ag.dugumler) {
+    if (n.tur === 'depo') v[n.kod] = yuzde(d.hacim[n.kod], n.hacimM3);
+    else v[n.kod] = ag.kenarlar.filter(k => k.kaynak === n.kod).reduce((a, k) => a + (x.kenar[kenarAnahtari(k)] || 0), 0) / 3.6;   // L/s
+  }
+  l.push({ t: d.t, v }); if (l.length > GECMIS_ADIM) l.splice(0, l.length - GECMIS_ADIM);
+}
+/** Şimdiden başlayan benzetim; ilk açılışta 3 gün ısındırılır ki depolar gerçekçi seviyede başlasın (grafikte bu 3 gün görünür) */
 function useBenzetim(ag: KoyAgi) {
-  const kur = () => { const d = baslat(ag, Date.now() - 72 * 3_600_000); let x: Akis = adim(ag, d, OLAY_YOK); while (d.t < Date.now()) x = adim(ag, d, OLAY_YOK); return { d, x }; };
-  const ref = useRef<{ d: Durum; x: Akis; ag: KoyAgi } | null>(null);
-  if (!ref.current || ref.current.ag !== ag) ref.current = { ...kur(), ag };
+  const kur = () => { const g: Kayit[] = [], d = baslat(ag, Date.now() - 72 * 3_600_000); let x: Akis = adim(ag, d, OLAY_YOK); kaydet(ag, d, x, g); while (d.t < Date.now()) { x = adim(ag, d, OLAY_YOK); kaydet(ag, d, x, g); } return { d, x, g }; };
+  const ref = useRef<{ d: Durum; x: Akis; g: Kayit[]; ag: KoyAgi } | null>(null);
+  const yapi = JSON.stringify([ag.dugumler.map(n => [n.kod, n.hacimM3, n.debiLs]), ag.kenarlar.map(k => kenarAnahtari(k))]);
+  if (!ref.current || JSON.stringify([ref.current.ag.dugumler.map(n => [n.kod, n.hacimM3, n.debiLs]), ref.current.ag.kenarlar.map(k => kenarAnahtari(k))]) !== yapi) ref.current = { ...kur(), ag };
+  else ref.current.ag = ag;
   const [olay, setOlay] = useState<Olaylar>(OLAY_YOK);
   const [hiz, setHiz] = useState(1);
   const [, setTik] = useState(0);
   const olayRef = useRef(olay); olayRef.current = olay;
-  useEffect(() => { setOlay(OLAY_YOK); }, [ag]);
+  useEffect(() => { setOlay(OLAY_YOK); }, [yapi]);
   useEffect(() => {
     if (!hiz) return;
     let artan = 0;
-    const id = setInterval(() => { artan += hiz / 2; for (; artan >= 1; artan--) ref.current!.x = adim(ag, ref.current!.d, olayRef.current); setTik(n => n + 1); }, 500);
+    const id = setInterval(() => { artan += hiz / 2; for (; artan >= 1; artan--) { const r = ref.current!; r.x = adim(r.ag, r.d, olayRef.current); kaydet(r.ag, r.d, r.x, r.g); } setTik(n => n + 1); }, 500);
     return () => clearInterval(id);
-  }, [hiz, ag]);
-  const olayDegis = (yeni: Olaylar) => { ref.current!.x = adim(ag, ref.current!.d, yeni); setOlay(yeni); setTik(n => n + 1); };
+  }, [hiz, yapi]);
+  const olayDegis = (yeni: Olaylar) => { const r = ref.current!; r.x = adim(r.ag, r.d, yeni); kaydet(r.ag, r.d, r.x, r.g); setOlay(yeni); setTik(n => n + 1); };
   const sifirla = () => { ref.current = { ...kur(), ag }; setOlay(OLAY_YOK); setTik(n => n + 1); };
-  return { d: ref.current.d, x: ref.current.x, olay, olayDegis, hiz, setHiz, sifirla };
+  return { d: ref.current.d, x: ref.current.x, g: ref.current.g, olay, olayDegis, hiz, setHiz, sifirla };
 }
 
 function maketDurumu(ag: KoyAgi, d: Durum, x: Akis, durdu: boolean): MaketDurum {
@@ -68,14 +88,93 @@ function Olcer({ ad, v, alt }: { ad: string; v: number; alt?: string }) {
   return <div className="kh-olcer"><span><b>{ad}</b><span className="sayi">%{Math.round(v)}</span></span><div className="ilerleme"><span style={{ width: `${v}%`, background: v < 15 ? 'var(--danger)' : 'var(--accent)' }} /></div>{alt && <small>{alt}</small>}</div>;
 }
 
-function Benzetim({ ag }: { ag: KoyAgi }) {
-  const { d, x, olay, olayDegis, hiz, setHiz, sifirla } = useBenzetim(ag);
+/** Seçili tesisin taslak görünümü (kaydedilmeden önce 3B'de denenir) */
+export interface Taslak { kod: string; yapiTip?: DepoTip; gozSayisi?: number; gozHacim?: number; maket: Partial<MaketSecim> }
+function taslakUygula(t: Tesis, x: Taslak | null): Tesis {
+  if (!x || x.kod !== t.kod) return t;
+  const d: Record<string, unknown> = { ...t.d, maket: { ...((t.d?.maket as object) || {}), ...x.maket } };
+  if (x.yapiTip) d.yapiTip = x.yapiTip;
+  if (x.gozSayisi || x.gozHacim) {
+    // göz değişince toplam hacim de göz sayısı × göz hacmi olur
+    const n = x.gozSayisi ?? (Number(t.d?.gozSayisi) || 0), h = x.gozHacim ?? (Number(t.d?.gozHacim) || (Number(t.d?.hacim) && n ? Number(t.d?.hacim) / n : 25));
+    d.gozSayisi = n || 1; d.gozHacim = h; d.hacim = (n || 1) * h;
+  }
+  return { ...t, d };
+}
+
+function GorunumDuzenle({ n, taslak, setTaslak, yazabilir }: { n: Dugum; taslak: Taslak | null; setTaslak: (x: Taslak | null) => void; yazabilir: boolean }) {
+  const { kaydet, bekliyor } = useBaglantiYaz();
+  const x: Taslak = taslak?.kod === n.kod ? taslak : { kod: n.kod, maket: {} };
+  const m = { ...n.maket, ...x.maket };
+  const degis = (y: Partial<Taslak>) => setTaslak({ ...x, ...y, maket: { ...x.maket, ...(y.maket || {}) } });
+  const kirli = taslak?.kod === n.kod;
+  const kaydetT = async () => { if (await kaydet(taslakUygula(n.tesis, x), `${n.kod} 3B görünümü kaydedildi.`)) setTaslak(null); };
+  const secim = <T extends string | number>(etiket: string, deger: T, secenek: [T, string][], f: (v: T) => void) =>
+    <Alan etiket={etiket}>{id => <Secim id={id} value={String(deger)} disabled={!yazabilir} onChange={e => f((typeof deger === 'number' ? Number(e.target.value) : e.target.value) as T)}>{secenek.map(([k, ad]) => <option key={String(k)} value={String(k)}>{ad}</option>)}</Secim>}</Alan>;
+  return (
+    <div style={{ display: 'grid', gap: 'var(--s-2)' }} data-testid="koy3b-duzenle">
+      <b style={{ fontSize: 'var(--fs-sm)', display: 'flex', alignItems: 'center', gap: 6 }}><Wand2 size={14} aria-hidden /> Görünüm parçaları</b>
+      {n.tur === 'depo' && <>
+        {secim('Yapı tipi', x.yapiTip ?? n.depoTip, Object.entries(DEPO_TIP) as [DepoTip, string][], v => degis({ yapiTip: v, maket: { oda: v === 'gomulu' ? 'manevra' : 'vana' } }))}
+        {secim('Oda', m.oda, Object.entries(ODA_TIP) as [OdaTip, string][], v => degis({ maket: { oda: v } }))}
+        <div style={{ display: 'flex', gap: 'var(--s-2)' }}>
+          {secim('Göz sayısı', x.gozSayisi ?? n.gozSayisi, [1, 2, 3, 4, 5, 6].map(k => [k, String(k)] as [number, string]), v => degis({ gozSayisi: v, gozHacim: x.gozHacim ?? Math.round(n.gozHacim) }))}
+          {secim('Bir göz', x.gozHacim ?? Math.round(n.gozHacim), [10, 25, 50, 75, 100, 150, 200, 250, 500].map(k => [k, `${k} m³`] as [number, string]).concat(([10, 25, 50, 75, 100, 150, 200, 250, 500].includes(Math.round(n.gozHacim)) ? [] : [[Math.round(n.gozHacim), `${Math.round(n.gozHacim)} m³`]])), v => degis({ gozHacim: v, gozSayisi: x.gozSayisi ?? n.gozSayisi }))}
+        </div>
+      </>}
+      {n.tur === 'kuyu' && <>
+        <Anahtar acik={m.kabin} degis={v => yazabilir && degis({ maket: { kabin: v } })} etiket="Pompa kabini (3,0 × 2,0 m)" aciklama="Kapalıysa açık kuyu başı ve pano" />
+        <Anahtar acik={m.cit} degis={v => yazabilir && degis({ maket: { cit: v } })} etiket="Tel çit" />
+        <Anahtar acik={m.ges} degis={v => yazabilir && degis({ maket: { ges: v } })} etiket="GES masası" />
+      </>}
+      {n.tur === 'memba' && <>
+        {secim('Kaynayan göz', m.kaynakGoz, [1, 2, 3, 4, 5].map(k => [k, String(k)] as [number, string]), v => degis({ maket: { kaynakGoz: v } }))}
+        <Anahtar acik={m.kaptaj} degis={v => yazabilir && degis({ maket: { kaptaj: v } })} etiket="Kaptaj havuzu" />
+      </>}
+      {yazabilir
+        ? <div style={{ display: 'flex', gap: 'var(--s-2)' }}><Dugme boy="kucuk" tur="ana" ikon={<Save size={14} />} disabled={!kirli || bekliyor} onClick={() => void kaydetT()}>Görünümü kaydet</Dugme>{kirli && <Dugme boy="kucuk" tur="sade" onClick={() => setTaslak(null)}>Vazgeç</Dugme>}</div>
+        : <small style={{ color: 'var(--fg-3)' }}>Görünümü değiştirme yetkiniz yok.</small>}
+      {kirli && <small style={{ color: 'var(--fg-3)' }}>Değişiklik 3B'de deneniyor; kaydedince tesis kaydına yazılır.</small>}
+    </div>);
+}
+
+function SeciliTesis({ n, ag, d, g, olay, olayDegis, taslak, setTaslak, yazabilir, kapat }: { n: Dugum; ag: KoyAgi; d: Durum; g: Kayit[]; olay: Olaylar; olayDegis: (o: Olaylar) => void; taslak: Taslak | null; setTaslak: (x: Taslak | null) => void; yazabilir: boolean; kapat: () => void }) {
+  const elle = olay.pompaElle?.[n.kod];
+  const pompa = (e: 'calistir' | 'durdur' | null) => { const p = { ...(olay.pompaElle || {}) }; if (e) p[n.kod] = e; else delete p[n.kod]; olayDegis({ ...olay, pompaElle: p }); };
+  const hedef = ag.kenarlar.find(k => k.kaynak === n.kod);
+  const seri = g.map(k => [k.t, k.v[n.kod] ?? 0] as [number, number]);
+  return (
+    <section className="kart kh-kart" data-testid="koy3b-secili">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><b style={{ flex: 1 }}>{n.kod} · {TUR[n.tur].ad}</b><Dugme boy="kucuk" tur="sade" onClick={kapat}>Kapat</Dugme></div>
+      <small style={{ color: 'var(--fg-3)' }}>{n.koy}{n.tur === 'depo' ? ` · ${sayi(n.hacimM3)} m³ (${n.gozSayisi} × ${sayi(n.gozHacim)} m³)` : ` · ${sayi(n.debiLs, 1)} L/s`}{hedef ? ` · suyu ${hedef.hedef} deposuna ${BAG_TUR[hedef.tur].ad.split(' ')[0].toLocaleLowerCase('tr')}` : ''}</small>
+      {n.tur === 'kuyu' && <div style={{ display: 'grid', gap: 6 }}>
+        <b style={{ color: d.pompa[n.kod] ? 'var(--ok)' : 'var(--fg)' }}>{d.pompa[n.kod] ? `Pompa çalışıyor · ${sayi(n.debiLs, 1)} L/s basıyor` : 'Pompa duruyor'}{elle ? ' (elle)' : ' (şamandıraya göre)'}</b>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <Dugme boy="kucuk" tur={elle === 'calistir' ? 'ana' : 'varsayilan'} ikon={<Power size={14} />} aria-pressed={elle === 'calistir'} onClick={() => pompa('calistir')}>Pompayı çalıştır</Dugme>
+          <Dugme boy="kucuk" aria-pressed={elle === 'durdur'} onClick={() => pompa('durdur')}>Durdur</Dugme>
+          <Dugme boy="kucuk" tur="sade" aria-pressed={!elle} onClick={() => pompa(null)}>Otomatik</Dugme>
+        </div>
+        {!hedef && <small style={{ color: 'var(--fg-3)' }}>Bu kuyu bir depoya bağlı değil; basacağı yer yok.</small>}
+      </div>}
+      <div data-testid="koy3b-grafik">
+        <ZamanGrafik etiket={`${n.kod} son 3 gün`} yukseklik={130} birim={n.tur === 'depo' ? '%' : 'L/s'} enAz={0} enCok={n.tur === 'depo' ? 100 : undefined}
+          seriler={[{ ad: n.tur === 'depo' ? 'Doluluk (%)' : n.tur === 'kuyu' ? 'Pompa debisi (L/s)' : 'Depoya giden (L/s)', renk: n.tur === 'depo' ? 'var(--accent)' : 'var(--ok)', noktalar: seri, basamak: n.tur === 'kuyu' }]} />
+        <small style={{ color: 'var(--fg-3)' }}>Benzetimden; sahadaki cihaz bağlanınca gerçek ölçüm Su izleme sayfasında görünür.</small>
+      </div>
+      <GorunumDuzenle n={n} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir} />
+      <Link to={`/envanter?sec=${n.tesis.id}`} className="btn btn--sade btn--kucuk" style={{ justifySelf: 'start' }}><Link2 size={14} aria-hidden /> Tesis kartını aç</Link>
+    </section>);
+}
+
+function Benzetim({ ag, secili, sec, taslak, setTaslak, yazabilir }: { ag: KoyAgi; secili: string | null; sec: (kod: string | null) => void; taslak: Taslak | null; setTaslak: (x: Taslak | null) => void; yazabilir: (t: Tesis) => boolean }) {
+  const { d, x, g, olay, olayDegis, hiz, setHiz, sifirla } = useBenzetim(ag);
   const koyKonum = useMemo(() => koyMerkezi(ag), [ag]);
   const durum = maketDurumu(ag, d, x, !hiz);
   const uy = uyarilar(ag, d, x, olay);
   const depolar = ag.dugumler.filter(n => n.tur === 'depo'), kuyular = ag.dugumler.filter(n => n.tur === 'kuyu');
   const vanaDegis = (kod: string, yer: VanaYeri, acik: boolean) => olayDegis({ ...olay, vana: { ...(olay.vana || {}), [`${kod}:${yer}`]: acik } });
   const bakislar: [string, string][] = [['genel', 'Genel'], ...ag.dugumler.map(n => [n.kod, n.kod.replace(/^KS-/, '')] as [string, string]), ['koy', 'Köy']];
+  const sn = secili ? ag.dugumler.find(n => n.kod === secili) : undefined;
   return (
     <div className="kh-saha">
       <div className="kh-saha__ana">
@@ -86,14 +185,16 @@ function Benzetim({ ag }: { ag: KoyAgi }) {
           <span style={{ marginLeft: 'auto', color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Benzetim saati <b className="sayi">{new Date(d.t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</b></span>
         </div>
         {webglVar()
-          ? <Suspense fallback={<div className="sahne3d sahne3d--bekle">3B maket yükleniyor…</div>}><Sahne ag={ag} koyKonum={koyKonum} durum={durum} bakislar={bakislar} /></Suspense>
+          ? <Suspense fallback={<div className="sahne3d sahne3d--bekle">3B maket yükleniyor…</div>}><Sahne ag={ag} koyKonum={koyKonum} durum={durum} bakislar={bakislar} secili={secili} sec={k => sec(k)} /></Suspense>
           : <Serit ton="uyari">Bu cihazda 3B görünüm açılamıyor; depo seviyeleri ve uyarılar yandaki panelde.</Serit>}
       </div>
       <aside className="kh-saha__yan">
+        {sn ? <SeciliTesis n={sn} ag={ag} d={d} g={g} olay={olay} olayDegis={olayDegis} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir(sn.tesis)} kapat={() => sec(null)} />
+          : <Serit ton="bilgi">Bir yapıya dokunun ya da üstteki düğmelerden seçin: pompayı çalıştırma, grafik ve görünüm parçaları açılır.</Serit>}
         <section className="kart kh-kart" data-testid="koy3b-seviyeler">
           {kuyular.map(n => <b key={n.kod} style={{ color: d.pompa[n.kod] ? 'var(--ok)' : 'var(--fg)' }}>{n.kod}: {d.pompa[n.kod] ? `pompa çalışıyor · ${sayi(n.debiLs, 1)} L/s` : 'pompa duruyor'}</b>)}
           {depolar.map(n => <Olcer key={n.kod} ad={n.kod} v={yuzde(d.hacim[n.kod], n.hacimM3)} alt={`${sayi(d.hacim[n.kod], 1)} / ${sayi(n.hacimM3)} m³ · ${DEPO_TIP[n.depoTip]}`} />)}
-          <small style={{ color: 'var(--fg-3)' }}>Köy şu anda {sayi(x.koy, 1)} m³/h su kullanıyor ({ag.nufus} kişi{ag.nufusVarsayim ? ', varsayım' : ''}).</small>
+          <small style={{ color: 'var(--fg-3)' }}>{ag.koy} şu anda {sayi(x.koy, 1)} m³/h su kullanıyor ({ag.nufus} kişi{ag.nufusVarsayim ? ', varsayım' : ''}).</small>
         </section>
         <div className="kh-uyarilar" aria-live="polite" data-testid="koy3b-uyarilar">
           {uy.length ? uy.map(u => <Serit key={u} ton="uyari">{u}</Serit>) : <Serit ton="ok">Uyarı yok, sistem olağan çalışıyor.</Serit>}
@@ -101,7 +202,7 @@ function Benzetim({ ag }: { ag: KoyAgi }) {
         <section className="kart kh-kart">
           <b>Vanalar</b>
           {depolar.flatMap(n => (['giris', 'cikis', 'tahliye'] as VanaYeri[]).map(v => { const a = vanaAcik(olay, n.kod, v); return <Anahtar key={n.kod + v} acik={a} degis={y => vanaDegis(n.kod, v, y)} etiket={`${n.kod} ${VANA_AD[v]}: ${a ? 'açık' : 'kapalı'}`} />; }))}
-          <small style={{ color: 'var(--fg-3)' }}>Vanalar her deponun vana odasında; tahliye suyu dışarı atar. Benzetimdir, gerçek vanaya komut gitmez.</small>
+          <small style={{ color: 'var(--fg-3)' }}>Vanalar her deponun vana ya da manevra odasında; tahliye suyu dışarı atar. Benzetimdir, gerçek vanaya komut gitmez.</small>
         </section>
         <section className="kart kh-kart">
           <b>Arıza denemesi</b>
@@ -115,7 +216,7 @@ function Benzetim({ ag }: { ag: KoyAgi }) {
 function Hazirlik({ ag }: { ag: KoyAgi }) {
   return (
     <section className="kart" style={{ marginTop: 'var(--s-4)' }} data-testid="koy3b-hazirlik">
-      <div className="kart__ust"><h2 className="kart__baslik">Köyün su ağı</h2><Rozet ton={ag.hazir ? 'ok' : 'uyari'}>{ag.hazir ? 'Benzetim kurulu' : 'Bağlantı bekliyor'}</Rozet></div>
+      <div className="kart__ust"><h2 className="kart__baslik">Bu su ağındaki tesisler</h2><Rozet ton={ag.hazir ? 'ok' : 'uyari'}>{ag.hazir ? 'Benzetim kurulu' : 'Bağlantı bekliyor'}</Rozet></div>
       <div className="kart__govde" style={{ display: 'grid', gap: 'var(--s-3)' }}>
         <div className="liste-sade" style={{ border: 0 }}>
           {ag.dugumler.map(n => {
@@ -123,7 +224,7 @@ function Hazirlik({ ag }: { ag: KoyAgi }) {
             return (
               <div key={n.kod} className="liste-sade__oge">
                 <span style={{ flex: 1 }}><b>{n.kod} · {TUR[n.tur].ad}</b><small>{n.koy}{n.tur === 'depo' ? ` · ${sayi(n.hacimM3)} m³ · ${DEPO_TIP[n.depoTip]}` : ` · ${sayi(n.debiLs, 1)} L/s`}{cikan.length ? ` · su verdiği: ${cikan.map(k => `${k.hedef} (${BAG_TUR[k.tur].ad.split(' ')[0].toLocaleLowerCase('tr')}, ${uzunlukYaz(k.uzunlukM)}${k.cizili ? '' : ', kuş uçuşu'})`).join(', ')}` : ''}</small></span>
-                <Link className="btn btn--varsayilan btn--kucuk" to={`/envanter?sec=${n.tesis.id}`}><Link2 size={14} aria-hidden /> {cikan.length ? 'Bağlantıyı düzenle' : 'Bağla'}</Link>
+                <Link className="btn btn--varsayilan btn--kucuk" to={`/harita?sec=${n.tesis.id}`}><Link2 size={14} aria-hidden /> {cikan.length ? 'Bağlantıyı düzenle' : 'Bağla'}</Link>
               </div>);
           })}
         </div>
@@ -133,33 +234,87 @@ function Hazirlik({ ag }: { ag: KoyAgi }) {
     </section>);
 }
 
+interface AgGrubu { kod: string; koy: string; ilce: string; sayi: number }
+/** Bütün bağlı su ağları (köy adıyla); haritanın yanındaki listede */
+function gruplar(tesisler: Tesis[]): AgGrubu[] {
+  const gorulen = new Set<string>(), l: AgGrubu[] = [];
+  for (const t of tesisler) {
+    if (gorulen.has(t.kod) || !(AG_TURLERI as readonly string[]).includes(t.tur)) continue;
+    const g = grupKodlari(tesisler, t.kod); if (!g) continue;
+    for (const k of g) gorulen.add(k);
+    const uy = tesisler.filter(x => g.has(x.kod)), depo = uy.find(x => x.tur === 'depo') ?? uy[0];
+    l.push({ kod: depo.kod, koy: depo.koy, ilce: depo.ilce, sayi: g.size });
+  }
+  return l.sort((a, b) => a.koy.localeCompare(b.koy, 'tr'));
+}
+
 export default function KoySayfasi() {
   const tesisler = useVeri('tesisler'), hatlar = useVeri('hatlar');
-  const [sec, setSec] = useState(() => new URLSearchParams(location.search).get('koy') || '');
-  const [ara, setAra] = useState('');
-  const ozet = useMemo(() => koyOzetleri(tesisler.data || []), [tesisler.data]);
-  const [ilce, koy] = sec.split('|');
-  const ag = useMemo(() => (koy ? koyAgi(tesisler.data || [], hatlar.data || [], ilce, koy) : null), [tesisler.data, hatlar.data, ilce, koy]);
-  const secKoy = (v: string) => { setSec(v); const u = new URL(location.href); if (v) u.searchParams.set('koy', v); else u.searchParams.delete('koy'); history.replaceState(history.state, '', u); };
-  const hazir = ozet.filter(o => o.hazir).length;
-  const liste = ozet.filter(o => !ara || norm(`${o.koy} ${o.ilce}`).includes(norm(ara))).slice(0, 60);
-  if (tesisler.isLoading || hatlar.isLoading) return <Sayfa baslik="Köy 3B benzetim" dolgulu><ListeIskeleti satir={6} /></Sayfa>;
+  const { yetki } = useOturum();
+  const [arama, setArama] = useSearchParams();
+  const kod = arama.get('tesis') || '';
+  const [secili, setSecili] = useState<string | null>(kod || null);
+  const [taslak, setTaslak] = useState<Taslak | null>(null);
+  const [q, setQ] = useState('');
+  const [koyler, setKoyler] = useState<Koy[]>([]);
+  const [odak, setOdak] = useState<{ lat: number; lon: number; z: number; etiket?: string } | null>(null);
+  const [uyari, setUyari] = useState('');
+  useEffect(() => { if (q.trim().length >= 2 && !koyler.length) koyIndeksiYukle().then(setKoyler); }, [q, koyler.length]);
+  // eski bağlantılar: ?koy=ilçe|köy → haritada o köye git
+  useEffect(() => { const k = arama.get('koy'); if (!k) return; koyIndeksiYukle().then(l => { const [, ad] = k.split('|'); const y = l.find(x => norm(x.ad) === norm(ad) && x.lat != null); if (y) setOdak({ lat: y.lat!, lon: y.lon!, z: 14, etiket: y.ad }); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSecili(kod || null); setTaslak(null); }, [kod]);
+  const T = useMemo(() => (tesisler.data || []).map(t => taslakUygula(t, taslak)), [tesisler.data, taslak]);
+  const ag = useMemo(() => (kod ? grupAgi(T, hatlar.data || [], kod) : null), [T, hatlar.data, kod]);
+  const su = useMemo(() => T.filter(t => (AG_TURLERI as readonly string[]).includes(t.tur)), [T]);
+  const baglar = useMemo(() => haritaBaglari(su), [su]);
+  const liste = useMemo(() => gruplar(su), [su]);
+  const koyOneri = useMemo(() => koyAra(koyler, q, 6).filter(k => k.lat != null), [koyler, q]);
+  const tesisOneri = useMemo(() => (q.trim().length >= 3 ? su.filter(t => norm(t.kod).includes(norm(q))).slice(0, 5) : []), [su, q]);
+  const ac = (k: string) => { setUyari(''); setArama(p => { const y = new URLSearchParams(p); y.set('tesis', k); y.delete('koy'); return y; }); };
+  const kapat3B = () => setArama(p => { const y = new URLSearchParams(p); y.delete('tesis'); return y; });
+  const dokun = (id: string) => {
+    const t = su.find(x => x.id === id); if (!t) return;
+    if (grupKodlari(su, t.kod)) ac(t.kod);
+    else setUyari(`${t.kod} henüz hiçbir tesise bağlı değil. 3B için önce haritada depoya bağlayın.|${t.id}`);
+  };
+  const yazabilir = (t: Tesis) => yetki('write') && !!t.yazilabilir && !!t.dbId;
+  if (tesisler.isLoading || hatlar.isLoading) return <Sayfa baslik="3B harita" dolgulu><ListeIskeleti satir={6} /></Sayfa>;
+  if (kod && !ag) return (
+    <Sayfa baslik="3B harita" dolgulu eylem={<Dugme boy="kucuk" tur="sade" ikon={<ArrowLeft size={16} />} onClick={kapat3B}>Haritaya dön</Dugme>}>
+      <Serit ton="uyari">{kod} bağlı bir su ağında değil ya da konumu yok. Haritada kuyuyu ya da kaynağı depoya bağlayınca 3B burada açılır.</Serit>
+    </Sayfa>);
+  if (ag) return (
+    <Sayfa baslik="3B harita" altBaslik={`${ag.koy} · ${ag.ilce} su ağı · ${ag.dugumler.length} tesis`} dolgulu eylem={<Dugme boy="kucuk" tur="sade" ikon={<ArrowLeft size={16} />} onClick={kapat3B}>Haritaya dön</Dugme>}>
+      {ag.hazir ? <Benzetim ag={ag} secili={secili} sec={setSecili} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir} />
+        : <Serit ton="uyari">Bu ağda benzetim için en az bir kuyu ya da cazibeli kaynağın beslediği depoya bağlanması gerekiyor.</Serit>}
+      <Hazirlik ag={ag} />
+    </Sayfa>);
+  const [uyMetin, uyId] = uyari.split('|');
   return (
-    <Sayfa baslik="Köy 3B benzetim" altBaslik={ag ? `${ag.koy} · ${ag.ilce}` : `${ozet.length} köy · ${hazir} köyde benzetim kurulu`} dolgulu
-      eylem={ag ? <Dugme boy="kucuk" tur="sade" onClick={() => secKoy('')}>Köy listesi</Dugme> : undefined}>
-      {!ag && <>
-        <Serit ton="bilgi">Bir köyde kuyu ya da cazibeli kaynak beslediği depoya bağlanınca o köyün 3B benzetimi burada kendiliğinden kurulur. Bağlantıyı tesisin kartında, “Su ağı ve 3B” bölümünden eklersiniz.</Serit>
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', margin: 'var(--s-3) 0' }}>
-          <Search size={16} aria-hidden /><Giris value={ara} onChange={e => setAra(e.target.value)} placeholder="Köy ya da ilçe ara…" aria-label="Köy ara" style={{ maxWidth: 360 }} />
+    <Sayfa baslik="3B harita" altBaslik={`${liste.length} bağlı su ağı · bağlı bir tesise dokunun, yalnız o ağın 3B'si açılır`} dolgulu>
+      <div className="koy3b-harita">
+        <div className="koy3b-harita__ana">
+          <div className="koy3b-harita__ara">
+            <Search size={16} aria-hidden /><Giris value={q} onChange={e => setQ(e.target.value)} placeholder="Köy ya da tesis kodu ara" aria-label="Köy ya da tesis ara" />
+            {(koyOneri.length > 0 || tesisOneri.length > 0) && <div className="harita-koy-oneri" role="listbox" aria-label="Arama sonuçları" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 900 }}>
+              {koyOneri.map(k => <button key={k.ad + k.ilce} type="button" role="option" aria-selected={false} onClick={() => { setQ(''); setOdak({ lat: k.lat!, lon: k.lon!, z: 14, etiket: `${k.ad}${k.ilce ? ' · ' + k.ilce : ''}` }); }}><MapPin size={15} aria-hidden /><span><b>{k.ad}</b>{k.ilce && <small> · {k.ilce}</small>}</span></button>)}
+              {tesisOneri.map(t => <button key={t.id} type="button" role="option" aria-selected={false} onClick={() => { setQ(''); dokun(t.id); }}><MapPin size={15} aria-hidden /><span><b>{t.kod}</b><small> · {TUR[t.tur].ad} · {t.koy}</small></span></button>)}
+            </div>}
+          </div>
+          <div className="icerik-kart harita-alan koy3b-harita__kap" data-testid="koy3b-harita">
+            <HaritaBilesen tesisler={su} baglar={baglar} sec={dokun} odak={odak} etiket="3B için su tesisleri haritası" sinirla />
+          </div>
+          {uyMetin && <Serit ton="uyari">{uyMetin} <Link to={`/harita?sec=${uyId}`}>Haritada bağla</Link></Serit>}
         </div>
-        {liste.length ? <div className="liste-sade" data-testid="koy3b-liste">{liste.map(o => (
-          <button key={o.ilce + o.koy} type="button" className="liste-sade__oge" style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, cursor: 'pointer' }} onClick={() => secKoy(`${o.ilce}|${o.koy}`)}>
-            <span style={{ flex: 1 }}><b>{o.koy}</b><small>{o.ilce} · {o.kuyu} kuyu · {o.kaynak} kaynak · {o.depo} depo{o.baglanti ? ` · ${o.baglanti} bağlantı` : ''}</small></span>
-            <Rozet ton={o.hazir ? 'ok' : 'notr'}>{o.hazir ? 'Benzetim hazır' : 'Bağlantı yok'}</Rozet>
-          </button>))}</div>
-          : <BosDurum ikon={<Boxes />} baslik="Köy bulunamadı" aciklama="Aramayı değiştirin." />}
-      </>}
-      {ag && (ag.hazir ? <Benzetim ag={ag} /> : <Serit ton="uyari">{ag.koy} köyünde benzetim için en az bir kuyu ya da cazibeli kaynağın beslediği depoya bağlanması gerekiyor. Aşağıdan tesisi açıp “Bağla” deyin.</Serit>)}
-      {ag && <Hazirlik ag={ag} />}
+        <aside className="koy3b-harita__yan kart" data-testid="koy3b-liste">
+          <div className="kart__ust"><h2 className="kart__baslik">Bağlı su ağları</h2><Rozet ton={liste.length ? 'ok' : 'notr'}>{liste.length}</Rozet></div>
+          {liste.length
+            ? <div className="liste-sade" style={{ border: 0 }}>{liste.map(o => (
+              <button key={o.kod} type="button" className="liste-sade__oge liste-sade__oge--dugme" onClick={() => ac(o.kod)}>
+                <span style={{ flex: 1, textAlign: 'left' }}><b>{o.koy}</b><small>{o.ilce} · {o.sayi} tesis bağlı</small></span><Rozet ton="ok">3B hazır</Rozet>
+              </button>))}</div>
+            : <p style={{ padding: 'var(--s-3)', margin: 0, color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Henüz bağlı su ağı yok. Haritada bir kuyuyu ya da kaynağı “Depoya bağla” ile deposuna bağlayınca burada görünür.</p>}
+        </aside>
+      </div>
     </Sayfa>);
 }

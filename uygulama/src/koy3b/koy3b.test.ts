@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Tesis } from '@/lib/tipler';
-import { baglantilar, baglantiYaz, koyAgi, koyOzetleri, VARSAYIM } from './ag';
+import { baglantilar, baglantiYaz, grupAgi, grupKodlari, koyAgi, koyOzetleri, maketSecim, VARSAYIM } from './ag';
 import { adim, baslat, OLAY_YOK, yuzde } from './model';
 
 const t = (kod: string, tur: Tesis['tur'], lat: number, lon: number, d: Record<string, unknown> = {}, koy = 'Deneme'): Tesis =>
@@ -70,5 +70,32 @@ describe('köy su benzetimi', () => {
     const d = baslat(ag, Date.UTC(2026, 5, 1)); let eksik = 0;
     for (let i = 0; i < 72 * 12; i++) eksik += adim(ag, d, OLAY_YOK).eksik;
     expect(eksik).toBeLessThan(1);
+  });
+});
+
+describe('3B harita: bağlı grup ve parçalar', () => {
+  const l = [
+    t('K1', 'kuyu', 39.1, 34.1, { baglanti: [{ hedef: 'D1', tur: 'terfi' }] }), t('D1', 'depo', 39.11, 34.1, { baglanti: [{ hedef: 'D2', tur: 'isale' }] }),
+    t('D2', 'depo', 39.12, 34.1, {}, 'Komşu'), t('K9', 'kuyu', 39.5, 34.5), t('D9', 'depo', 39.51, 34.5, { yapiTip: 'gomulu' })
+  ];
+  it('bir tesise dokununca yalnız bağlı grubu kurulur; bağlantısız tesisin grubu yok', () => {
+    expect([...grupKodlari(l, 'D2')!].sort()).toEqual(['D1', 'D2', 'K1']);
+    expect(grupKodlari(l, 'K9')).toBeNull();
+    const ag = grupAgi(l, [], 'K1')!;
+    expect(ag.dugumler.map(d => d.kod).sort()).toEqual(['D1', 'D2', 'K1']);
+    expect(ag.koy).toBe('Komşu');
+  });
+  it('parça seçenekleri yapı tipinden gelir, kayıttaki seçim önce gelir', () => {
+    expect(maketSecim(l[4], 'gomulu').oda).toBe('manevra');
+    expect(maketSecim(l[1], 'prefabrik').oda).toBe('vana');
+    const m = maketSecim(t('K2', 'kuyu', 39, 34, { maket: { kabin: false, ges: true, kaynakGoz: 9 } }));
+    expect(m.kabin).toBe(false); expect(m.ges).toBe(true); expect(m.cit).toBe(true); expect(m.kaynakGoz).toBe(5);
+  });
+  it('pompayı elle çalıştır depo dolu olsa da basar; durdur şamandırayı dinlemez', () => {
+    const ag = grupAgi(l, [], 'K1')!;
+    const d = baslat(ag, Date.UTC(2026, 5, 1)); d.hacim.D1 = 49;
+    adim(ag, d, { ...OLAY_YOK, pompaElle: { K1: 'calistir' } }); expect(d.pompa.K1).toBe(true);
+    d.hacim.D1 = 5; adim(ag, d, { ...OLAY_YOK, pompaElle: { K1: 'durdur' } }); expect(d.pompa.K1).toBe(false);
+    adim(ag, d, { ...OLAY_YOK, enerjiKesik: true, pompaElle: { K1: 'calistir' } }); expect(d.pompa.K1).toBe(false);
   });
 });

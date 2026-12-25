@@ -10,7 +10,7 @@ export const SAYFALAR: Sayfa[] = [
   { yol: '/harita', ad: 'Harita', ikon: Map, grup: 'Çalışma', yetki: 'harita', aciklama: 'Bütün tesisler, arızalar ve hatlar haritada' },
   { yol: '/isler', ad: 'İşler', ikon: ClipboardList, grup: 'Çalışma', yetki: 'ariza', modul: 'ariza', aciklama: 'İş panosu, arızalar, iş emirleri ve talepler' },
   { yol: '/karahidir', ad: 'Karahıdır sahası', kisa: 'Karahıdır', ikon: Droplets, grup: 'Su hizmeti', yetki: 'karahidir', aciklama: 'Toplama deposu ve pompa, üç depo: 3B benzetim, grafik ve rapor' },
-  { yol: '/koy-3b', ad: 'Köy 3B benzetim', kisa: 'Köy 3B', ikon: Boxes, grup: 'Su hizmeti', yetki: 'koy3b', aciklama: 'Bağladığınız kuyu, kaynak ve depolardan her köyün 3B su benzetimi' },
+  { yol: '/koy-3b', ad: '3B harita', kisa: '3B harita', ikon: Boxes, grup: 'Su hizmeti', yetki: 'koy3b', aciklama: 'Haritada bağlı bir tesise dokunun; o su ağının 3B maketi, pompası ve benzetimi açılır' },
   { yol: '/izleme', ad: 'Su izleme', ikon: Waves, grup: 'Su hizmeti', yetki: 'izleme', modul: 'telemetri', aciklama: 'Köylerde depo durumu, kalan su, kaçak ve vanalar' },
   { yol: '/su-kalitesi', ad: 'Su kalitesi ve klor', kisa: 'Su kalitesi', ikon: FlaskConical, grup: 'Su hizmeti', yetki: 'suKalite', modul: 'telemetri', aciklama: 'Klor, pH, iletkenlik; klor hedefi ve uyarı sınırları' },
   { yol: '/abone', ad: 'Abone ve fatura', kisa: 'Abone', ikon: Receipt, grup: 'Su hizmeti', yetki: 'abone', modul: 'abone', aciklama: 'Aboneler, sayaç okuma, tüketim, şebeke kaybı ve faturalar' },

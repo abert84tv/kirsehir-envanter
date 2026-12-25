@@ -12,6 +12,7 @@ import { useVeri, useYaz, kuyruktaMi } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
 import { iyimserAriza } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
+import { grupKodlari } from '@/koy3b/ag';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { SIRADAKI, GECISLER, asama, slaDurum, yer, type Gecis } from '@/ortak/ariza';
 import { goreli, koordinat, sayi, tarih } from '@/lib/bicim';
@@ -38,7 +39,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const [ekip, setEkip] = useState(f.ekip);
   const { telefon } = useEkran();
   const [konumBekle, setKonumBekle] = useState(false);
-  const { yetki, kullanici } = useOturum();
+  const { yetki, kullanici, sayfa: sayfaYetki } = useOturum();
   const onay = useOnay();
   const kb = useKayitBildir();
   const git = useNavigate();
@@ -54,6 +55,8 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const secEkip = ekipBilgi(ekip);
   const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar'], x => ({ is: { tur: 'ariza', arg: x }, aciklama: `${x.no} · ${ARIZA_DURUM[x.durum].ad}`, iyimser: iyimserAriza(x) }));
   const t = tesisler.data?.find(x => x.dbId === f.tesisDbId) || null;
+  // bağlı bir su ağındaki tesisin arızasından tek dokunuşla 3B haritaya (sayfa yetkisi açıksa)
+  const uc3 = !!t && sayfaYetki('koy3b') !== 'yok' && !!grupKodlari(tesisler.data || [], t.kod);
   const konum = f.nokta || (t?.lat != null ? { lat: t.lat, lon: t.lon! } : null);
   const sla = slaDurum(f);
   const gecisler = (GECISLER[f.durum] || []).filter(g => yetki(g.yetki) && f.yazilabilir);
@@ -134,7 +137,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
         {aciklama && <p className="alinti" style={{ whiteSpace: 'pre-line' }}>{aciklama}</p>}
         <dl className="ozellik-liste">
           <dt>Grup</dt><dd>{ARIZA_GRUP[f.grup || '']?.ad || '—'}</dd>
-          <dt>Tesis</dt><dd>{t ? <button className="baglanti-dugme" onClick={() => git(`/envanter?sec=${t.id}`)}>{t.kod} · {TUR[t.tur].ad}</button> : f.tesisKod || 'Şebeke (tesis yok)'}</dd>
+          <dt>Tesis</dt><dd>{t ? <><button className="baglanti-dugme" onClick={() => git(`/envanter?sec=${t.id}`)}>{t.kod} · {TUR[t.tur].ad}</button>{uc3 && <> · <button className="baglanti-dugme" onClick={() => git(`/koy-3b?tesis=${encodeURIComponent(t.kod)}`)}>3B'de aç</button></>}</> : f.tesisKod || 'Şebeke (tesis yok)'}</dd>
           <dt>Yer</dt><dd>{yer(f) || '—'}</dd>
           <dt>Ekip</dt><dd className={f.ekip ? undefined : 'bos'}>{f.ekip || 'Atanmadı'}</dd>
           <dt>Açan</dt><dd>{f.acan || '—'} · {tarih(f.acildi, true)}</dd>

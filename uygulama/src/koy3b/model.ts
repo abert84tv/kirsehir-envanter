@@ -6,7 +6,7 @@ import type { KoyAgi } from './ag';
 
 export const ADIM_DK = 5;
 export const KURAL = { pompaKalkYuzde: 55, pompaDurYuzde: 97, dagitimLs: 4, kisiBasiL: 150, tahliyeLs: 10, olu: 0.05 };
-export interface Olaylar { enerjiKesik: boolean; pompaAriza: boolean; kaynakAz: boolean; sebekeKacak: boolean; tuketimCarpani: number; /** `${depoKodu}:giris|cikis|tahliye` → açık mı */ vana?: Record<string, boolean> }
+export interface Olaylar { enerjiKesik: boolean; pompaAriza: boolean; kaynakAz: boolean; sebekeKacak: boolean; tuketimCarpani: number; /** `${depoKodu}:giris|cikis|tahliye` → açık mı */ vana?: Record<string, boolean>; /** kuyu kodu → elle çalıştır / durdur (şamandırayı dinlemez) */ pompaElle?: Record<string, 'calistir' | 'durdur'> }
 export const OLAY_YOK: Olaylar = { enerjiKesik: false, pompaAriza: false, kaynakAz: false, sebekeKacak: false, tuketimCarpani: 1 };
 export type VanaYeri = 'giris' | 'cikis' | 'tahliye';
 export const VANA_AD: Record<VanaYeri, string> = { giris: 'giriş vanası', cikis: 'çıkış vanası', tahliye: 'dip tahliye vanası' };
@@ -48,7 +48,9 @@ export function adim(ag: KoyAgi, d: Durum, o: Olaylar): Akis {
       // kuyu: ilk bağlı depo seviyesine göre kalk/dur (RF); enerji ya da arıza yoksa
       const hedef = cikan[0].hedef, y = yuzde(d.hacim[hedef], kap(hedef));
       const olmaz = o.enerjiKesik || o.pompaAriza || !vanaAcik(o, hedef, 'giris');
-      if (d.pompa[n.kod] && (olmaz || y >= KURAL.pompaDurYuzde)) d.pompa[n.kod] = false;
+      const elle = o.pompaElle?.[n.kod];
+      if (elle) d.pompa[n.kod] = elle === 'calistir' && !olmaz;
+      else if (d.pompa[n.kod] && (olmaz || y >= KURAL.pompaDurYuzde)) d.pompa[n.kod] = false;
       else if (!d.pompa[n.kod] && !olmaz && y < KURAL.pompaKalkYuzde) d.pompa[n.kod] = true;
       if (d.pompa[n.kod]) {
         const q = n.debiLs * 3.6;
@@ -90,6 +92,10 @@ export function uyarilar(ag: KoyAgi, d: Durum, a: Akis, o: Olaylar): string[] {
   if (o.pompaAriza) l.push('Pompa arızalı: kuyular su basamıyor.');
   if (o.kaynakAz) l.push('Kaynak debisi düştü (dörtte bir).');
   if (o.sebekeKacak) l.push('Şebekede kaçak: köye giden suyun bir kısmı kayboluyor.');
+  for (const [kod, e] of Object.entries(o.pompaElle || {})) {
+    const k = ag.kenarlar.find(x => x.kaynak === kod), dolu = k && yuzde(d.hacim[k.hedef], ag.dugumler.find(x => x.kod === k.hedef)!.hacimM3) >= 99.5;
+    l.push(e === 'calistir' ? `${kod} pompası elle çalıştırılıyor${dolu ? `; ${k!.hedef} dolu, su taşma borusundan atılıyor` : ''}.` : `${kod} pompası elle durduruldu (şamandıra dinlenmiyor).`);
+  }
   for (const n of ag.dugumler) if (n.tur === 'depo') {
     const y = yuzde(d.hacim[n.kod], n.hacimM3);
     if (y < 15) l.push(`${n.kod} deposunda su bitmek üzere (%${Math.round(y)}).`);

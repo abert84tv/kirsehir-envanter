@@ -233,18 +233,37 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
     const b = L.latLngBounds(sigdir); sonSinir.current = null; merkezTut.current = b.getCenter();
     m.invalidateSize({ pan: false }); m.fitBounds(b, { padding: [40, 40], maxZoom: 17, animate: false });
   }, [sigdirAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Su ağı bağlantıları: tesisten depoya düz çizgi, ortasında akış yönünü gösteren ok
+  // Su ağı bağlantıları: tesisten depoya düz çizgi (tuvale çizilir, yüzlercesi hafif). Akış yönü oku ayrı katmanda ve yalnız
+  // yakınlaştırınca (≥ 13) ekranda görünen bağlantılara konur: 900 bağlantıda bile telefonda kaydırma ağırlaşmaz.
   const bagAnahtar = baglar ? baglar.map(x => `${x.a}|${x.b}|${x.renk}|${x.kesik ? 1 : 0}`).join(';') : '';
+  const baglarRef = useRef(baglar); baglarRef.current = baglar;
+  const okK = useRef<L.LayerGroup | null>(null);
   useEffect(() => {
     const k = katman.current; if (!k) return; k.b.clearLayers();
     for (const x of baglar || []) {
       L.polyline([x.a, x.b], { color: '#fff', weight: 6, opacity: .75, interactive: false }).addTo(k.b);
       L.polyline([x.a, x.b], { color: x.renk, weight: 3, opacity: .95, dashArray: x.kesik ? '6 6' : undefined }).bindTooltip(kacis(x.ipucu), { sticky: true }).addTo(k.b);
-      const orta: [number, number] = [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2];
-      const aci = Math.atan2(x.b[0] - x.a[0], x.b[1] - x.a[1]) * -180 / Math.PI;
-      L.marker(orta, { icon: L.divIcon({ className: 'bag-ok', html: `<span style="transform:rotate(${aci.toFixed(0)}deg);color:${x.renk}">➤</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false }).addTo(k.b);
     }
   }, [bagAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const m = harita.current; if (!m) return;
+    okK.current ??= L.layerGroup().addTo(m);
+    const ciz = () => {
+      const g = okK.current!; g.clearLayers();
+      if (m.getZoom() < 13) return;
+      const b = m.getBounds().pad(.1);
+      let n = 0;
+      for (const x of baglarRef.current || []) {
+        const orta: [number, number] = [(x.a[0] + x.b[0]) / 2, (x.a[1] + x.b[1]) / 2];
+        if (!b.contains(orta) || ++n > 150) continue;
+        const aci = Math.atan2(x.b[0] - x.a[0], x.b[1] - x.a[1]) * -180 / Math.PI;
+        L.marker(orta, { icon: L.divIcon({ className: 'bag-ok', html: `<span style="transform:rotate(${aci.toFixed(0)}deg);color:${x.renk}">➤</span>`, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false }).addTo(g);
+      }
+    };
+    ciz(); m.on('moveend zoomend', ciz);
+    return () => { m.off('moveend zoomend', ciz); };
+  }, [bagAnahtar, kucuk]);
+  useEffect(() => () => { okK.current = null; }, [kucuk]);
   // Ölçüm / kesit çizgisi
   useEffect(() => {
     const k = katman.current; if (!k) return; k.c.clearLayers();

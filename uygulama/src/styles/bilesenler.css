@@ -712,3 +712,11 @@ details summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: 
 .harita-bagla { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .bag-ok span { display: block; font-size: 13px; line-height: 16px; text-align: center; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
 .harita-uzak .bag-ok { display: none; }
+
+/* 3B harita: solda harita, sağda bağlı su ağları */
+.koy3b-harita { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s-4); align-items: start; }
+.koy3b-harita__ana { display: grid; gap: var(--s-3); min-width: 0; }
+.koy3b-harita__ara { position: relative; display: flex; align-items: center; gap: var(--s-2); max-width: 420px; }
+.koy3b-harita__kap { position: relative; height: min(70vh, 640px); }
+.koy3b-harita__yan { max-height: min(70vh, 640px); overflow: auto; }
+@media (max-width: 900px) { .koy3b-harita { grid-template-columns: 1fr; } .koy3b-harita__kap { height: 58vh; } .koy3b-harita__yan { max-height: none; } }

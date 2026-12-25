@@ -1,5 +1,5 @@
 // Tesis kartında "Su ağı ve 3B": bu kuyu, kaynak ya da deponun suyu hangi depoya verdiği (bağlantı) ve deponun yapı tipi.
-// Bağlantılar tesis kaydında tutulur; köy bağlandıkça Köy 3B benzetim sayfası o köyü kendiliğinden kurar.
+// Bağlantılar tesis kaydında tutulur; bağlı tesise 3B harita sayfasında dokununca o su ağının 3B maketi kurulur.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Boxes, MousePointerClick, Plus, X } from 'lucide-react';
@@ -49,7 +49,7 @@ export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yaza
     <Bolum baslik="Su ağı ve 3B" say={cikan.length + gelen.length}>
       <div style={{ display: 'grid', gap: 'var(--s-3)' }} data-testid="baglanti-bolumu">
         <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--fg-2)' }}>
-          {t.tur === 'depo' ? 'Bu depo suyu nereden alıyor, nereye veriyor?' : `Bu ${TUR[t.tur].ad.toLocaleLowerCase('tr')} suyu hangi depoya veriyor?`} Bağlantı kurulan köyün 3B benzetimi kendiliğinden oluşur.
+          {t.tur === 'depo' ? 'Bu depo suyu nereden alıyor, nereye veriyor?' : `Bu ${TUR[t.tur].ad.toLocaleLowerCase('tr')} suyu hangi depoya veriyor?`} Bağlantı kurulunca bu su ağının 3B maketi 3B harita sayfasında kendiliğinden oluşur.
         </p>
         {gelen.length > 0 && <div style={{ fontSize: 'var(--fs-sm)' }}><b>Suyu aldığı:</b> {gelen.map(x => `${x.kod} (${BAG_TUR[baglantilar(x).find(b => b.hedef === t.kod)!.tur].ad.split(' ')[0].toLocaleLowerCase('tr')})`).join(', ')}</div>}
         {cikan.length > 0
@@ -76,7 +76,7 @@ export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yaza
           <Alan etiket="Bir göz hacmi" birim="m³">{id => <Giris id={id} inputMode="decimal" value={gozH} disabled={!yazabilir} onChange={e => setGozH(e.target.value)} style={{ width: 100 }} />}</Alan>
           {yazabilir && <Dugme boy="kucuk" disabled={yaz.isPending || (tip === String(t.d?.yapiTip || '') && goz === String(t.d?.gozSayisi ?? '') && gozH === String(t.d?.gozHacim ?? ''))} onClick={depoKaydet}>Yapıyı kaydet</Dugme>}
         </div>}
-        {t.koy && <Link to={`/koy-3b?koy=${encodeURIComponent(`${t.ilce}|${t.koy}`)}`} className="btn btn--sade btn--kucuk" style={{ justifySelf: 'start' }}><Boxes size={14} aria-hidden /> {t.koy} köyünü 3B benzetimde aç</Link>}
+        {(cikan.length > 0 || gelen.length > 0) && <Link to={`/koy-3b?tesis=${encodeURIComponent(t.kod)}`} className="btn btn--sade btn--kucuk" style={{ justifySelf: 'start' }}><Boxes size={14} aria-hidden /> Bu su ağını 3B haritada aç</Link>}
       </div>
     </Bolum>);
 }

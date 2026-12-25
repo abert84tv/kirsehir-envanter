@@ -18,6 +18,15 @@ export const DEPO_TIP: Record<DepoTip, string> = {
   gomulu: 'Gömülü betonarme + üstünde manevra odası',
   betonarme: 'Toprak üstü betonarme + vana odası'
 };
+/** 3B parça seçenekleri (tesis kaydında d.maket; boşsa yapı tipinden gelir) */
+export type OdaTip = 'yok' | 'vana' | 'manevra';
+export const ODA_TIP: Record<OdaTip, string> = { yok: 'Oda yok', vana: 'Yanında vana odası', manevra: 'Üstünde manevra odası' };
+export interface MaketSecim { oda: OdaTip; /** kuyu: 3,0 × 2,0 m prefabrik pompa kabini */ kabin: boolean; cit: boolean; ges: boolean; /** kaynak: topraktan kaynayan göz sayısı */ kaynakGoz: number; kaptaj: boolean }
+export function maketSecim(t: Tesis, depoTip: DepoTip = 'prefabrik'): MaketSecim {
+  const m = (t.d?.maket && typeof t.d.maket === 'object' ? t.d.maket : {}) as Partial<MaketSecim>;
+  const oda: OdaTip = m.oda && m.oda in ODA_TIP ? m.oda : depoTip === 'gomulu' ? 'manevra' : 'vana';
+  return { oda, kabin: m.kabin ?? true, cit: m.cit ?? true, ges: m.ges ?? false, kaynakGoz: Math.max(1, Math.min(5, Number(m.kaynakGoz) || 3)), kaptaj: m.kaptaj ?? true };
+}
 /** Ağa giren tesis türleri */
 export const AG_TURLERI = ['kuyu', 'memba', 'depo'] as const;
 export type AgTur = (typeof AG_TURLERI)[number];
@@ -40,6 +49,7 @@ export interface Dugum {
   kod: string; tur: AgTur; tesis: Tesis; konum: LL; koy: string; ilce: string;
   /** depo */ hacimM3: number; gozSayisi: number; depoTip: DepoTip; nufus: number | null;
   /** kuyu ve kaynak */ debiLs: number; hmM: number; motorKw: number;
+  /** 3B parça seçenekleri */ maket: MaketSecim; gozHacim: number;
   /** bu düğümün ölçülerinden hangileri varsayım */ varsayim: string[];
 }
 export interface Kenar { kaynak: string; hedef: string; tur: BagTur; yol: LL[]; cizili: boolean; uzunlukM: number }
@@ -83,7 +93,7 @@ function dugumYap(t: Tesis & { tur: AgTur }): Dugum {
   }
   if (t.tur === 'memba' && !debi) { debi = VARSAYIM.kaynakLs; v.push(`debi ${VARSAYIM.kaynakLs} L/s`); }
   return { kod: t.kod, tur: t.tur, tesis: t, konum: [t.lat!, t.lon!], koy: t.koy, ilce: t.ilce, hacimM3: hacim || 0, gozSayisi: goz || 0, depoTip, nufus: sayi(d.nufus),
-    debiLs: debi || 0, hmM: hm || 0, motorKw: kw || 0, varsayim: v };
+    debiLs: debi || 0, hmM: hm || 0, motorKw: kw || 0, varsayim: v, maket: maketSecim(t, depoTip), gozHacim: gozH || (hacim && goz ? hacim / goz : VARSAYIM.gozM3) };
 }
 
 const koyAnahtari = (ilce: string, koy: string) => `${norm(ilce)}|${norm(koy)}`;
@@ -95,6 +105,32 @@ export function koyAgi(tesisler: Tesis[], hatlar: Hat[], ilce: string, koy: stri
   const secili = new Set(konumlu.filter(t => koyAnahtari(t.ilce, t.koy) === anahtar).map(t => t.kod));
   // köydeki tesislere bağlı (giden ya da gelen) dış tesisler de katılır
   for (const t of konumlu) for (const b of baglantilar(t)) if ((secili.has(t.kod) || secili.has(b.hedef)) && kodla.has(b.hedef)) { secili.add(t.kod); secili.add(b.hedef); }
+  return agKur(kodla, secili, hatlar, ilce, koy);
+}
+
+/** Bir tesisin bağlı olduğu su ağı grubu: bağlantılar boyunca (iki yönde) ulaşılan bütün kuyu, kaynak ve depolar. Bağlantısı yoksa null. */
+export function grupKodlari(tesisler: Tesis[], kod: string): Set<string> | null {
+  const konumlu = tesisler.filter(t => agTuru(t) && t.lat != null && t.lon != null);
+  const kom = new Map<string, Set<string>>(), ekle = (a: string, b: string) => { (kom.get(a) ?? kom.set(a, new Set()).get(a)!).add(b); };
+  const var_ = new Set(konumlu.map(t => t.kod));
+  for (const t of konumlu) for (const b of baglantilar(t)) if (var_.has(b.hedef) && b.hedef !== t.kod) { ekle(t.kod, b.hedef); ekle(b.hedef, t.kod); }
+  if (!kom.has(kod)) return null;
+  const g = new Set([kod]), yigin = [kod];
+  while (yigin.length) for (const k of kom.get(yigin.pop()!) ?? []) if (!g.has(k)) { g.add(k); yigin.push(k); }
+  return g;
+}
+export function grupAgi(tesisler: Tesis[], hatlar: Hat[], kod: string): KoyAgi | null {
+  const g = grupKodlari(tesisler, kod); if (!g) return null;
+  const kodla = new Map((tesisler.filter(t => agTuru(t) && t.lat != null && t.lon != null) as (Tesis & { tur: AgTur })[]).map(t => [t.kod, t]));
+  // grubun köyü: suyu köye veren depoların en çok geçen köyü (yoksa seçilen tesisin köyü)
+  const say = new Map<string, number>();
+  for (const k of g) { const t = kodla.get(k)!; if (t.tur === 'depo' && !baglantilar(t).some(b => kodla.get(b.hedef)?.tur === 'depo') && t.koy) say.set(`${t.ilce}|${t.koy}`, (say.get(`${t.ilce}|${t.koy}`) || 0) + 1); }
+  const sec = kodla.get(kod)!, enCok = [...say].sort((a, b) => b[1] - a[1])[0]?.[0] ?? `${sec.ilce}|${sec.koy}`;
+  const [ilce, koy] = enCok.split('|');
+  return agKur(kodla, g, hatlar, ilce, koy);
+}
+
+function agKur(kodla: Map<string, Tesis & { tur: AgTur }>, secili: Set<string>, hatlar: Hat[], ilce: string, koy: string): KoyAgi {
   const dugumler = [...secili].map(k => dugumYap(kodla.get(k)!)).sort((a, b) => ['memba', 'kuyu', 'depo'].indexOf(a.tur) - ['memba', 'kuyu', 'depo'].indexOf(b.tur) || a.kod.localeCompare(b.kod));
   const kenarlar: Kenar[] = [], eksikler: string[] = [];
   for (const n of dugumler) for (const b of baglantilar(n.tesis)) {

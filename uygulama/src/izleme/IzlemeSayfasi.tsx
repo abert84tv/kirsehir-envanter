@@ -1,5 +1,7 @@
 // PROGRAMIN 3. BÖLÜMÜ — Kuyu ve depo uzaktan izleme. Tasarım: Claude Doc "Kırşehir Envanter 3. bölüm".
 // Sekmeler: köy su durumu · kaçak ve su dengesi · uyarılar · vanalar · ölçüm noktaları · raporlar · sanal deneme tesisi.
+import { modulEtkin } from '@/ortak/ayarlar';
+import { useVeri } from '@/data/sorgular';
 import { useMemo, useState } from 'react';
 import { Waves, Database, AlertTriangle, FlaskConical, Lock, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -29,6 +31,7 @@ type Sekme = 'durum' | 'denge' | 'uyari' | 'vana' | 'nokta' | 'rapor';
 export default function IzlemeSayfasi() {
   const q = useIzleme();
   const { kip } = useOturum();
+  const raporAcik = modulEtkin(useVeri('kurum').data?.modul, 'teleRapor');
   const [sekme, setSekme] = useState<Sekme>('durum');
   const [secili, setSecili] = useState<number | null>(null);
   const [ara, setAra] = useState('');
@@ -66,7 +69,7 @@ export default function IzlemeSayfasi() {
   return (
     <Sayfa baslik="Su izleme" say={v.istasyonlar.length} dolgulu ayrinti={ayrinti}
       altBaslik={`${sayac('bos') + sayac('kritik')} köyde su bitiyor ya da bitti · ${sayac('azaliyor')} köyde azalıyor · ${sayac('veri_yok')} tesisten veri yok · ${alarm.filter(a => a.onem === 'kritik').length} kritik uyarı`}
-      arac={<Sekmeler etiket="Su izleme" secili={sekme} degis={setSekme} sekmeler={[{ id: 'durum', ad: 'Köy su durumu' }, { id: 'denge', ad: 'Kaçak ve denge' }, { id: 'uyari', ad: 'Uyarılar', say: alarm.length }, { id: 'vana', ad: 'Vanalar' }, { id: 'nokta', ad: 'Ölçüm noktaları' }, { id: 'rapor', ad: 'Raporlar' }]} />}
+      arac={<Sekmeler etiket="Su izleme" secili={sekme} degis={setSekme} sekmeler={[{ id: 'durum', ad: 'Köy su durumu' }, { id: 'denge', ad: 'Kaçak ve denge' }, { id: 'uyari', ad: 'Uyarılar', say: alarm.length }, { id: 'vana', ad: 'Vanalar' }, { id: 'nokta', ad: 'Ölçüm noktaları' }, ...(raporAcik ? [{ id: 'rapor' as const, ad: 'Raporlar' }] : [])]} />}
       eylem={<div style={{ display: 'flex', gap: 8 }}>{y.tanim && <Link className="btn btn--sade" to="/yonetim/izleme-tanim"><Settings2 size={16} aria-hidden />Tesis tanımları</Link>}<DisaAktarDugmesi rapor={() => koyDurumRaporu(v, oz)} /></div>}>
       {v.ornek && kip === 'deneme' && <Serit ton="uyari" ikon={<FlaskConical size={16} />}><b>Örnek veri.</b> Bu ekran 7 günlük bir benzetimi gösterir; gerçek ölçüm değildir. Denemek için bazı köylere bilerek sorun kondu: {Object.values(SENARYO).join(' · ')}.</Serit>}
       {sekme === 'durum' && <>

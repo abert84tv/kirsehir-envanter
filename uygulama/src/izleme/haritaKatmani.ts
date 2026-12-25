@@ -1,5 +1,6 @@
 // Haritada "Köylerde su durumu" katmanı: her izlenen deponun çevresine köyün su durumuna göre renkli halka.
 // Yetki: Su izleme sayfası kapalı olan kullanıcıya katman gösterilmez.
+import { modulEtkin } from '@/ortak/ayarlar';
 import { useMemo } from 'react';
 import { useOturum } from '@/data/oturum';
 import { useVeri } from '@/data/sorgular';
@@ -14,7 +15,7 @@ export const SU_HALKA_LEJANT: [string, string][] = (['bos', 'kritik', 'azaliyor'
 export function useSuDurumuHalkalari(tesisler: Tesis[], acik: boolean) {
   const { sayfa } = useOturum();
   const kurum = useVeri('kurum');
-  const izinli = sayfa('izleme') !== 'yok' && (kurum.data?.modul as Record<string, boolean> | undefined)?.telemetri !== false;
+  const izinli = sayfa('izleme') !== 'yok' && modulEtkin(kurum.data?.modul, 'izleme');
   const q = useIzleme(24 * 7, { enabled: acik && izinli });
   const ayar = useIzlemeAyar();
   return useMemo(() => {

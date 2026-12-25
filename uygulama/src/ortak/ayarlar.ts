@@ -7,7 +7,12 @@ export const MODULLER: { id: string; ad: string; aciklama: string; bagli?: strin
   { id: 'ekip', ad: 'Ekipler ve personel', aciklama: 'Ekipler sayfası: ekip, personel, izin ve iş yükü. Kapatılsa da işlerde ekip atanabilir.' },
   { id: 'raporlar', ad: 'Raporlar', aciklama: 'Raporlar sayfası. Listelerdeki “Dışa aktar” düğmesi ayrıca “Rapor ve veri dışa aktarma” yetkisine bağlıdır.' },
   { id: 'talep', ad: 'Dış talep', aciklama: 'Telefon, dilekçe ve web başvuruları.' },
-  { id: 'telemetri', ad: 'Telemetri ve su izleme', aciklama: 'Depo seviyesi, klor, pompa ölçümleri, su izleme ve su kalitesi.' },
+  { id: 'koy3b', ad: '3B harita', aciklama: 'Bağlı su ağlarının 3B maketi ve benzetimi. Eski ya da zayıf cihazlarda kapatılabilir.' },
+  { id: 'karahidir', ad: 'Karahıdır 3B sahası', aciklama: 'Karahıdır örnek sahasının 3B benzetimi, grafik ve raporu.' },
+  { id: 'telemetri', ad: 'Telemetri ve su izleme', aciklama: 'Cihazlar, son ölçümler ve alarmlar. Aşağıdaki bölümlerin ana anahtarı.' },
+  { id: 'izleme', ad: 'Su izleme', aciklama: 'Köylerde depo durumu, kalan su, kaçak ve vanalar.', bagli: 'telemetri' },
+  { id: 'suKalite', ad: 'Su kalitesi ve klor', aciklama: 'Klor, pH ve iletkenlik; hedef ve uyarı sınırları.', bagli: 'telemetri' },
+  { id: 'teleRapor', ad: 'Telemetri raporları', aciklama: 'Raporlar sayfasındaki telemetri ve su izleme raporları.', bagli: 'telemetri' },
   { id: 'abone', ad: 'Abone ve fatura', aciklama: 'Abone sayaçları, okuma, tüketim, şebeke kaybı ve faturalar.' },
   { id: 'sure', ad: 'Hedef süre', aciklama: 'Arızaların önceliğe göre çözülme süresi.', bagli: 'ariza' },
   { id: 'kanit', ad: 'Kanıt zorunluluğu', aciklama: 'Kapatırken fotoğraf ya da not istenir.', bagli: 'ariza' },
@@ -15,10 +20,15 @@ export const MODULLER: { id: string; ad: string; aciklama: string; bagli?: strin
 ];
 /** Eski programla aynı: hedef süre, telemetri, abone ve merkez onayı ayarı varsayılan kapalı; kanıt zorunluluğu ve diğerleri varsayılan açık. */
 export const modulAcik = (m: Record<string, boolean> | undefined, id: string) => (['sure', 'onay', 'telemetri', 'abone'].includes(id) ? m?.[id] === true : m?.[id] !== false);
+/** Sayfa ve bölümlerin görünürlüğü: modülün kendisi ve (varsa) ana modülü açık olmalı */
+export function modulEtkin(m: Record<string, boolean> | undefined, id: string): boolean {
+  const ana = MODULLER.find(x => x.id === id)?.bagli;
+  return modulAcik(m, id) && (!ana || modulEtkin(m, ana));
+}
 export function modulDegistir(m: Record<string, boolean>, id: string, ac: boolean): Record<string, boolean> {
   const y = { ...m, [id]: ac };
   const tanim = MODULLER.find(x => x.id === id);
-  if (ac && tanim?.bagli && y[tanim.bagli] === false) y[tanim.bagli] = true; // bağlı ayar açılırsa ana modül de açılır
+  if (ac && tanim?.bagli && !modulAcik(y, tanim.bagli)) y[tanim.bagli] = true; // bağlı ayar açılırsa ana modül de açılır
   return y;
 }
 export interface KvkkAyar { kurum: string; irtibat: string; adres: string; onayZorunlu: boolean }

@@ -10,8 +10,9 @@ import { useKayitBildir } from '@/ortak/kaydet';
 import type { TelemetriKural } from '@/lib/sunucu';
 import type { TelemetriCihaz } from '@/lib/tipler';
 import { sayi } from '@/lib/bicim';
+import { KANAL } from '@/izleme/teleRaporlar';
 
-export const KANAL: Record<string, [string, string]> = { seviye: ['Seviye', '%'], klor: ['Klor', 'mg/L'], debi: ['Debi', 'L/s'], basinc: ['Basınç', 'bar'], akim: ['Akım', 'A'], gerilim: ['Gerilim', 'V'] };
+export { KANAL };
 const OP: Record<string, string> = { '<': 'altına inerse', '<=': 'altına inerse ya da eşitse', '>': 'üstüne çıkarsa', '>=': 'üstüne çıkarsa ya da eşitse' };
 export const kuralYazi = (k: TelemetriKural) => `${(KANAL[k.kanal] || [k.kanal])[0]} ${sayi(k.esik, 2)} ${(KANAL[k.kanal] || ['', ''])[1]} ${OP[k.op] || k.op}`;
 /** Telemetri ayarını sunucu yalnız yönetici, müdür ve mühendise açar */

@@ -27,6 +27,39 @@ export function maketSecim(t: Tesis, depoTip: DepoTip = 'prefabrik'): MaketSecim
   const oda: OdaTip = m.oda && m.oda in ODA_TIP ? m.oda : depoTip === 'gomulu' ? 'manevra' : 'vana';
   return { oda, kabin: m.kabin ?? true, cit: m.cit ?? true, ges: m.ges ?? false, kaynakGoz: Math.max(1, Math.min(5, Number(m.kaynakGoz) || 3)), kaptaj: m.kaptaj ?? true };
 }
+/** 3B sayfasında seçili tesisin henüz kaydedilmemiş görünümü */
+export interface Taslak { kod: string; yapiTip?: DepoTip; gozSayisi?: number; gozHacim?: number; maket: Partial<MaketSecim> }
+/** Taslağı tesis kaydına uygular. Göz SAYISI değişince kayıtlı hacim korunur (bir göz = hacim / sayı);
+ *  toplam hacim yalnız "bir göz" hacmi açıkça seçilince değişir. */
+export function taslakUygula(t: Tesis, x: Taslak | null): Tesis {
+  if (!x || x.kod !== t.kod) return t;
+  const d: Record<string, unknown> = { ...t.d, maket: { ...((t.d?.maket as object) || {}), ...x.maket } };
+  if (x.yapiTip) d.yapiTip = x.yapiTip;
+  const sayisi = x.gozSayisi ?? (Number(t.d?.gozSayisi) || 0);
+  if (x.gozHacim) {
+    const n = sayisi || 1;
+    d.gozSayisi = n; d.gozHacim = x.gozHacim; d.hacim = n * x.gozHacim;
+  } else if (x.gozSayisi) {
+    const toplam = Number(String(t.d?.hacim ?? '').replace(',', '.')) || (Number(t.d?.gozSayisi) || 0) * (Number(t.d?.gozHacim) || 0);
+    d.gozSayisi = x.gozSayisi;
+    if (toplam > 0) { d.hacim = toplam; d.gozHacim = Math.round((toplam / x.gozSayisi) * 100) / 100; }
+  }
+  return { ...t, d };
+}
+/** `kaynak` → `hedef` bağlantısı eklenirse depolar birbirine su veren bir döngü oluşur mu? */
+export function donguOlur(tesisler: Tesis[], kaynak: string, hedef: string): boolean {
+  const kodla = new Map(tesisler.map(t => [t.kod, t]));
+  const gorulen = new Set<string>(), yigin = [hedef];
+  while (yigin.length) {
+    const k = yigin.pop()!;
+    if (k === kaynak) return true;
+    if (gorulen.has(k)) continue;
+    gorulen.add(k);
+    const t = kodla.get(k);
+    if (t) for (const b of baglantilar(t)) yigin.push(b.hedef);
+  }
+  return false;
+}
 /** Ağa giren tesis türleri */
 export const AG_TURLERI = ['kuyu', 'memba', 'depo'] as const;
 export type AgTur = (typeof AG_TURLERI)[number];
@@ -60,7 +93,7 @@ export interface KoyAgi {
   /** benzetim kurulabilir mi */ hazir: boolean; eksikler: string[]; varsayimlar: string[];
 }
 
-export const VARSAYIM = { depoM3: 50, gozM3: 25, kuyuLs: 3, kuyuHm: 120, kaynakLs: 2, nufus: 300, verim: 0.62 };
+export const VARSAYIM = { depoM3: 50, gozM3: 25, kuyuLs: 3, kuyuHm: 120, kaynakLs: 2, terfiLs: 3, terfiHm: 60, nufus: 300, verim: 0.62 };
 const ELEKTRIK = ['ag', 'og', 'dc'], UC_PAYI_M = 150;
 /** İki tesisi birleştiren kayıtlı su hattı (ilkinden ikinciye doğru); yoksa null */
 export function hatBul(a: LL, b: LL, hatlar: Hat[]): LL[] | null {
@@ -92,6 +125,12 @@ function dugumYap(t: Tesis & { tur: AgTur }): Dugum {
     if (!kw) kw = Math.round((9.81 * debi * hm) / 1000 / VARSAYIM.verim * 10) / 10;
   }
   if (t.tur === 'memba' && !debi) { debi = VARSAYIM.kaynakLs; v.push(`debi ${VARSAYIM.kaynakLs} L/s`); }
+  // depoda ya da kaynakta pompa: "terfi" bağlantısı varsa debi ve basma yüksekliği gerekir
+  if (t.tur !== 'kuyu' && baglantilar(t).some(b => b.tur === 'terfi')) {
+    if (!debi) { debi = VARSAYIM.terfiLs; v.push(`pompa debisi ${VARSAYIM.terfiLs} L/s`); }
+    if (!hm) { hm = VARSAYIM.terfiHm; v.push(`basma yüksekliği ${VARSAYIM.terfiHm} m`); }
+    if (!kw) kw = Math.round((9.81 * debi * hm) / 1000 / VARSAYIM.verim * 10) / 10;
+  }
   return { kod: t.kod, tur: t.tur, tesis: t, konum: [t.lat!, t.lon!], koy: t.koy, ilce: t.ilce, hacimM3: hacim || 0, gozSayisi: goz || 0, depoTip, nufus: sayi(d.nufus),
     debiLs: debi || 0, hmM: hm || 0, motorKw: kw || 0, varsayim: v, maket: maketSecim(t, depoTip), gozHacim: gozH || (hacim && goz ? hacim / goz : VARSAYIM.gozM3) };
 }
@@ -150,6 +189,11 @@ function agKur(kodla: Map<string, Tesis & { tur: AgTur }>, secili: Set<string>, 
   if (dugumler.length && !kenarlar.length) eksikler.push('Tesisler birbirine bağlanmamış: kuyuyu ya da kaynağı beslediği depoya bağlayın.');
   for (const d of dugumler) if (d.tur !== 'depo' && !kenarlar.some(k => k.kaynak === d.kod) && kenarlar.length) eksikler.push(`${d.kod} hiçbir depoya bağlı değil (benzetimde yok sayılır).`);
   for (const d of depolar) if (!besleyen(d.kod).length && kenarlar.length) eksikler.push(`${d.kod} deposunu besleyen bağlantı yok.`);
+  // birbirine su veren depolar: köye giden su hesaplanamaz, kullanıcıya nedeni söylenir
+  const ulasir = (a: string, b: string, gorulen = new Set<string>()): boolean =>
+    kenarlar.some(k => k.kaynak === a && !gorulen.has(k.hedef) && (k.hedef === b || (gorulen.add(k.hedef), ulasir(k.hedef, b, gorulen))));
+  const dongu = depolar.filter(d => ulasir(d.kod, d.kod)).map(d => d.kod);
+  if (dongu.length) eksikler.push(`${dongu.join(', ')} depoları birbirine su veriyor; köye giden su hesaplanamıyor. Bağlantılardan birini kaldırın.`);
   for (const k of kenarlar) if (k.tur === 'cazibe' && kodla.get(k.kaynak)?.tur === 'kuyu') eksikler.push(`${k.kaynak} kuyu olduğu hâlde bağlantısı cazibe seçilmiş; pompalı kuyu için terfi seçin.`);
   const nufusKayit = depolar.map(d => d.nufus).filter((n): n is number => !!n);
   const nufus = nufusKayit.length ? nufusKayit.reduce((a, b) => a + b, 0) : VARSAYIM.nufus;

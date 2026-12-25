@@ -20,6 +20,7 @@ export interface VeriKaynagi {
   basvurular(): Promise<Sonuc<Basvuru[]>>;
   telemetriCihaz(): Promise<Sonuc<TelemetriCihaz[]>>;
   telemetriAlarm(): Promise<Sonuc<TelemetriAlarm[]>>;
+  telemetriGecmis(cihazId: number, kanal: string, saat: number): Promise<Sonuc<[number, number][]>>;
   fotolar(tesisDbId: number): Promise<Sonuc<Foto[]>>;
   /** Bir arızaya bağlı (öncesi/sonrası) fotoğraflar */
   arizaFotolar(arizaDbId: number): Promise<Sonuc<Foto[]>>;
@@ -57,6 +58,7 @@ export const canliKaynak: VeriKaynagi = {
   tesisler: S.tesisListesi, arizalar: S.arizaListesi, isEmirleri: S.isEmriListesi, denemeler: S.denemeListesi, notlar: S.notListesi,
   hatlar: S.hatListesi, kurum: S.kurumVeri, kullanicilar: S.kullaniciListesi, denetim: () => S.denetimListesi(500), cop: S.copListesi,
   basvurular: S.basvuruListesi, telemetriCihaz: S.telemetriCihazListesi, telemetriAlarm: () => S.telemetriAlarmListesi(30),
+  telemetriGecmis: S.telemetriGecmis,
   fotolar: S.fotoListesi, arizaFotolar: S.arizaFotoListesi, arizaEkKaydet: (id, ek) => S.arizaEkKaydet(id, ek), tesisKaydet: S.tesisKaydet,
   async arizaKaydet(a) {
     // Numara nesnenin üstünde kalır: bağlantı tam gönderirken koparsa sonraki deneme aynı numarayla gider
@@ -124,6 +126,13 @@ export const denemeKaynak: VeriKaynagi = {
   denemeler: () => ok(v => v.denemeler), notlar: () => ok(v => v.notlar), hatlar: () => ok(v => v.hatlar),
   kurum: () => ok(v => v.kurum), kullanicilar: () => ok(v => v.kullanicilar), denetim: () => ok(v => v.denetim),
   cop: () => ok(v => v.cop), basvurular: () => ok(v => v.basvurular), telemetriCihaz: () => ok(v => v.telemetriCihaz),
+  telemetriGecmis: (id, kanal, saat) => ok(v => {
+    // örnek geçmiş: son değerin çevresinde gün içinde dalgalanan 150 nokta
+    const son = v.telemetriCihaz.find(c => c.id === id)?.degerler[kanal];
+    if (son == null) return [];
+    const adim = (saat * 3600_000) / 150, simdi = Date.now();
+    return Array.from({ length: 150 }, (_, i) => { const t = simdi - (149 - i) * adim; return [t, Math.max(0, +(son * (1 + 0.18 * Math.sin((t / 3600_000 / 24) * 2 * Math.PI + id)) ).toFixed(2))] as [number, number]; });
+  }),
   telemetriAlarm: () => ok(v => v.telemetriAlarm), fotolar: id => ok(() => denemeFoto.filter(f => f.tesisDbId === id)),
   arizaFotolar: id => ok(() => denemeFoto.filter(f => f.arizaDbId === id)),
   async arizaEkKaydet(id, ek) {

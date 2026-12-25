@@ -1,12 +1,17 @@
 // Raporlar: soldaki listeden rapor seçilir, dönem ve süzgeç verilir; aynı rapor ekranda grafik ve tabloyla görünür, Excel/Word/PDF/resim olarak alınır.
 import { useMemo } from 'react';
-import { BarChart3, Boxes, ClipboardList, Database, MessageSquareText, Network, Wrench, Waves } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Activity, BarChart3, Boxes, ClipboardList, Database, MessageSquareText, Network, Wrench, Waves } from 'lucide-react';
 import { useOturum } from '@/data/oturum';
 import { useIzleme } from '@/izleme/veri';
 import { useIzlemeAyar } from '@/izleme/ayar';
+import { kaynak } from '@/data/kaynak';
+import { kipOku } from '@/lib/kip';
+import { modulEtkin } from '@/ortak/ayarlar';
+import type { TeleVeri } from '@/izleme/teleRaporlar';
 import { Sayfa } from '@/layout/Sayfa';
 import { useVeri } from '@/data/sorgular';
-import { Giris, Iskelet, Secim as SecimKutusu } from '@/ui/temel';
+import { Giris, Iskelet, Secim as SecimKutusu, Serit } from '@/ui/temel';
 import { DisaAktarDugmesi, RaporGorunumu, TarihAraligi, varsayilanAralik } from '@/ui/rapor';
 import { useEkran } from '@/ui/ekran';
 import { useParam } from '@/ortak/param';
@@ -15,7 +20,25 @@ import { ILCELER } from '@/ortak/tesis';
 import { HAREKET_AD, MALZEME_KAT } from '@/ortak/ambar';
 import { TALEP_KANAL, TESIS_TURLERI, TUR } from '@/lib/sabitler';
 
-const GRUP_IKON: Record<string, React.ReactNode> = { Genel: <BarChart3 />, Envanter: <Database />, İşler: <ClipboardList />, Talepler: <MessageSquareText />, Ambar: <Boxes />, Bakım: <Wrench />, Şebeke: <Network />, 'Su izleme': <Waves /> };
+const GRUP_IKON: Record<string, React.ReactNode> = { Genel: <BarChart3 />, Envanter: <Database />, İşler: <ClipboardList />, Talepler: <MessageSquareText />, Ambar: <Boxes />, Bakım: <Wrench />, Şebeke: <Network />, 'Su izleme': <Waves />, Telemetri: <Activity /> };
+
+/** Telemetri raporlarının verisi; geçmiş yalnız ölçüm özetinde, seçilen dönemin başından bugüne (en çok 30 gün) çekilir */
+async function teleVeri(rapor: string, bas: string): Promise<TeleVeri> {
+  const k = kaynak();
+  const [c, a] = await Promise.all([k.telemetriCihaz(), k.telemetriAlarm()]);
+  if (!c.ok) throw new Error(c.err);
+  if (!a.ok) throw new Error(a.err);
+  const gecmis: TeleVeri['gecmis'] = {};
+  if (rapor === 'tele-olcum') {
+    const saat = Math.min(720, Math.max(1, Math.ceil((Date.now() - new Date(`${bas}T00:00:00`).getTime()) / 3600_000)));
+    for (const x of c.data) await Promise.all(Object.keys(x.degerler).map(async kanal => {
+      const r = await k.telemetriGecmis(x.id, kanal, saat);
+      if (!r.ok) throw new Error(r.err);
+      gecmis[`${x.id}:${kanal}`] = r.data;
+    }));
+  }
+  return { cihaz: c.data, alarm: a.data, gecmis, ornek: kipOku() === 'deneme' };
+}
 
 export default function Raporlar() {
   const { telefon } = useEkran();
@@ -28,14 +51,16 @@ export default function Raporlar() {
     kat: useParam('kat'), hareket: useParam('hareket'), grupla: useParam('grupla'), koy: useParam('koy')
   };
   const { sayfa } = useOturum();
-  const gruplar = RAPOR_GRUPLARI.filter(g => g !== 'Su izleme' || (sayfa('izleme') !== 'yok' && kurum.data?.modul?.telemetri !== false));
+  const teleAcik = modulEtkin(kurum.data?.modul, 'teleRapor');
+  const gruplar = RAPOR_GRUPLARI.filter(g => (g === 'Su izleme' ? teleAcik && modulEtkin(kurum.data?.modul, 'izleme') && sayfa('izleme') !== 'yok' : g === 'Telemetri' ? teleAcik && sayfa('telemetri') !== 'yok' : true));
   const tanim = RAPORLAR.find(r => r.id === rid && gruplar.includes(r.grup)) || RAPORLAR[0];
   const izleme = useIzleme(24 * 7, { enabled: tanim.grup === 'Su izleme' }); const izAyar = useIzlemeAyar();
+  const tele = useQuery<TeleVeri, Error>({ queryKey: [kipOku(), 'teleRapor', tanim.id, tanim.id === 'tele-olcum' ? bas : ''], enabled: tanim.grup === 'Telemetri', staleTime: 60_000, queryFn: () => teleVeri(tanim.id, bas) });
   const secim: Secim = { ...bosSecim({ bas, son }), ...Object.fromEntries(Object.entries(p).map(([k, [d]]) => [k, d])) } as Secim;
   const anahtar = JSON.stringify(secim);
-  const yuk = tesis.isLoading || ariza.isLoading || kurum.isLoading || (tanim.grup === 'Su izleme' && izleme.isLoading);
-  const rapor = useMemo(() => tanim.kur({ tesisler: tesis.data || [], arizalar: ariza.data || [], kurum: kurum.data || null, hatlar: hat.data || [], isEmirleri: isEmri.data || [], cop: cop.data || [], izleme: izleme.data || null, izlemeSinir: izAyar.data?.ayar.sinir }, JSON.parse(anahtar) as Secim),
-    [tanim, tesis.data, ariza.data, kurum.data, hat.data, isEmri.data, cop.data, anahtar, izleme.data, izAyar.data]);
+  const yuk = tesis.isLoading || ariza.isLoading || kurum.isLoading || (tanim.grup === 'Su izleme' && izleme.isLoading) || (tanim.grup === 'Telemetri' && tele.isLoading);
+  const rapor = useMemo(() => tanim.kur({ tesisler: tesis.data || [], arizalar: ariza.data || [], kurum: kurum.data || null, hatlar: hat.data || [], isEmirleri: isEmri.data || [], cop: cop.data || [], izleme: izleme.data || null, izlemeSinir: izAyar.data?.ayar.sinir, telemetri: tele.data || null }, JSON.parse(anahtar) as Secim),
+    [tanim, tesis.data, ariza.data, kurum.data, hat.data, isEmri.data, cop.data, anahtar, izleme.data, izAyar.data, tele.data]);
   const ekipler = (kurum.data?.ekip || []).map(e => e.ad);
   const sec = (id: string) => { setRid(id); const yeni = RAPORLAR.find(r => r.id === id); for (const k of Object.keys(p) as SuzgecId[]) if (!yeni?.suzgec.includes(k)) p[k][1](''); };
   const kutu = (id: SuzgecId, ad: string, secenek: [string, string][], hepsi = 'Hepsi') => (
@@ -75,6 +100,7 @@ export default function Raporlar() {
             {tanim.suzgec.length > 0 && <div className="raporlar__suzgecler">{tanim.suzgec.map(k => suzgec[k]())}
               {etkin > 0 && <button type="button" className="baglanti-dugme" onClick={() => tanim.suzgec.forEach(k => p[k][1](''))}>Süzgeçleri temizle ({etkin})</button>}</div>}
           </section>
+          {tanim.grup === 'Telemetri' && tele.error && <Serit ton="tehlike">Telemetri verisi alınamadı: {tele.error.message}</Serit>}
           {yuk ? <div className="kart" style={{ padding: 'var(--s-5)' }}><Iskelet y={160} /></div> : <RaporGorunumu rapor={rapor} />}
         </div>
       </div>

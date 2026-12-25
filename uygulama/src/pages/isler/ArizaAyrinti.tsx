@@ -19,7 +19,7 @@ import { goreli, koordinat, sayi, tarih } from '@/lib/bicim';
 import { ArizaFormu } from './ArizaFormu';
 import { AsamaFotoDugme, BeklemePenceresi, KapanisPenceresi, useAsamaSay } from './Kapanis';
 import { ASAMA_AD, ekipDurumu, fotoAsama, hurdaOku, tekrarEden, tutanakHazirla, tutanakHtml, zimmetEksik } from '@/ortak/saha';
-import { modulAcik } from '@/ortak/ayarlar';
+import { modulAcik, modulEtkin } from '@/ortak/ayarlar';
 import { useParam } from '@/ortak/param';
 import { useQueryClient } from '@tanstack/react-query';
 import { kipOku } from '@/lib/kip';
@@ -56,7 +56,7 @@ export function ArizaAyrinti({ ariza: f, kapat }: { ariza: Ariza; kapat: () => v
   const yaz = useYaz((x: Ariza) => kaynak().arizaKaydet(x), ['arizalar'], x => ({ is: { tur: 'ariza', arg: x }, aciklama: `${x.no} · ${ARIZA_DURUM[x.durum].ad}`, iyimser: iyimserAriza(x) }));
   const t = tesisler.data?.find(x => x.dbId === f.tesisDbId) || null;
   // bağlı bir su ağındaki tesisin arızasından tek dokunuşla 3B haritaya (sayfa yetkisi açıksa)
-  const uc3 = !!t && sayfaYetki('koy3b') !== 'yok' && !!grupKodlari(tesisler.data || [], t.kod);
+  const uc3 = !!t && sayfaYetki('koy3b') !== 'yok' && modulEtkin(kurum.data?.modul, 'koy3b') && !!grupKodlari(tesisler.data || [], t.kod);
   const konum = f.nokta || (t?.lat != null ? { lat: t.lat, lon: t.lon! } : null);
   const sla = slaDurum(f);
   const gecisler = (GECISLER[f.durum] || []).filter(g => yetki(g.yetki) && f.yazilabilir);

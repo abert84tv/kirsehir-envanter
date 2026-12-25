@@ -11,8 +11,9 @@ import { uzunluk } from './hat';
 import type { IzlemeVeri } from '@/izleme/tipler';
 import type { KaliteSinir } from '@/izleme/kalite';
 import { izlemeRaporu, IZLEME_RAPORLARI, type IzlemeRaporId } from '@/izleme/raporlar';
+import { alarmRaporu, cihazDurumRaporu, olcumOzetRaporu, type TeleVeri } from '@/izleme/teleRaporlar';
 
-export interface RaporVeri { tesisler: Tesis[]; arizalar: Ariza[]; kurum: KurumVeri | null; hatlar: Hat[]; isEmirleri: IsEmri[]; cop: CopOge[]; /** Su izleme verisi: yalnız Su izleme raporları seçilince yüklenir */ izleme?: IzlemeVeri | null; izlemeSinir?: KaliteSinir }
+export interface RaporVeri { tesisler: Tesis[]; arizalar: Ariza[]; kurum: KurumVeri | null; hatlar: Hat[]; isEmirleri: IsEmri[]; cop: CopOge[]; /** Su izleme verisi: yalnız Su izleme raporları seçilince yüklenir */ izleme?: IzlemeVeri | null; izlemeSinir?: KaliteSinir; /** Telemetri cihaz verisi: yalnız Telemetri raporları seçilince yüklenir */ telemetri?: TeleVeri | null }
 export interface Secim { aralik: Aralik; ilce: string; tur: string; durum: string; ekip: string; kanal: string; kat: string; hareket: string; grupla: string; koy: string }
 export type SuzgecId = 'ilce' | 'tur' | 'durum' | 'ekip' | 'kanal' | 'kat' | 'hareket' | 'grupla' | 'koy';
 export interface RaporTanim { id: string; ad: string; grup: string; aciklama: string; tarihli: boolean; suzgec: SuzgecId[]; durumlar?: [string, string][]; gruplar?: [string, string][]; kur: (v: RaporVeri, s: Secim) => Rapor }
@@ -302,5 +303,12 @@ for (const r of IZLEME_RAPORLARI.filter(x => x.tarihli)) RAPORLAR.push({ id: `iz
     const rap = izlemeRaporu(r.id as IzlemeRaporId, iz, s.aralik, { oz: new Map(), istasyon: ist, sinir: v.izlemeSinir });
     return { ...rap, filtre: suzgecMetni(s, this.suzgec, this) };
   } });
+// ── Telemetri cihazları
+const TELE_YOK: TeleVeri = { cihaz: [], alarm: [], gecmis: {} };
+RAPORLAR.push(
+  { id: 'tele-durum', grup: 'Telemetri', ad: 'Cihaz durumu ve son ölçümler', aciklama: 'Her cihazın çevrimiçi durumu ve gönderdiği son değerler.', tarihli: false, suzgec: ['ilce', 'koy'], kur: (v, s) => cihazDurumRaporu(v.telemetri || TELE_YOK, s) },
+  { id: 'tele-olcum', grup: 'Telemetri', ad: 'Ölçüm özeti', aciklama: 'Dönemde her cihaz ve ölçüm için en düşük, ortalama ve en yüksek değer (en çok son 30 gün).', tarihli: true, suzgec: ['ilce', 'koy'], kur: (v, s) => olcumOzetRaporu(v.telemetri || TELE_YOK, s) },
+  { id: 'tele-alarm', grup: 'Telemetri', ad: 'Alarmlar', aciklama: 'Dönemde açılan telemetri alarmları, süreleri ve sınır değerleri.', tarihli: true, suzgec: ['ilce', 'koy'], kur: (v, s) => alarmRaporu(v.telemetri || TELE_YOK, s) }
+);
 export const RAPOR_GRUPLARI = [...new Set(RAPORLAR.map(r => r.grup))];
 export const bosSecim = (aralik: Aralik): Secim => ({ aralik, ilce: '', tur: '', durum: '', ekip: '', kanal: '', kat: '', hareket: '', grupla: '', koy: '' });

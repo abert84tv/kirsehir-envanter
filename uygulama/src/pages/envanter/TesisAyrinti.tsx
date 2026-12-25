@@ -17,7 +17,7 @@ import { useFotolar, useVeri, useYaz, VeriHatasi } from '@/data/sorgular';
 import { useQueryClient } from '@tanstack/react-query';
 import { kipOku } from '@/lib/kip';
 import { kaynak } from '@/data/kaynak';
-import { fotoKuyrugaEkle } from '@/data/fotoKuyruk';
+import { FOTO_BELLEKTE, fotoKuyrugaEkle } from '@/data/fotoKuyruk';
 import { kucult } from '@/lib/sunucu';
 import { iyimserNot } from '@/data/kuyruk';
 import { useOturum } from '@/data/oturum';
@@ -188,7 +188,8 @@ export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: 
               setFotoBekle(dosyalar.length);
               let tamam = 0, sirada = 0;
               // İnternet yoksa fotoğraf bu cihazda bekler; bağlantı gelince kendiliğinden gönderilir
-              const sirala = async (d: Blob) => { const k = await kucult(d); await fotoKuyrugaEkle(k.blob, { dbId: t.dbId!, kod: t.kod }, ''); sirada++; };
+              let bellekte = false;
+              const sirala = async (d: Blob) => { const k = await kucult(d); if (!(await fotoKuyrugaEkle(k.blob, { dbId: t.dbId!, kod: t.kod }, '')).kalici) bellekte = true; sirada++; };
               for (const d of dosyalar) {
                 try {
                   if (kipOku() === 'canli' && navigator.onLine === false) await sirala(d);
@@ -199,7 +200,8 @@ export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: 
                 } catch { kb.hata(new VeriHatasi('Fotoğraf okunamadı; başka bir kare deneyin.')); break; }
                 setFotoBekle(x => x - 1);
               }
-              if (sirada) kb.basari(`${sirada} fotoğraf bu cihazda saklandı; internet gelince gönderilecek.`);
+              if (bellekte) kb.hata(new VeriHatasi(FOTO_BELLEKTE));
+              else if (sirada) kb.basari(`${sirada} fotoğraf bu cihazda saklandı; internet gelince gönderilecek.`);
               if (tamam) { kb.basari(`${tamam} fotoğraf eklendi.`); qc.invalidateQueries({ queryKey: [kipOku(), 'foto', t.dbId] }); }
               setFotoBekle(0);
             }} />

@@ -25,7 +25,7 @@ import { TesisFormu } from './envanter/TesisFormu';
 import { useOturum } from '@/data/oturum';
 import { KoordinatPenceresi } from './harita/KoordinatPenceresi';
 import type { Tesis } from '@/lib/tipler';
-import { agTuru, BAG_RENK, BAG_TUR, baglantilar, baglantiYaz, haritaBaglari, varsayilanTur, type BagTur } from '@/koy3b/ag';
+import { agTuru, BAG_RENK, BAG_TUR, baglantilar, baglantiYaz, donguOlur, haritaBaglari, varsayilanTur, type BagTur } from '@/koy3b/ag';
 import { useBaglantiYaz } from './envanter/BaglantiBolumu';
 import { uzunluk, uzunlukYaz } from '@/ortak/hat';
 
@@ -129,6 +129,7 @@ export default function Harita() {
     if (t.id === k.id) { setBagla({ ...bagla, hedef: undefined, uyari: 'Aynı tesis seçildi; suyu verdiği depoya dokunun.' }); return; }
     if (t.tur !== 'depo') { setBagla({ ...bagla, uyari: `${t.kod} bir depo değil; su yalnız depoya bağlanır.` }); return; }
     if (baglantilar(k).some(b => b.hedef === t.kod)) { setBagla({ ...bagla, uyari: `${k.kod} zaten ${t.kod} deposuna bağlı.` }); return; }
+    if (k.tur === 'depo' && donguOlur(T, k.kod, t.kod)) { setBagla({ ...bagla, hedef: undefined, uyari: `${t.kod} zaten ${k.kod} deposuna su veriyor; iki depo birbirine bağlanamaz.` }); return; }
     setBagla({ ...bagla, hedef: t.id, tur: k.tur === 'depo' ? 'isale' : bagla.tur, uyari: undefined });
   };
   const baglaKaydet = async () => {

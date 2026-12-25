@@ -6,13 +6,15 @@ import { Boxes, MousePointerClick, Plus, X } from 'lucide-react';
 import type { Tesis } from '@/lib/tipler';
 import { Bolum } from '@/layout/Sayfa';
 import { Alan, Dugme, Giris, IkonDugme, Secim } from '@/ui/temel';
+import { useOturum } from '@/data/oturum';
+import { modulEtkin } from '@/ortak/ayarlar';
 import { useVeri, useYaz } from '@/data/sorgular';
 import { kaynak } from '@/data/kaynak';
 import { iyimserTesis } from '@/data/kuyruk';
 import { useKayitBildir } from '@/ortak/kaydet';
 import { uzunluk, uzunlukYaz } from '@/ortak/hat';
 import { TUR } from '@/lib/sabitler';
-import { agTuru, BAG_TUR, baglantilar, baglantiYaz, DEPO_TIP, varsayilanTur, type BagTur, type DepoTip } from '@/koy3b/ag';
+import { agTuru, BAG_TUR, baglantilar, baglantiYaz, DEPO_TIP, donguOlur, varsayilanTur, type BagTur, type DepoTip } from '@/koy3b/ag';
 
 const UZAK_M = 25_000;
 
@@ -25,7 +27,8 @@ export function useBaglantiYaz() {
 }
 
 export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yazabilir: boolean; haritadaBagla?: () => void }) {
-  const tesisler = useVeri('tesisler');
+  const tesisler = useVeri('tesisler'), kurum = useVeri('kurum');
+  const { sayfa } = useOturum();
   const { kaydet, bekliyor } = useBaglantiYaz();
   const yaz = { isPending: bekliyor };
   const [hedef, setHedef] = useState('');
@@ -38,9 +41,10 @@ export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yaza
   const gelen = useMemo(() => l.filter(x => baglantilar(x).some(b => b.hedef === t.kod)), [l, t.kod]);
   const mesafe = (x: Tesis) => (t.lat != null && x.lat != null ? uzunluk([[t.lat, t.lon!], [x.lat, x.lon!]]) : Infinity);
   // aday depolar: önce aynı köy, sonra yakın olanlar (25 km içinde)
-  const adaylar = useMemo(() => l.filter(x => x.tur === 'depo' && x.kod !== t.kod && !cikan.some(b => b.hedef === x.kod) && (x.koy === t.koy || mesafe(x) < UZAK_M))
+  const adaylar = useMemo(() => l.filter(x => x.tur === 'depo' && x.kod !== t.kod && !cikan.some(b => b.hedef === x.kod) && !(t.tur === 'depo' && donguOlur(l, t.kod, x.kod)) && (x.koy === t.koy || mesafe(x) < UZAK_M))
     .sort((a, b) => Number(b.koy === t.koy) - Number(a.koy === t.koy) || mesafe(a) - mesafe(b)).slice(0, 40), [l, t.kod, t.koy, cikan.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!agTuru(t)) return null;
+  const ucBoyut = modulEtkin(kurum.data?.modul, 'koy3b') && sayfa('koy3b') !== 'yok';
   const ekle = () => { if (!hedef) return; void kaydet(baglantiYaz(t, [...cikan, { hedef, tur }]), `${t.kod} → ${hedef} bağlantısı eklendi.`); setHedef(''); };
   const kaldir = (kod: string) => void kaydet(baglantiYaz(t, cikan.filter(b => b.hedef !== kod)), `${t.kod} → ${kod} bağlantısı kaldırıldı.`);
   const depoKaydet = () => void kaydet({ ...t, d: { ...t.d, yapiTip: tip || null, gozSayisi: goz ? Number(goz) : null, gozHacim: gozH ? Number(gozH.replace(',', '.')) : null } }, `${t.kod} depo yapısı kaydedildi.`);
@@ -76,7 +80,7 @@ export function BaglantiBolumu({ t, yazabilir, haritadaBagla }: { t: Tesis; yaza
           <Alan etiket="Bir göz hacmi" birim="m³">{id => <Giris id={id} inputMode="decimal" value={gozH} disabled={!yazabilir} onChange={e => setGozH(e.target.value)} style={{ width: 100 }} />}</Alan>
           {yazabilir && <Dugme boy="kucuk" disabled={yaz.isPending || (tip === String(t.d?.yapiTip || '') && goz === String(t.d?.gozSayisi ?? '') && gozH === String(t.d?.gozHacim ?? ''))} onClick={depoKaydet}>Yapıyı kaydet</Dugme>}
         </div>}
-        {(cikan.length > 0 || gelen.length > 0) && <Link to={`/koy-3b?tesis=${encodeURIComponent(t.kod)}`} className="btn btn--sade btn--kucuk" style={{ justifySelf: 'start' }}><Boxes size={14} aria-hidden /> Bu su ağını 3B haritada aç</Link>}
+        {ucBoyut && (cikan.length > 0 || gelen.length > 0) && <Link to={`/koy-3b?tesis=${encodeURIComponent(t.kod)}`} className="btn btn--sade btn--kucuk" style={{ justifySelf: 'start' }}><Boxes size={14} aria-hidden /> Bu su ağını 3B haritada aç</Link>}
       </div>
     </Bolum>);
 }

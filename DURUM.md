@@ -1,6 +1,18 @@
 # Kırşehir Su ve Elektrik Tesisleri Envanteri — Durum Raporu
 4 Eylül 2026 · programın bütünü gözden geçirildi
 
+## Sürüm 233 (25 Aralık 2026) — `koy-3b-ve-iki-hata` dalında, canlıya alınmadı
+- Benzetim: depodan depoya "terfi" bağlantısı artık pompayla çalışır (elektrik kesilince basmaz); iki depoya basan kuyu kapalı vanalı depoya su vermez; depoların birbirine bağlanması engellenir.
+- 3B görünümünden göz sayısı değiştirmek kayıtlı depo hacmini değiştirmez.
+- 3B sahneden çıkınca bellekte kalıntı bırakan iki sızıntı giderildi (3B harita ve Karahıdır). Uydu görüntüsü önbelleği son 3 köyle sınırlandı.
+- Modül anahtarları: 3B harita, Karahıdır 3B sahası; telemetri altında Su izleme, Su kalitesi ve klor, Telemetri raporları.
+- Raporlar › Telemetri: cihaz durumu, ölçüm özeti, alarmlar. Sunucudan gelen son ölçümlerin ekranda yanlış okunması giderildi.
+- İnternetsiz fotoğraf cihaza yazılamazsa kullanıcı uyarılır.
+- Bekleyen: `SQL-giris-deneme-yarisi-2026-12-25.sql` canlıya uygulanmadı.
+
+## Sürüm 232 (24 Aralık 2026)
+- İnternetsiz fotoğraf sırası, köy 3B benzetimi (bağlanan tesislerden kendiliğinden kurulur) ve giriş deneme sınırı canlıda.
+
 ## Sürüm 231 (24 Aralık 2026)
 - Karahıdır 3B maketi sahaya uygun hale getirildi: cazibeli kaynak binasız (topraktan kaynayan gözler, dere, kaptaj havuzu); biriktirme deposu gömülü, üstünde vana (manevra) odası (pompa çıkış borusu, çekvalf, vana, elektrik panosu); depolar toprak üstü prefabrik 2 x 25 m³ göz + vana odası, boru depo içinden geçmez, tahliye suyu dışarı atılır. Benzetime pompa çıkış vanası ve DEP-0002'nin DEP-0001/DEP-0003 çıkış vanaları eklendi (toplam 11 vana). 3B bakışlara "Kaynak" eklendi.
 - Ekipler bölümü kendi modül anahtarı ve sayfa yetkisiyle (başka görev, 4b730d8) bu sürümle birlikte canlıya gider.

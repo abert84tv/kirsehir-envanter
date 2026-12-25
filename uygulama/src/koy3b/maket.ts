@@ -4,6 +4,7 @@
 // toprak üstü betonarme), hatlar (çizili güzergâh ya da kuş uçuşu) ve köy. Yapılar görünsün diye büyütülmüştür; yerler ölçeklidir.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { paylasilanDokuyuBirak, yorungeKapat } from '@/ortak/yorunge';
 import { aradeger, cografyaya, gunIsigi, yerele, type Cerceve } from '@/karahidir/yerel';
 import type { Dugum, KoyAgi, LL } from './ag';
 
@@ -370,7 +371,8 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
       a.needsUpdate = true; araziMat.map = t; araziMat.color.set('#ffffff'); araziMat.needsUpdate = true; kirli = true;
     },
     kapat: () => {
-      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); kontrol.dispose();
+      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); yorungeKapat(kontrol);
+      paylasilanDokuyuBirak(cizici, sahne);
       sahne.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of ([] as THREE.Material[]).concat((m.material as THREE.Material) || [])) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); } });
       cizici.dispose(); cizici.forceContextLoss(); cizici.domElement.remove(); katman.remove();
     }

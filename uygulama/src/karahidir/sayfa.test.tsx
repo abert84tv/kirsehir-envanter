@@ -18,10 +18,10 @@ const saha = sahaBul([t('KS-KUY-0042', 39.38, 34.12, 1), t('KS-DEP-0002', 39.366
 const ac = () => render(<MemoryRouter><BildirimSaglayici><KarahidirIcerik saha={saha} /></BildirimSaglayici></MemoryRouter>);
 
 describe('Karahıdır sayfası', () => {
-  it('menüde kapalı modüllere bağlı olmadan durur', () => {
+  it('menüde yalnız kendi 3B anahtarına bağlıdır (ayar yokken açık)', () => {
     const s = SAYFALAR.find(x => x.yol === '/karahidir')!;
     expect(s).toBeTruthy();
-    expect(s.modul).toBeUndefined();
+    expect(s.modul).toBe('karahidir');
   });
   it('saha: biriktirme deposu, pompa ve üç depo kesitte görünür; benzetim olduğu söylenir', () => {
     ac();

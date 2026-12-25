@@ -159,7 +159,11 @@ export interface BasvuruGirdi { ad: string; tel: string; sifat: string; ilce: st
 export const basvuruEkle = (b: BasvuruGirdi) => yaz<string>('basvuru_ekle', { p_ad: b.ad, p_tel: b.tel, p_sifat: b.sifat, p_ilce: b.ilce, p_koy: b.koy, p_konu: b.konu, p_aciklama: b.aciklama, p_lat: b.lat, p_lon: b.lon, p_kvkk: b.kvkk, p_bal: '' });
 export const basvuruDurum = (takip: string) => cagir<{ takip: string; durum: string; konu: string; koy: string; olusma: string; guncelleme: string | null; sonuc: string | null }[]>('basvuru_durum', { p_takip: takip });
 export const basvuruGuncelle = (id: number, durum: string, sonuc: string, talepNo: string) => yaz('basvuru_guncelle', { ...tk(), p_id: id, p_durum: durum, p_sonuc: sonuc, p_talep_no: talepNo });
-export const telemetriCihazListesi = () => liste<TelemetriCihaz>('telemetri_cihaz_listesi', r => ({ id: r.id, kod: r.kod, ad: r.ad, tesisDbId: r.tesis_id, tesisKod: r.tesis_kod, ilce: r.ilce || '', koy: r.koy || '', tur: r.tur || '', aktif: r.aktif !== false, sonGorulme: r.son_gorulme, degerler: r.degerler || {}, acikAlarm: r.acik_alarm || 0 }));
+/** Sunucu son ölçümleri liste olarak verir ([{kanal, deger, ...}]); ekranlar kanal → değer tablosu kullanır */
+export const olcumCoz = (x: unknown): Record<string, number> => Object.fromEntries((Array.isArray(x) ? x as { kanal: string; deger: number }[] : []).map(o => [o.kanal, o.deger]));
+export const telemetriCihazListesi = () => liste<TelemetriCihaz>('telemetri_cihaz_listesi', r => ({ id: r.id, kod: r.kod, ad: r.ad, tesisDbId: r.tesis_id, tesisKod: r.tesis_kod, ilce: r.ilce || '', koy: r.koy || '', tur: r.tur || '', aktif: r.aktif !== false, sonGorulme: r.son_gorulme, degerler: olcumCoz(r.degerler), acikAlarm: r.acik_alarm || 0 }));
+/** Bir kanalın son `saat` saatlik geçmişi (sunucu en çok 30 gün ve 150 dilim verir) */
+export const telemetriGecmis = (cihazId: number, kanal: string, saat: number) => liste<[number, number]>('telemetri_gecmis', r => [Date.parse(r.zaman), r.deger], { p_cihaz_id: cihazId, p_kanal: kanal, p_saat: saat });
 export const telemetriAlarmListesi = (gun = 30) => liste<TelemetriAlarm>('telemetri_alarm_listesi', r => ({ id: r.id, cihazAd: r.cihaz_ad, tesisKod: r.tesis_kod, kanal: r.kanal, deger: r.deger, esik: r.esik, op: r.op, onem: r.onem, mesaj: r.mesaj || '', acildi: r.acildi, kapandi: r.kapandi }), { p_gun: gun });
 export async function kurumVeri(): Promise<Sonuc<KurumVeri>> {
   const r = await cagir<Record<string, any>>('veri_hepsi', tk());

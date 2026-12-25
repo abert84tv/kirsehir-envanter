@@ -90,7 +90,7 @@ await adim('Açık arızası olan tesis çöpe atılamaz', async () => {
   await git('/envanter?q=' + encodeURIComponent(kod)); await s.locator('tbody tr, .kart-satir').filter({ hasText: kod }).first().click();
   await ayr().getByRole('button', { name: 'Arıza aç' }).click(); const a = s.getByRole('dialog'); await a.getByRole('button', { name: 'Pompa çalışmıyor' }).click().catch(() => {});
   await a.getByLabel(/Açıklama/).fill('DENEME silme denemesi'); await a.getByRole('button', { name: /Arızayı aç/ }).click(); await bildirim('');
-  await s.waitForTimeout(500); await ayr().getByRole('button', { name: 'Diğer işlemler' }).click(); await s.getByRole('menuitem', { name: 'Çöpe at' }).click();
+  await s.waitForTimeout(500); await ayr().getByRole('button', { name: 'Sil', exact: true }).click();
   await bildirim('açık arıza var');
   const f = (await veri()).arizalar.find(x => /DENEME silme denemesi/.test(x.aciklama));
   await git('/isler?gorunum=liste'); await s.getByPlaceholder(/ara/i).first().fill(f.no); await s.waitForTimeout(400); await s.locator('tbody tr, .kart-satir').filter({ hasText: f.no }).first().click();
@@ -98,8 +98,8 @@ await adim('Açık arızası olan tesis çöpe atılamaz', async () => {
 });
 await adim('Tesis çöpe atılır (onay sorulur), listeden kalkar, çöp kutusunda görünür', async () => {
   await git('/envanter?q=' + encodeURIComponent(kod)); await s.locator('tbody tr, .kart-satir').filter({ hasText: kod }).first().click();
-  await ayr().getByRole('button', { name: 'Diğer işlemler' }).click(); await s.getByRole('menuitem', { name: 'Çöpe at' }).click();
-  const o = s.getByRole('alertdialog').or(s.getByRole('dialog').filter({ hasText: 'çöpe atılsın mı' })); await foto('06-cope-at'); await o.getByRole('button', { name: 'Çöpe at' }).click(); await bildirim('çöpe atıldı');
+  await ayr().getByRole('button', { name: 'Sil', exact: true }).click();
+  const o = s.getByRole('alertdialog').or(s.getByRole('dialog').filter({ hasText: 'silinsin mi' })); await foto('06-cope-at'); await o.getByRole('button', { name: 'Sil', exact: true }).click(); await bildirim('çöpe atıldı');
   if ((await veri()).tesisler.some(x => x.kod === kod)) throw new Error('hâlâ listede');
   await git('/yonetim/cop'); await s.getByText(kod).first().waitFor();
 });

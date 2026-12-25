@@ -92,8 +92,9 @@ export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: 
   const [projeAc, setProjeAc] = useState(false);
   const silYaz = useYaz((x: Tesis) => kaynak().tesisSil(x), ['tesisler', 'cop']);
   const sil = async () => {
+    if (!t.dbId) { bildir({ ton: 'uyari', metin: `${t.kod} henüz sunucuya yazılmadı (internet bekleniyor). Yazılınca silebilirsiniz; bekleyen kayıtlar üst çubukta görünür.` }); return; }
     if (acikAriza > 0) { bildir({ ton: 'uyari', metin: `${t.kod} tesisinde ${acikAriza} açık arıza var. Önce arızayı kapatın ya da iptal edin.` }); return; }
-    if (!(await onayla({ baslik: `${t.kod} çöpe atılsın mı?`, metin: `${TUR[t.tur].tam} · ${t.koy || '—'} · ${t.ilce}. Kayıt listelerden kalkar; 30 gün içinde Yönetim › Çöp kutusundan geri alınabilir. Arıza ve fotoğraf geçmişi silinmez.`, evet: 'Çöpe at', tehlike: true }))) return;
+    if (!(await onayla({ baslik: `${t.kod} silinsin mi?`, metin: `${TUR[t.tur].tam} · ${t.koy || '—'} · ${t.ilce}. Kayıt listelerden kalkar; 30 gün içinde Yönetim › Çöp kutusundan geri alınabilir. Arıza ve fotoğraf geçmişi silinmez.`, evet: 'Sil', tehlike: true }))) return;
     try { await silYaz.mutateAsync(t); bildir({ ton: 'ok', metin: `${t.kod} çöpe atıldı. 30 gün içinde geri alabilirsiniz.` }); kapat(); } catch (e) { kb.hata(e); }
   };
   return (
@@ -104,6 +105,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: 
         {yazabilir && <Dugme boy="kucuk" ikon={<Pencil />} onClick={() => setDuzenle(true)}>Düzenle</Dugme>}
         {yetki('arizaAc') && <Dugme boy="kucuk" ikon={<AlertTriangle />} onClick={() => setArizaAc(true)}>Arıza aç</Dugme>}
         {t.lat != null && <Dugme boy="kucuk" ikon={<MapPin />} onClick={() => git(`/harita?sec=${t.id}`)}>Haritada</Dugme>}
+        {yetki('sil') && <Dugme boy="kucuk" tur="tehlike-cizgi" ikon={<Trash2 />} yukleniyor={silYaz.isPending} onClick={sil}>Sil</Dugme>}
         <AcilirMenu sag tetik={ac => <IkonDugme etiket="Diğer işlemler" kucuk onClick={ac}><MoreHorizontal /></IkonDugme>} ogeler={[
           ...(yetki('create') && t.dbId ? [{ ad: 'Hat çiz / düzenle', ikon: <Route />, tik: () => setHatAc(true) }, { ad: 'Şebeke projesi yükle (çizim + hesap tablosu)', ikon: <FileUp />, tik: () => setProjeAc(true) }] : []),
           ...(t.lat != null ? [{ ad: 'Koordinatı dönüştür (ITRF96, ED50…)', ikon: <Compass />, tik: () => setKoordAc(true) }] : []),
@@ -112,7 +114,7 @@ export function TesisAyrinti({ tesis: t, kapat, kisa, haritadaBagla }: { tesis: 
           { ad: 'Kodu kopyala', ikon: <Copy />, tik: () => { navigator.clipboard?.writeText(t.kod); bildir({ ton: 'ok', metin: 'Kod kopyalandı.' }); } },
           { ad: 'Paylaş', ikon: <Send />, tik: () => { const u = `${location.origin}/yeni/envanter?sec=${t.id}`; (navigator.share ? navigator.share({ title: t.kod, url: u }) : navigator.clipboard?.writeText(u))?.catch?.(() => {}); } },
           { ad: 'Kartı yazdır', ikon: <Printer />, tik: () => { document.body.classList.add('kart-yazdir'); window.print(); setTimeout(() => document.body.classList.remove('kart-yazdir'), 500); } },
-          ...(yetki('sil') && t.dbId ? ['ayrac' as const, { ad: 'Çöpe at', ikon: <Trash2 />, tehlike: true, tik: sil }] : [])
+          ...(yetki('sil') ? ['ayrac' as const, { ad: 'Sil (çöp kutusuna at)', ikon: <Trash2 />, tehlike: true, tik: sil }] : [])
         ]} />
       </>}
       sekmeler={<Sekmeler etiket="Tesis bölümleri" sekmeler={sekmeler} secili={sekme} degis={setSekme} />}>

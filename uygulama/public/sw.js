@@ -1,6 +1,6 @@
 // Yeni arayüzün hizmet çalışanı: internetsiz açılış için uygulama kabuğunu ve derlenmiş dosyaları saklar.
 // Veri isteklerine (Supabase) dokunmaz: veri IndexedDB önbelleğinden gelir.
-const SURUM = 'ks2-v2';
+const SURUM = 'ks2-v3';
 self.addEventListener('install', e => { e.waitUntil(caches.open(SURUM).then(c => c.addAll(['/yeni', '/yeni/logo.svg', '/yeni/manifest.webmanifest'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ks2-') && x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

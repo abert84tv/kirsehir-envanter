@@ -138,7 +138,8 @@ export const denemeKaynak: VeriKaynagi = {
       if (t.surum != null && v.tesisler[i].surum !== t.surum) return { ok: false, err: 'Bu kaydı siz açtıktan sonra başkası değiştirdi.' };
       v.tesisler[i] = { ...t, surum: (t.surum || 0) + 1, guncellendi: new Date().toISOString(), guncelleyen: 'Deneme kullanıcısı' };
     } else {
-      const dbId = Math.max(0, ...v.tesisler.map(x => x.dbId || 0)) + 1;
+      // çöpteki tesislerin numarası da sayılır; yoksa silinenin numarası yeni kayda verilip geri almada karışıyordu
+      const dbId = Math.max(0, ...v.tesisler.map(x => x.dbId || 0), ...((v as DenemeVerisi & { copTesis?: Tesis[] }).copTesis || []).map(x => x.dbId || 0), ...v.cop.map(x => x.dbId || 0)) + 1;
       v.tesisler.unshift({ ...t, id: 't' + dbId, dbId, surum: 1, olusturuldu: new Date().toISOString() });
     }
     sakla(); return { ok: true, data: null };

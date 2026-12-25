@@ -1,5 +1,5 @@
 -- 25 Aralık 2026: 24 Aralık temizliğinde çöpe atılan Netcad şebeke kayıtlarını geri getirir (Eşrefli, Gülveren, Çelebiuşağı).
--- UYGULANMADI: kullanıcı onayı bekleniyor.
+-- Kullanıcı onayıyla canlıya UYGULANDI 2026-12-25 (sürüm 233): 59 baca+vana, 53 hat.
 -- Baca ve vanalar çöp kutusundan geri alınır; 53 hat yedekten geri eklenir.
 -- Netcad'in eski depo simgeleri (KS-DEP-0025 Gülveren, KS-DEP-0026 Çelebiuşağı) ISU aktarımındaki depoların kopyası olduğundan
 -- geri getirilmez; hatları o depolara bağlanır (KS-DEP-0264, 7 m; KS-DEP-0112, 206 m, Netcad konumu yaklaşıktı). Eşrefli hatları KS-DEP-0013'e döner.

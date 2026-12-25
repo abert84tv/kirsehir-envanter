@@ -17,7 +17,7 @@ import type { Tesis } from '@/lib/tipler';
 import { YERLESIM } from '@kok/koyler.js';
 import { ZamanGrafik } from '@/izleme/grafik';
 import { useBaglantiYaz } from '@/pages/envanter/BaglantiBolumu';
-import { AG_TURLERI, BAG_TUR, DEPO_TIP, grupAgi, grupKodlari, haritaBaglari, ODA_TIP, taslakUygula, type DepoTip, type Dugum, type KoyAgi, type LL, type OdaTip, type Taslak } from './ag';
+import { AG_TURLERI, BAG_TUR, DEPO_TIP, grupAgi, grupKodlari, haritaBaglari, sebekeliDepolar, ODA_TIP, taslakUygula, type DepoTip, type Dugum, type KoyAgi, type LL, type OdaTip, type Taslak } from './ag';
 import { adim, baslat, kenarAnahtari, OLAY_YOK, pompali, uyarilar, vanaAcik, VANA_AD, yuzde, type Akis, type Durum, type Olaylar, type VanaYeri } from './model';
 import type { MaketDurum } from './maket';
 
@@ -29,8 +29,11 @@ const OLAY_DUGME: [keyof Olaylar, string, string][] = [
   ['kaynakAz', 'Kaynakta su az', 'Cazibeli kaynak dörtte bir verir'], ['sebekeKacak', 'Şebekede kaçak', 'Köye giden suyun bir kısmı kaybolur']
 ];
 
-/** Köy merkezi: yerleşim listesinden, yoksa köye su veren depoların biraz güneyi */
+/** Köy merkezi: şebekenin ortası, yoksa yerleşim listesinden, o da yoksa köye su veren depoların biraz güneyi */
 function koyMerkezi(ag: KoyAgi): LL {
+  // köyün şebekesi yüklüyse evler şebekenin ortasına kurulur (köy şebekenin olduğu yerdedir)
+  const su = ag.sebekeler.filter(x => !x.atiksu).flatMap(x => x.yol);
+  if (su.length) return [su.reduce((a, p) => a + p[0], 0) / su.length, su.reduce((a, p) => a + p[1], 0) / su.length];
   const veren = ag.dugumler.filter(d => ag.koyeVeren.includes(d.kod));
   const orta: LL = veren.length ? [veren.reduce((a, d) => a + d.konum[0], 0) / veren.length, veren.reduce((a, d) => a + d.konum[1], 0) / veren.length] : ag.dugumler[0].konum;
   const en = (YERLESIM as unknown as [string, number, number, string][]).filter(y => norm(y[0].replace(/_.*$/, '')) === norm(ag.koy))
@@ -219,19 +222,21 @@ function Hazirlik({ ag }: { ag: KoyAgi }) {
               </div>);
           })}
         </div>
+        {ag.sebekeler.length > 0 && <div data-testid="koy3b-sebeke" style={{ fontSize: 'var(--fs-sm)' }}><b>Köy şebekesi</b>: {ag.sebekeler.filter(x => !x.atiksu).length} içme suyu hattı{ag.sebekeler.some(x => x.atiksu) ? `, ${ag.sebekeler.filter(x => x.atiksu).length} kollektör hattı (atık su, depoya bağlanmaz)` : ''}{ag.sebekeBag.length ? ` · ${ag.sebekeBag.map(b => `${b.depo} çıkışı şebekeye ${uzunlukYaz(b.mesafeM)}`).join(', ')}` : ''}</div>}
         {ag.eksikler.length > 0 && <div><b style={{ fontSize: 'var(--fs-sm)' }}>Eksikler</b><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-sm)' }}>{ag.eksikler.map(e => <li key={e}>{e}</li>)}</ul></div>}
         {ag.varsayimlar.length > 0 && <div><b style={{ fontSize: 'var(--fs-sm)' }}>Varsayımlar</b> <small style={{ color: 'var(--fg-3)' }}>(envanterde girilmeyen ölçüler; girdikçe benzetim gerçeğe yaklaşır)</small><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--warn-fg, var(--fg-2))' }}>{ag.varsayimlar.map(e => <li key={e}>{e}</li>)}</ul></div>}
       </div>
     </section>);
 }
 
-interface AgGrubu { kod: string; koy: string; ilce: string; sayi: number }
+interface AgGrubu { kod: string; koy: string; ilce: string; sayi: number; yalnizSebeke?: boolean }
 /** Bütün bağlı su ağları (köy adıyla); haritanın yanındaki listede */
-function gruplar(tesisler: Tesis[]): AgGrubu[] {
+function gruplar(tesisler: Tesis[], sebekeli: Set<string>): AgGrubu[] {
   const gorulen = new Set<string>(), l: AgGrubu[] = [];
   for (const t of tesisler) {
     if (gorulen.has(t.kod) || !(AG_TURLERI as readonly string[]).includes(t.tur)) continue;
-    const g = grupKodlari(tesisler, t.kod); if (!g) continue;
+    const g = grupKodlari(tesisler, t.kod);
+    if (!g) { if (sebekeli.has(t.kod)) l.push({ kod: t.kod, koy: t.koy, ilce: t.ilce, sayi: 1, yalnizSebeke: true }); continue; }
     for (const k of g) gorulen.add(k);
     const uy = tesisler.filter(x => g.has(x.kod)), depo = uy.find(x => x.tur === 'depo') ?? uy[0];
     l.push({ kod: depo.kod, koy: depo.koy, ilce: depo.ilce, sayi: g.size });
@@ -258,14 +263,15 @@ export default function KoySayfasi() {
   const ag = useMemo(() => (kod ? grupAgi(T, hatlar.data || [], kod) : null), [T, hatlar.data, kod]);
   const su = useMemo(() => T.filter(t => (AG_TURLERI as readonly string[]).includes(t.tur)), [T]);
   const baglar = useMemo(() => haritaBaglari(su), [su]);
-  const liste = useMemo(() => gruplar(su), [su]);
+  const sebekeli = useMemo(() => sebekeliDepolar(su, hatlar.data || []), [su, hatlar.data]);
+  const liste = useMemo(() => gruplar(su, sebekeli), [su, sebekeli]);
   const koyOneri = useMemo(() => koyAra(koyler, q, 6).filter(k => k.lat != null), [koyler, q]);
   const tesisOneri = useMemo(() => (q.trim().length >= 3 ? su.filter(t => norm(t.kod).includes(norm(q))).slice(0, 5) : []), [su, q]);
   const ac = (k: string) => { setUyari(''); setArama(p => { const y = new URLSearchParams(p); y.set('tesis', k); y.delete('koy'); return y; }); };
   const kapat3B = () => setArama(p => { const y = new URLSearchParams(p); y.delete('tesis'); return y; });
   const dokun = (id: string) => {
     const t = su.find(x => x.id === id); if (!t) return;
-    if (grupKodlari(su, t.kod)) ac(t.kod);
+    if (grupKodlari(su, t.kod) || sebekeli.has(t.kod)) ac(t.kod);
     else setUyari(`${t.kod} henüz hiçbir tesise bağlı değil. 3B için önce haritada depoya bağlayın.|${t.id}`);
   };
   const yazabilir = (t: Tesis) => yetki('write') && !!t.yazilabilir && !!t.dbId;
@@ -276,8 +282,8 @@ export default function KoySayfasi() {
     </Sayfa>);
   if (ag) return (
     <Sayfa baslik="3B harita" altBaslik={`${ag.koy} · ${ag.ilce} su ağı · ${ag.dugumler.length} tesis`} dolgulu eylem={<Dugme boy="kucuk" tur="sade" ikon={<ArrowLeft size={16} />} onClick={kapat3B}>Haritaya dön</Dugme>}>
-      {ag.hazir ? <Benzetim ag={ag} secili={secili} sec={setSecili} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir} />
-        : <Serit ton="uyari">Bu ağda benzetim için en az bir kuyu ya da cazibeli kaynağın beslediği depoya bağlanması gerekiyor.</Serit>}
+      {!ag.hazir && <Serit ton="uyari">Bu depoya henüz kuyu ya da cazibeli kaynak bağlanmamış; benzetimde depo dolmaz, yalnız boşalır. Kuyuyu ya da kaynağı haritada “Depoya bağla” ile bağlayınca su ağı tamamlanır.</Serit>}
+      {ag.dugumler.some(n => n.tur === 'depo') && (ag.hazir || ag.sebekeler.length > 0) ? <Benzetim ag={ag} secili={secili} sec={setSecili} taslak={taslak} setTaslak={setTaslak} yazabilir={yazabilir} /> : null}
       <Hazirlik ag={ag} />
     </Sayfa>);
   const [uyMetin, uyId] = uyari.split('|');
@@ -302,7 +308,7 @@ export default function KoySayfasi() {
           {liste.length
             ? <div className="liste-sade" style={{ border: 0 }}>{liste.map(o => (
               <button key={o.kod} type="button" className="liste-sade__oge liste-sade__oge--dugme" onClick={() => ac(o.kod)}>
-                <span style={{ flex: 1, textAlign: 'left' }}><b>{o.koy}</b><small>{o.ilce} · {o.sayi} tesis bağlı</small></span><Rozet ton="ok">3B hazır</Rozet>
+                <span style={{ flex: 1, textAlign: 'left' }}><b>{o.koy}</b><small>{o.ilce} · {o.yalnizSebeke ? `${o.kod} · şebeke yüklü, kuyu/kaynak bağlı değil` : `${o.sayi} tesis bağlı`}</small></span><Rozet ton={o.yalnizSebeke ? 'uyari' : 'ok'}>{o.yalnizSebeke ? 'Şebeke' : '3B hazır'}</Rozet>
               </button>))}</div>
             : <p style={{ padding: 'var(--s-3)', margin: 0, color: 'var(--fg-3)', fontSize: 'var(--fs-sm)' }}>Henüz bağlı su ağı yok. Haritada bir kuyuyu ya da kaynağı “Depoya bağla” ile deposuna bağlayınca burada görünür.</p>}
         </aside>

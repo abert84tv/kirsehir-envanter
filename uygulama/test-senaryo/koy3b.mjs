@@ -46,9 +46,9 @@ await adim('Kuyu seçilir: pompayı çalıştır, terfi hattında akış ve graf
   await s.waitForTimeout(1500); await foto('03-pompa');
   await p.getByRole('button', { name: 'Otomatik' }).click();
 });
-await adim('Görünüm parçaları: kuyuya GES masası eklenir ve kaydedilir', async () => {
+await adim('Görünüm parçaları: kuyunun GES masası değiştirilir ve kaydedilir', async () => {
   const p = s.getByTestId('koy3b-duzenle');
-  await p.getByRole('switch', { name: /GES masası/ }).check({ force: true });
+  await p.getByRole('switch', { name: /GES masası/ }).click({ force: true });   // önceki denemede kaydedilmiş olabilir: tersine çevrilir
   await p.getByText(/deneniyor/).waitFor();
   await p.getByRole('button', { name: 'Görünümü kaydet' }).click();
   await s.locator('.bildirim').filter({ hasText: '3B görünümü kaydedildi' }).first().waitFor({ timeout: 5000 });
@@ -70,6 +70,21 @@ await adim('Arıza denemesi: elektrik kesintisi uyarısı ve pompa durur', async
 await adim('Vana: dip tahliyesi açılınca uyarı verir', async () => {
   const v = s.getByRole('switch', { name: /dip tahliye vanası: kapalı/ }).first(); await v.check({ force: true });
   await s.getByTestId('koy3b-uyarilar').getByText(/dip tahliye vanası açık/).waitFor({ timeout: 3000 });
+});
+await adim('Şebeke: depo çıkışı köyün şebekesine bağlı, kollektör ayrı', async () => {
+  let bulundu = false;
+  for (let i = 0; i < 3 && !bulundu; i++) {
+    await s.goto(K + '/koy-3b', { waitUntil: 'networkidle' });
+    await s.getByTestId('koy3b-liste').locator('button').nth(i).click();
+    await s.getByTestId('koy3b-hazirlik').waitFor();
+    bulundu = !!(await s.getByTestId('koy3b-sebeke').filter({ hasText: 'kollektör' }).count());
+  }
+  if (!bulundu) throw new Error('şebekeli ağ yok');
+  const m = await s.getByTestId('koy3b-sebeke').textContent();
+  if (!/içme suyu hattı/.test(m) || !/kollektör/.test(m) || !/çıkışı şebekeye/.test(m)) throw new Error(m);
+  await s.getByTestId('koy3b-sahne').waitFor({ timeout: 15000 }); await s.waitForTimeout(2500);
+  await s.locator('.sahne3d__bakis button', { hasText: 'Köy' }).click(); await s.waitForTimeout(1500);
+  await foto('05-sebeke');
 });
 await adim('Haritaya dönülür; köy aramayla harita o köye gider', async () => {
   await s.getByRole('button', { name: 'Haritaya dön' }).click();

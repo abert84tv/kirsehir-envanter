@@ -108,7 +108,7 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
     ekle(kutu(.5, .35, .04, mat('#b0bccb', { metalness: .4 })), w / 2 - .6, 2.1, d / 2 + .03, g);   // havalandırma menfezi
     return g;
   };
-  type Parca = { kok: THREE.Group; gosterge?: THREE.Mesh; isik?: THREE.MeshStandardMaterial; ust: number };
+  type Parca = { kok: THREE.Group; gosterge?: THREE.Mesh; isik?: THREE.MeshStandardMaterial; ust: number; /** borular depoya bu noktadan (vana/manevra odası) girer ve çıkar; yerel koordinat */ ag?: [number, number] };
   const OLCEK = B * .55;
   // DEPO — ölçü kayıttan: bir göz hacmi ve göz sayısı (toprak üstü), toplam hacim (gömülü, 3 m su derinliği)
   const depoParca = (n: Dugum, p: THREE.Vector3): Parca => {
@@ -120,9 +120,10 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
       for (let i = 1; i < goz; i++) ekle(kutu(.12, .06, d, M.beton), -w / 2 + (w * i) / goz, .33, 0, g);        // gözleri ayıran perde duvarlar
       ekle(ag_(new THREE.BoxGeometry(w - .2, 1, d - .2), mat('#2b86d9', { transparent: true, opacity: .55, depthWrite: false }), false), 0, -.6, 0, g).name = 'gomuluSu';
       if (odaT === 'manevra') oda(g, w / 2 - 2.2, .3, 0, 4, 3); else if (odaT === 'vana') oda(g, w / 2 + 2, 0, 0, 3, 3);
+      const agN: [number, number] = odaT === 'manevra' ? [w / 2 - 2.2, 1.6] : odaT === 'vana' ? [w / 2 + 2, 1.6] : [w / 2 + .3, 0];
       ekle(kutu(.7, .5, .7, M.betonKoyu), -w / 2 + .8, .55, -d / 2 + .8, g);                                     // kapak bacası
       ekle(gosterge, -w / 2 + 1, .4, d / 2 - .4, g);
-      return { kok: g, gosterge, ust: odaT === 'manevra' ? 3.2 : 1.2 };
+      return { kok: g, gosterge, ust: odaT === 'manevra' ? 3.2 : 1.2, ag: agN };
     }
     const nG = Math.max(1, Math.min(6, n.gozSayisi)), f = Math.min(2.2, Math.max(.6, Math.sqrt(n.gozHacim / 25))), gw = 3.6 * f, gd = 3.4 * f, gh = n.gozHacim > 60 ? 3.4 : n.depoTip === 'betonarme' ? 3 : 2.8;
     const adim = gw + .3, bas = -((nG - 1) * adim) / 2 - (odaT !== 'yok' ? 1.6 : 0);
@@ -135,9 +136,10 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
     }
     if (odaT === 'vana') oda(g, bas + nG * adim + .1, 0, 0, 3, 3);
     else if (odaT === 'manevra') oda(g, bas + nG * adim + .6, 0, 0, 4, 3);
+    const agN: [number, number] = odaT === 'yok' ? [bas + (nG - .5) * adim + .2, gd / 2 + .4] : [bas + nG * adim + (odaT === 'manevra' ? .6 : .1), 1.6];
     ekle(ag_(new THREE.BoxGeometry(.4, gh - .4, .06), M.cam, false), bas, gh / 2, gd / 2 + .05, g);
     ekle(gosterge, bas, .3, gd / 2 + .05, g); gosterge.scale.set(.6, 1, .2);
-    return { kok: g, gosterge, ust: gh + .8 };
+    return { kok: g, gosterge, ust: gh + .8, ag: agN };
   };
   // KUYU — sahada 3,0 × 2,0 m prefabrik pompa kabini (tek eğimli çatı: kapı cephesi 2,75 m, arka 2,65 m; 30 cm su basman; köşe sacları; 0,70 × 2,00 m kapı; tabela).
   // Kuyu başı ve pano kabinin içindedir; terfi borusu yan duvardan çıkar. İstenirse tel çit ve GES masası.
@@ -217,6 +219,9 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
     const pr = d.tur === 'depo' ? depoParca(d, p) : d.tur === 'kuyu' ? kuyuParca(d, p) : kaynakParca(d, p);
     pr.kok.userData.kod = d.kod; parcalar.set(d.kod, pr);
   }
+  // boru ucu deponun üstünden değil, vana/manevra odasından girer-çıkar (boru depo içinden geçmez)
+  const odaNoktasi = (kod: string): XZ | null => { const p = parcalar.get(kod); if (!p?.ag) return null; p.kok.updateMatrixWorld(true); const v = p.kok.localToWorld(v3(p.ag[0], 0, p.ag[1])); return [v.x, v.z]; };
+  const depoUclari = (yol: XZ[], bas: string, son: string): XZ[] => { const l = [...yol]; const a = odaNoktasi(bas), b = odaNoktasi(son); if (a) l[0] = a; if (b) l[l.length - 1] = b; return l; };
   // seçili tesisin altında halka
   const halka = ag_(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false }), false);
   halka.rotation.x = -Math.PI / 2; halka.visible = false; halka.renderOrder = 3; sahne.add(halka);
@@ -239,24 +244,39 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
   };
   const hatlar = new Map<string, NonNullable<ReturnType<typeof hatYap>>>();
   const BR = Math.max(.035, .15 * B);   // boru yarıçapı yapılarla aynı oranda büyütülür
-  for (const k of ag.kenarlar) { const h = hatYap(k.yol.map(yerel), k.tur === 'terfi' ? BR : BR * .8, k.cizili ? M.boru : mat('#5d7fa8', { metalness: .2, roughness: .5 })); if (h) hatlar.set(`${k.kaynak}>${k.hedef}`, h); }
+  for (const k of ag.kenarlar) { const h = hatYap(depoUclari(k.yol.map(yerel), k.kaynak, k.hedef), k.tur === 'terfi' ? BR : BR * .8, k.cizili ? M.boru : mat('#5d7fa8', { metalness: .2, roughness: .5 })); if (h) hatlar.set(`${k.kaynak}>${k.hedef}`, h); }
+  // Köyün şebekesi (yüklenen projeden): içme suyu şebekesi mavi-yeşil, kollektör (atık su) kahverengi; depo çıkışından şebekeye bağlantı borusu
+  const sebekeHat = new Map<string, NonNullable<ReturnType<typeof hatYap>>[]>();
+  const sebekeM = mat('#0e9fb8', { metalness: .25, roughness: .45 }), kollektorM = mat('#8a6440', { roughness: .8 });
+  for (const sh of ag.sebekeler) {
+    const h = hatYap(sh.yol.map(yerel), sh.atiksu ? BR * .6 : BR * .65, sh.atiksu ? kollektorM : sebekeM);
+    if (h && sh.depo) (sebekeHat.get(sh.depo) ?? sebekeHat.set(sh.depo, []).get(sh.depo)!).push(h);
+  }
+  for (const b of ag.sebekeBag) { const h = hatYap(depoUclari(b.yol.map(yerel), b.depo, ''), BR * .7, M.boru); if (h) (sebekeHat.get(b.depo) ?? sebekeHat.set(b.depo, []).get(b.depo)!).push(h); }
   const koyHat = new Map<string, NonNullable<ReturnType<typeof hatYap>>>();
-  for (const kod of ag.koyeVeren) { const a = yerler.get(kod)!, h = hatYap([a, [(a[0] + koyXZ[0]) / 2 + .8, (a[1] + koyXZ[1]) / 2], koyXZ], .08, M.boru); if (h) koyHat.set(kod, h); }
+  for (const kod of ag.koyeVeren.filter(k => !sebekeHat.has(k))) { const a = yerler.get(kod)!, h = hatYap([a, [(a[0] + koyXZ[0]) / 2 + .8, (a[1] + koyXZ[1]) / 2], koyXZ], .08, M.boru); if (h) koyHat.set(kod, h); }
 
   // ── Köy: evler ve cami (köy merkezinin çevresinde, tesislerin üstüne düşmeden) ──
   const r = rastgele(31), koyT = taban(koyXZ), evler: XZ[] = [];
-  const bos = (x: number, z: number) => [...yerler.values()].every(([p, q]) => Math.hypot(p - x, q - z) > 3.5 * B + 1) && Math.abs(x) < EN / 2 - 1.5 && z < zOn - 1.5 && z > zArka + 1.5;
+  const EB_ = Math.max(.5, B * 1.2);
+  // evler şebeke borularının üstüne oturmaz (borular sokak boyunca, evler yanlarında)
+  const boruNokta: XZ[] = [];
+  for (const y of [...ag.sebekeler.map(x => x.yol), ...ag.sebekeBag.map(b => b.yol)]) { const l = y.map(yerel); for (let i = 1; i < l.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / .4)); for (let k = 0; k <= n; k++) boruNokta.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / n, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / n]); } }
+  const bos = (x: number, z: number) => [...yerler.values()].every(([p, q]) => Math.hypot(p - x, q - z) > 3.5 * B + 1) && boruNokta.every(([p, q]) => Math.hypot(p - x, q - z) > 1.1 * EB_) && Math.abs(x) < EN / 2 - 1.5 && z < zOn - 1.5 && z > zArka + 1.5;
   const EB = Math.max(.5, B * 1.2);
+  // cami köy ortasında, boruların üstüne gelmeyecek en yakın boş yere
+  let camiXZ: XZ = [koyT.x, koyT.z];
+  if (!boruNokta.every(([p, q]) => Math.hypot(p - koyT.x, q - koyT.z) > 2.2 * EB)) for (let k = 1; k < 60; k++) { const a = k * 2.4, u = .6 * k * EB * .3, x = koyT.x + Math.cos(a) * u, z = koyT.z + Math.sin(a) * u; if (boruNokta.every(([p, q]) => Math.hypot(p - x, q - z) > 2.2 * EB)) { camiXZ = [x, z]; break; } }
   for (let k = 0; k < 500 && evler.length < 28; k++) {
     const a = r() * 7, u = 1.4 + Math.sqrt(r()) * 7 * EB, x = koyT.x + Math.cos(a) * u, z = koyT.z + Math.sin(a) * u * .75;
-    if (!bos(x, z) || evler.some(([p, q]) => Math.hypot(p - x, q - z) < 1.5 * EB)) continue;
+    if (!bos(x, z) || evler.some(([p, q]) => Math.hypot(p - x, q - z) < 1.5 * EB) || Math.hypot(x - camiXZ[0], z - camiXZ[1]) < 2.4 * EB) continue;
     evler.push([x, z]);
     const w = (1 + r() * .45) * EB, d = (.8 + r() * .3) * EB, h = (.55 + (r() < .25 ? .35 : 0)) * EB, ev = ekle(new THREE.Group(), x, zemin(x, z), z); ev.rotation.y = (r() - .5) * 1.2;
     ekle(kutu(w, h, d, [M.duvar, M.duvar2, M.tas][k % 3]), 0, h / 2, 0, ev);
     const cati = ag_(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4), M.kiremit); cati.geometry.rotateY(Math.PI / 4); cati.scale.set(w + .2 * EB, .45 * EB, d + .2 * EB); ekle(cati, 0, h + .22 * EB, 0, ev);
     ekle(kutu(.18 * EB, .18 * EB, .03, M.pencere), 0, h * .55, d / 2 + .01, ev);
   }
-  const cami = ekle(new THREE.Group(), koyT.x, koyT.y, koyT.z); cami.scale.setScalar(.42 * EB);
+  const cami = ekle(new THREE.Group(), camiXZ[0], zemin(camiXZ[0], camiXZ[1]), camiXZ[1]); cami.scale.setScalar(.42 * EB);
   ekle(kutu(4, 2.4, 3.6, M.duvar2), 0, 1.2, 0, cami); ekle(ag_(new THREE.SphereGeometry(1.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#8fa6b8', { metalness: .6 })), 0, 2.4, 0, cami);
   ekle(silindir(.34, .42, 7, M.duvar2, 12), 2.7, 3.5, -1, cami);
   const kavak = new THREE.ConeGeometry(.28, 1.6, 8); kavak.translate(0, 1.05, 0);
@@ -333,6 +353,7 @@ export function kurKoyMaketi(kap: HTMLElement, ag: KoyAgi, c: Cerceve, kot: numb
     const ek = et.get('koy')!; ek.b.textContent = d.koy.baslik; ek.s.textContent = d.koy.alt; ek.el.dataset.ton = d.koy.ton || '';
     for (const [a, h] of hatlar) { h.o.visible = !!d.akan[a]; if (hareket && h.o.visible) h.t.offset.x -= dt; }
     for (const [a, h] of koyHat) { h.o.visible = !!d.koyeAkan[a]; if (hareket && h.o.visible) h.t.offset.x -= dt * .6; }
+    for (const [a, l] of sebekeHat) for (const h of l) { h.o.visible = !!d.koyeAkan[a]; if (hareket && h.o.visible) h.t.offset.x -= dt * .6; }
   }
   const gp = new THREE.Vector3();
   function etiketleriKoy() {

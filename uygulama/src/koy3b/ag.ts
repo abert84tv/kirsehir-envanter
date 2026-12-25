@@ -91,7 +91,13 @@ export interface KoyAgi {
   /** köye su veren depolar (başka depoya su vermeyenler) */ koyeVeren: string[];
   nufus: number; nufusVarsayim: boolean;
   /** benzetim kurulabilir mi */ hazir: boolean; eksikler: string[]; varsayimlar: string[];
+  /** köyün yüklenen şebeke projesi hatları: içme suyu şebekesi depoya bağlanır, kollektör (atık su) ayrı çizilir */
+  sebekeler: SebekeHatti[];
+  /** köye veren deponun çıkışından şebekenin en yakın noktasına bağlantı */ sebekeBag: { depo: string; yol: LL[]; mesafeM: number }[];
 }
+export interface SebekeHatti { yol: LL[]; atiksu: boolean; depo: string | null; grup: string }
+/** Kollektör, atık su, kanalizasyon hattı mı (adı ya da açıklamasından) */
+export const atiksuMu = (h: Hat) => /kollekt|atık|atik|kanaliz|pis ?su|yağmur suyu/i.test(`${h.grup || ''} ${h.aciklama || ''}`);
 
 export const VARSAYIM = { depoM3: 50, gozM3: 25, kuyuLs: 3, kuyuHm: 120, kaynakLs: 2, terfiLs: 3, terfiHm: 60, nufus: 300, verim: 0.62 };
 const ELEKTRIK = ['ag', 'og', 'dc'], UC_PAYI_M = 150;
@@ -144,7 +150,12 @@ export function koyAgi(tesisler: Tesis[], hatlar: Hat[], ilce: string, koy: stri
   const secili = new Set(konumlu.filter(t => koyAnahtari(t.ilce, t.koy) === anahtar).map(t => t.kod));
   // köydeki tesislere bağlı (giden ya da gelen) dış tesisler de katılır
   for (const t of konumlu) for (const b of baglantilar(t)) if ((secili.has(t.kod) || secili.has(b.hedef)) && kodla.has(b.hedef)) { secili.add(t.kod); secili.add(b.hedef); }
-  return agKur(kodla, secili, hatlar, ilce, koy);
+  return agKur(kodla, secili, hatlar, ilce, koy, koyDbIdleri(tesisler, secili, kodla));
+}
+/** Şebeke hattının yüklendiği tesis: ağdaki tesisler ya da ağın köylerindeki herhangi bir tesis (baca, vana …) */
+function koyDbIdleri(tesisler: Tesis[], secili: Set<string>, kodla: Map<string, Tesis>) {
+  const koyler = new Set([...secili].map(k => kodla.get(k)).filter(Boolean).map(t => koyAnahtari(t!.ilce, t!.koy)));
+  return new Set(tesisler.filter(t => t.dbId != null && (secili.has(t.kod) || koyler.has(koyAnahtari(t.ilce, t.koy)))).map(t => t.dbId!));
 }
 
 /** Bir tesisin bağlı olduğu su ağı grubu: bağlantılar boyunca (iki yönde) ulaşılan bütün kuyu, kaynak ve depolar. Bağlantısı yoksa null. */
@@ -158,18 +169,23 @@ export function grupKodlari(tesisler: Tesis[], kod: string): Set<string> | null 
   while (yigin.length) for (const k of kom.get(yigin.pop()!) ?? []) if (!g.has(k)) { g.add(k); yigin.push(k); }
   return g;
 }
+/** Şebeke projesi yüklenmiş depolar (henüz kuyu ya da kaynak bağlanmamış olsa da 3B'de şebekesiyle açılır) */
+export function sebekeliDepolar(tesisler: Tesis[], hatlar: Hat[]): Set<string> {
+  const db = new Set(hatlar.filter(h => (h.tur === 'sebeke' || h.tur === 'isale') && h.tesisDbId != null && h.noktalar.length > 1).map(h => h.tesisDbId!));
+  return new Set(tesisler.filter(t => t.tur === 'depo' && t.dbId != null && db.has(t.dbId) && t.lat != null).map(t => t.kod));
+}
 export function grupAgi(tesisler: Tesis[], hatlar: Hat[], kod: string): KoyAgi | null {
-  const g = grupKodlari(tesisler, kod); if (!g) return null;
+  const g = grupKodlari(tesisler, kod) ?? (sebekeliDepolar(tesisler, hatlar).has(kod) ? new Set([kod]) : null); if (!g) return null;
   const kodla = new Map((tesisler.filter(t => agTuru(t) && t.lat != null && t.lon != null) as (Tesis & { tur: AgTur })[]).map(t => [t.kod, t]));
   // grubun köyü: suyu köye veren depoların en çok geçen köyü (yoksa seçilen tesisin köyü)
   const say = new Map<string, number>();
   for (const k of g) { const t = kodla.get(k)!; if (t.tur === 'depo' && !baglantilar(t).some(b => kodla.get(b.hedef)?.tur === 'depo') && t.koy) say.set(`${t.ilce}|${t.koy}`, (say.get(`${t.ilce}|${t.koy}`) || 0) + 1); }
   const sec = kodla.get(kod)!, enCok = [...say].sort((a, b) => b[1] - a[1])[0]?.[0] ?? `${sec.ilce}|${sec.koy}`;
   const [ilce, koy] = enCok.split('|');
-  return agKur(kodla, g, hatlar, ilce, koy);
+  return agKur(kodla, g, hatlar, ilce, koy, koyDbIdleri(tesisler, g, kodla));
 }
 
-function agKur(kodla: Map<string, Tesis & { tur: AgTur }>, secili: Set<string>, hatlar: Hat[], ilce: string, koy: string): KoyAgi {
+function agKur(kodla: Map<string, Tesis & { tur: AgTur }>, secili: Set<string>, hatlar: Hat[], ilce: string, koy: string, sebekeDb: Set<number> = new Set()): KoyAgi {
   const dugumler = [...secili].map(k => dugumYap(kodla.get(k)!)).sort((a, b) => ['memba', 'kuyu', 'depo'].indexOf(a.tur) - ['memba', 'kuyu', 'depo'].indexOf(b.tur) || a.kod.localeCompare(b.kod));
   const kenarlar: Kenar[] = [], eksikler: string[] = [];
   for (const n of dugumler) for (const b of baglantilar(n.tesis)) {
@@ -199,7 +215,31 @@ function agKur(kodla: Map<string, Tesis & { tur: AgTur }>, secili: Set<string>, 
   const nufus = nufusKayit.length ? nufusKayit.reduce((a, b) => a + b, 0) : VARSAYIM.nufus;
   const varsayimlar = [...dugumler.flatMap(d => d.varsayim.map(v => `${d.kod}: ${v}`)), ...kenarlar.filter(k => !k.cizili).map(k => `${k.kaynak} → ${k.hedef}: hat çizilmemiş, kuş uçuşu ${k.uzunlukM} m`)];
   if (!nufusKayit.length) varsayimlar.push(`Köy nüfusu ${VARSAYIM.nufus} kişi (depolarda "Hizmet ettiği nüfus" girilmemiş)`);
-  return { ilce, koy, dugumler, kenarlar, koyeVeren, nufus, nufusVarsayim: !nufusKayit.length, hazir: kaynakli.length > 0, eksikler, varsayimlar };
+  // şebeke: projeden yüklenen hatlar (terfi/isale güzergâhı olarak kullanılanlar hariç); içme suyu hattı en yakın köye veren depoya bağlanır
+  const kullanilan = new Set(kenarlar.filter(k => k.cizili).map(k => JSON.stringify(k.yol)));
+  const dbKod = new Map(dugumler.filter(d => d.tesis.dbId != null).map(d => [d.tesis.dbId!, d.kod]));
+  const sebekeler: SebekeHatti[] = [];
+  for (const h of hatlar) {
+    if (h.tesisDbId == null || !sebekeDb.has(h.tesisDbId) || h.noktalar.length < 2 || ELEKTRIK.includes(h.tur) || h.tur === 'terfi') continue;
+    if (kullanilan.has(JSON.stringify(h.noktalar)) || kullanilan.has(JSON.stringify([...h.noktalar].reverse()))) continue;
+    if (h.tur === 'isale' && !atiksuMu(h) && dbKod.has(h.tesisDbId) && kenarlar.some(k => hatBul(k.yol[0], k.yol[k.yol.length - 1], [h]))) continue;
+    const atiksu = atiksuMu(h);
+    const sahip = dbKod.get(h.tesisDbId);
+    const enYakin = (p: LL) => koyeVeren.map(k => ({ k, m: uzunluk([p, dugumler.find(d => d.kod === k)!.konum]) })).sort((a, b) => a.m - b.m)[0]?.k ?? null;
+    const depo = atiksu ? null : sahip && koyeVeren.includes(sahip) ? sahip : enYakin(h.noktalar[0] as LL);
+    sebekeler.push({ yol: h.noktalar as LL[], atiksu, depo, grup: h.grup || (atiksu ? 'Kollektör' : 'Şebeke') });
+  }
+  const sebekeBag: KoyAgi['sebekeBag'] = [];
+  for (const kod of koyeVeren) {
+    const d = dugumler.find(x => x.kod === kod)!, hatlari = sebekeler.filter(x => x.depo === kod);
+    if (!hatlari.length) continue;
+    let en: LL = hatlari[0].yol[0], enM = Infinity;
+    for (const h of hatlari) for (const p of h.yol) { const m = uzunluk([d.konum, p]); if (m < enM) { enM = m; en = p; } }
+    sebekeBag.push({ depo: kod, yol: [d.konum, en], mesafeM: Math.round(enM) });
+    if (enM > 300) varsayimlar.push(`${kod} çıkışı şebekenin en yakın noktasına ${Math.round(enM)} m kuş uçuşu bağlandı (isale hattı çizilmemiş).`);
+  }
+  if (sebekeler.some(x => x.atiksu)) varsayimlar.push('Kollektör (atık su) hatları gösteriliyor ama depoya bağlanmaz; benzetime girmez.');
+  return { ilce, koy, dugumler, kenarlar, koyeVeren, nufus, nufusVarsayim: !nufusKayit.length, hazir: kaynakli.length > 0, eksikler, varsayimlar, sebekeler, sebekeBag };
 }
 
 export interface KoyOzeti { ilce: string; koy: string; kuyu: number; kaynak: number; depo: number; baglanti: number; hazir: boolean }

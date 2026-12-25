@@ -41,11 +41,11 @@ export default function Koy3BSahne({ ag, koyKonum, durum, bakislar, secili, sec 
   const [not, setNot] = useState('Arazi ve uydu görüntüsü yükleniyor…');
   const [hata, setHata] = useState(false);
   const [kurulu, setKurulu] = useState(0);
-  const anahtar = JSON.stringify([ag.dugumler.map(d => [d.kod, d.depoTip, d.gozSayisi, d.gozHacim, d.hacimM3, d.maket, d.konum]), ag.kenarlar.map(k => [k.kaynak, k.hedef, k.yol.length]), koyKonum]);
+  const anahtar = JSON.stringify([ag.dugumler.map(d => [d.kod, d.depoTip, d.gozSayisi, d.gozHacim, d.hacimM3, d.maket, d.konum]), ag.kenarlar.map(k => [k.kaynak, k.hedef, k.yol.length]), ag.sebekeler.length, ag.sebekeBag.map(b => b.depo), koyKonum]);
   useEffect(() => {
     const el = kap.current; if (!el) return;
     let gecerli = true;
-    const cer = koyCercevesi([...ag.dugumler.map(d => d.konum), ...ag.kenarlar.flatMap(k => k.yol), koyKonum]);
+    const cer = koyCercevesi([...ag.dugumler.map(d => d.konum), ...ag.kenarlar.flatMap(k => k.yol), ...ag.sebekeler.flatMap(x => x.yol), koyKonum]);
     const kur = (kot: number[] | null) => {
       if (!gecerli) return;
       try { sahne.current = kurKoyMaketi(el, ag, cer, kot, NX, NZ, koyKonum, k => secRef.current?.(k)); } catch { setHata(true); return; }

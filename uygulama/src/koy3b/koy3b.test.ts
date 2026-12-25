@@ -99,3 +99,16 @@ describe('3B harita: bağlı grup ve parçalar', () => {
     adim(ag, d, { ...OLAY_YOK, enerjiKesik: true, pompaElle: { K1: 'calistir' } }); expect(d.pompa.K1).toBe(false);
   });
 });
+
+describe('3B: köy şebekesi', () => {
+  it('içme suyu şebekesi köye veren depoya bağlanır, kollektör bağlanmaz', () => {
+    const l = [t('K1', 'kuyu', 39.1, 34.1, { baglanti: [{ hedef: 'D1', tur: 'terfi' }] }), { ...t('D1', 'depo', 39.11, 34.1), dbId: 7 }];
+    const h = (id: number, grup: string, n: [number, number][]) => ({ id, tesisDbId: 7, tur: 'sebeke', noktalar: n, aciklama: '', grup });
+    const ag = grupAgi(l, [h(1, 'Şebeke', [[39.108, 34.1], [39.105, 34.102]]), h(2, 'Kollektör', [[39.107, 34.099], [39.104, 34.098]])], 'K1')!;
+    expect(ag.sebekeler).toHaveLength(2);
+    expect(ag.sebekeler.find(x => x.grup === 'Kollektör')!.depo).toBeNull();
+    expect(ag.sebekeler.find(x => x.grup === 'Şebeke')!.depo).toBe('D1');
+    expect(ag.sebekeBag).toHaveLength(1); expect(ag.sebekeBag[0].yol[1]).toEqual([39.108, 34.1]);
+    expect(ag.sebekeBag[0].mesafeM).toBeGreaterThan(150);
+  });
+});

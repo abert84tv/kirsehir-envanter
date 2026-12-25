@@ -92,10 +92,19 @@ export function denemeVerisiUret() {
     const id = ++ekId, t: Tesis = { ...yanina, id: 't' + id, dbId: id, surum: 1, tur, kod: `KS-${tur === 'memba' ? 'MEM' : 'DEP'}-${String(id).padStart(4, '0')}`, durum: 'aktif', lat: yanina.lat! + dLat, lon: yanina.lon! + dLon, konumYaklasik: false, foto: 0, d, kaynak: 'Örnek' };
     tesisler.push(t); return t;
   };
+  // Örnek köy şebekesi (projeden yüklenmiş gibi): depodan 250 m güneyde başlayan ana hat ve dalları; birinde kollektör (atık su) de var
+  const sebekeEkle = (depo: Tesis, kollektor: boolean) => {
+    const [a, b] = [depo.lat! - .0024, depo.lon! + .0004], P = (dy: number, dx: number): [number, number] => [a + dy, b + dx];
+    const parca: [string, [number, number][]][] = [['Şebeke', [P(0, 0), P(-.0016, .0002), P(-.0032, .0001), P(-.0046, -.0003)]], ['Şebeke', [P(-.0016, .0002), P(-.0018, .0022), P(-.0021, .0038)]],
+      ['Şebeke', [P(-.0032, .0001), P(-.0033, -.0019), P(-.0036, -.0034)]], ['Şebeke', [P(-.0046, -.0003), P(-.0058, .0012)]]];
+    for (const [g, n] of parca) hatlar.push({ id: ++hatNo, tesisDbId: depo.dbId, tur: 'sebeke', noktalar: n, aciklama: 'İçme suyu şebekesi (örnek) · PE100 Ø90', grup: g });
+    if (kollektor) hatlar.push({ id: ++hatNo, tesisDbId: depo.dbId, tur: 'sebeke', noktalar: [P(-.0012, -.0012), P(-.0030, -.0014), P(-.0050, -.0020), P(-.0068, -.0016)], aciklama: 'Kollektör hattı (örnek) · Ø200 koruge', grup: 'Kollektör' });
+  };
   depoOrnek.forEach((depo, i) => {
     depo.d = { ...depo.d, yapiTip: i === 1 ? 'gomulu' : 'prefabrik', gozSayisi: 2, gozHacim: 25, hacim: '50' };
     if (i === 1 || i === 2) ornekTesis('memba', depo, .006, -.004, { debi: String(1.5 + i), kaptaj: 'Taş tahkimatlı kaptaj', baglanti: [{ hedef: depo.kod, tur: 'cazibe' }] });
-    if (i === 0) { const ikinci = ornekTesis('depo', depo, -.004, .005, { hacim: '50', gozSayisi: 2, gozHacim: 25, yapiTip: 'prefabrik', nufus: '420' }); depo.d = { ...depo.d, baglanti: [{ hedef: ikinci.kod, tur: 'isale' }] }; }
+    if (i === 0) { const ikinci = ornekTesis('depo', depo, -.004, .005, { hacim: '50', gozSayisi: 2, gozHacim: 25, yapiTip: 'prefabrik', nufus: '420' }); depo.d = { ...depo.d, baglanti: [{ hedef: ikinci.kod, tur: 'isale' }] }; sebekeEkle(ikinci, true); }
+    if (i === 1) sebekeEkle(depo, false);
   });
 
   const kullanicilar: Kullanici[] = [

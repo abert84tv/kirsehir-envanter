@@ -17,15 +17,18 @@ function odakTuzagi(kap: HTMLElement | null, e: KeyboardEvent) {
 export function Pencere({ acik, kapat, baslik, children, alt, genis, ikon }: { acik: boolean; kapat: () => void; baslik: string; children: ReactNode; alt?: ReactNode; genis?: boolean; ikon?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const onceki = useRef<HTMLElement | null>(null);
+  // kapat her çizimde yeni işlev olabilir; etki ona bağlanırsa üst sayfa her yeniden çizildiğinde odak ilk alana atlıyordu
+  // (telefonda klavye açılınca yazılan alan odağı kaybedip klavye kapanıyordu). Bu yüzden son kapat bir ref'te tutulur.
+  const kapatRef = useRef(kapat); kapatRef.current = kapat;
   useEffect(() => {
     if (!acik) return;
     onceki.current = document.activeElement as HTMLElement;
     const t = setTimeout(() => { const ilk = ref.current?.querySelector<HTMLElement>('[autofocus],input,select,textarea') || ref.current?.querySelector<HTMLElement>(ODAKLANABILIR); ilk?.focus(); }, 30);
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); kapat(); } odakTuzagi(ref.current, e); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); kapatRef.current(); } odakTuzagi(ref.current, e); };
     document.addEventListener('keydown', k, true);
     document.body.style.overflow = 'hidden';
     return () => { clearTimeout(t); document.removeEventListener('keydown', k, true); document.body.style.overflow = ''; onceki.current?.focus?.(); };
-  }, [acik, kapat]);
+  }, [acik]);
   if (!acik) return null;
   return createPortal(
     <>

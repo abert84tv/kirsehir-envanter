@@ -7,5 +7,5 @@ http.createServer((q, r) => {
   let f = path.join(kok, u);
   if (!f.startsWith(kok)) { r.writeHead(403); return r.end(); }
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = u.startsWith('/yeni') ? path.join(kok, 'yeni/index.html') : path.join(kok, 'index.html');
-  r.writeHead(200, { 'content-type': tip[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+  r.writeHead(200, { 'content-type': tip[path.extname(f)] || 'application/octet-stream', ...(f.endsWith('sw.js') ? { 'Service-Worker-Allowed': '/yeni' } : {}) }); fs.createReadStream(f).pipe(r);
 }).listen(port, () => console.log('hazir ' + port));

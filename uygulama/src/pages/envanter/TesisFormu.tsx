@@ -47,7 +47,9 @@ export function TesisFormu({ acik, kapat, tesis, varsayilanTur = 'kuyu', konum }
     setT(konum && !tesis ? { ...b, lat: +konum.lat.toFixed(7), lon: +konum.lon.toFixed(7), konumYaklasik: !!konum.yaklasik, kaynak: konum.kaynak || 'Haritadan eklendi' } : b);
     setHata(''); setAcikGrup({}); setKoySecimi(''); koySecimiRef.current = ''; setAb(['', '']);
     if (konum && !tesis) koyDoldur(konum.lat, konum.lon);
-  }, [acik, tesis, varsayilanTur, konum]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Yalnız pencere açılırken (ya da başka tesis/konum gelince) sıfırlanır. Nesne kimliğine bağlanmaz: telefonda klavye açılıp ekran
+  // küçülünce üst sayfa yeniden çizilir ve yeni bir konum nesnesi gelir; buna bağlanırsa form sıfırlanıp tür kuyuya dönüyordu.
+  }, [acik, tesis?.id, tesis?.surum, varsayilanTur, konum?.lat, konum?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const koordGir = (a: string, b: string, sis = sistem, dl = dilim) => {
     setAb([a, b]); if (!a.trim() || !b.trim()) return;
     const r = donustur(sis, a, b, dl);

@@ -53,6 +53,7 @@ export default function Harita() {
   // Haritadan tesis ekleme: dokunulan nokta, bulunduğu yer ya da yazılan koordinat
   const [yeniKonum, setYeniKonum] = useState<{ lat?: number; lon?: number; yaklasik?: boolean; kaynak?: string; yok?: boolean } | null>(null);
   const [konumHata, setKonumHata] = useState('');
+  const yeniKonumNesne = useMemo(() => (yeniKonum && yeniKonum.lat != null ? { lat: yeniKonum.lat, lon: yeniKonum.lon!, yaklasik: yeniKonum.yaklasik, kaynak: yeniKonum.kaynak } : null), [yeniKonum]);
   const { yetki } = useOturum();
   const bulunduguYer = () => { setKonumHata(''); if (!navigator.geolocation) { setKonumHata('Bu cihaz konum vermiyor.'); return; }
     navigator.geolocation.getCurrentPosition(p => setYeniKonum({ lat: p.coords.latitude, lon: p.coords.longitude, yaklasik: p.coords.accuracy > 30, kaynak: 'Haritadan eklendi (telefon konumu)' }),
@@ -168,7 +169,7 @@ export default function Harita() {
           {acik.includes('hat') && hatGrup.length > 0 && hatGrup.map(([ad, renk]) => <span key={ad}><i className="lejant-cizgi" style={{ background: renk }} />{ad}</span>)}
         </div>
       </div>
-      <TesisFormu acik={!!yeniKonum} kapat={() => setYeniKonum(null)} varsayilanTur={turler.length === 1 ? turler[0] : 'kuyu'} konum={yeniKonum && yeniKonum.lat != null ? { lat: yeniKonum.lat, lon: yeniKonum.lon!, yaklasik: yeniKonum.yaklasik, kaynak: yeniKonum.kaynak } : null} />
+      <TesisFormu acik={!!yeniKonum} kapat={() => setYeniKonum(null)} varsayilanTur={turler.length === 1 ? turler[0] : 'kuyu'} konum={yeniKonumNesne} />
       {koord && <KoordinatPenceresi kapat={() => setKoord(false)} baslangic={koordBas} />}
     </Sayfa>
   );

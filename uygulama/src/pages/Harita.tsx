@@ -1,7 +1,7 @@
 // Harita: tesisler tür simgeleriyle, süzgeçler, köy arama, ekrandaki tesislerin listesi ve ölçüm araçları (hat kesiti, koordinat dönüştür)
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, Plus, LocateFixed, List, Info, X, Waves, CheckCircle2, Share2 } from 'lucide-react';
+import { MapPin, Satellite, Map as MapIcon, AlertTriangle, Route, Ruler, Compass, Crosshair, Wrench, Plus, LocateFixed, List, Info, X, Waves, CheckCircle2, Share2, Type } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useSuDurumuHalkalari, SU_HALKA_LEJANT } from '@/izleme/haritaKatmani';
 import { Sayfa, AyrintiPanel } from '@/layout/Sayfa';
@@ -46,6 +46,9 @@ export default function Harita() {
   const [arac, setArac] = useParam('arac'); // kesit | liste
   const [q, setQ] = useState('');
   const [zemin, setZemin] = useState<Zemin>(() => (localStorage.getItem('ks2-zemin') as Zemin) || 'sokak');
+  // Zemindeki yer ve yol adları kapatılabilir (kalabalık yerde simgeler okunur kalsın); seçim cihazda saklanır
+  const [yazilar, setYazilar] = useState(() => localStorage.getItem('ks2-harita-yazilar') !== '0');
+  const yaziDegis = () => { const y = !yazilar; setYazilar(y); localStorage.setItem('ks2-harita-yazilar', y ? '1' : '0'); };
   const [lat] = useParam('lat'); const [lon] = useParam('lon'); const [ad] = useParam('ad');
   const [, setArama] = useSearchParams();
   const [koyler, setKoyler] = useState<Koy[]>([]);
@@ -174,6 +177,7 @@ export default function Harita() {
         <Cip basili={acik.includes('hat')} degis={() => katmanDegis('hat')} ikon={<Route />}>Hatları göster</Cip>
         <Cip basili={acik.includes('bag')} degis={() => katmanDegis('bag')} ikon={<Share2 />} say={bagSay}>Su bağlantıları</Cip>
         {su.izinli && <Cip basili={acik.includes('su')} degis={() => katmanDegis('su')} ikon={<Waves />} say={su.sorunlu || undefined}>Köylerde su durumu</Cip>}
+        <Cip basili={yazilar} degis={yaziDegis} ikon={<Type />}>Haritadaki yazılar</Cip>
         <Bolumlu etiket="Harita zemini" deger={zemin} degis={(z: Zemin) => { setZemin(z); localStorage.setItem('ks2-zemin', z); }} secenek={[{ id: 'sokak', ad: 'Sokak', ikon: <MapIcon /> }, { id: 'uydu', ad: 'Uydu', ikon: <Satellite /> }]} />
         {suzgecSay > 0 && <Dugme boy="kucuk" tur="sade" ikon={<X />} onClick={temizle}>Süzgeçleri temizle</Dugme>}
       </>}
@@ -181,7 +185,7 @@ export default function Harita() {
       <div className="icerik-kart harita-alan" style={{ position: 'relative' }}>
         <HaritaBilesen tesisler={gorunen} arizalar={arizaG} kapananlar={kapananG} arizaSec={f => git(`/isler?gorunum=liste&sec=${f.id}`)} hatlar={hatlarG}
           uzunBas={yetki('create') && !kesitAcik && !noktaAcik ? (la, lo) => { setSec(''); setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (basılı tutulan nokta)' }); } : undefined} secili={sec || null} sec={tesisSec} zemin={zemin} odak={odak} etiket="Tesis haritası"
-          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : ekleAcik ? (la, lo) => { setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (işaretlenen nokta)' }); } : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} imlec={kesitAcik ? imlec : null} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} baglar={baglarG} />
+          tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : ekleAcik ? (la, lo) => { setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (işaretlenen nokta)' }); } : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} imlec={kesitAcik ? imlec : null} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} baglar={baglarG} yazisiz={!yazilar} />
         {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} imlec={setImlec} kapat={() => { setArac(''); setKesit([]); setImlec(null); }} />}
         {noktaAcik && telefon && <NoktaPaneli kompakt noktalar={nokta} setNoktalar={setNokta} kapat={noktaKapat} donusturucu={donusturucu} tesisEkle={yetki('create') ? p => setYeniKonum({ ...p, kaynak: 'Haritadan eklendi (alınan koordinat)' }) : undefined} />}
         {bagla && <div className="harita-ipucu harita-ipucu--eylem harita-bagla" role="status" data-testid="harita-bagla">

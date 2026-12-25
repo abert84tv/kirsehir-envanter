@@ -8,7 +8,8 @@ const s = await c.newPage();
 const hatalar = [];
 s.on('pageerror', e => hatalar.push('pageerror: ' + e.message));
 s.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) hatalar.push('console: ' + m.text().slice(0, 200)); });
-await s.route(/tile|arcgisonline|open-meteo/, r => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) }));
+const karolar = [];
+await s.route(/tile|arcgisonline|open-meteo/, r => (karolar.push(r.request().url()), r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.alloc(0) })));
 const K = 'http://localhost:4173/yeni', on = tel ? 'tel-' : '';
 let n = 0, gecti = 0; const kalan = [];
 async function adim(ad, f) { n++; const h0 = hatalar.length; try { await f(); await s.waitForTimeout(250); if (hatalar.length > h0) throw new Error(hatalar.slice(h0).join(' | ')); gecti++; console.log('✓', ad); } catch (e) { kalan.push(ad); console.log('✗', ad, '—', String(e.message).split('\n')[0].slice(0, 300)); await s.screenshot({ path: `/tmp/koy3b/${on}hata-${n}.png` }).catch(() => {}); } }
@@ -118,6 +119,22 @@ await adim('Harita: depo olmayan tesise bağlanmaz, uyarı verir', async () => {
   await s.locator(`.ti[data-kod="${k2}"]`).click({ force: true });
   await bar.getByText(/depo değil/).waitFor();
   await bar.getByRole('button', { name: 'Vazgeç' }).click();
+});
+await adim('Harita: yazılar kapatılınca yazısız zemin gelir, seçim saklanır', async () => {
+  await s.goto(K + '/harita', { waitUntil: 'networkidle' });
+  if (tel) await s.getByRole('button', { name: /Süzgeç/ }).first().click();
+  const cip = s.getByRole('button', { name: /Haritadaki yazılar/ }).first(); await cip.waitFor();
+  karolar.length = 0; await cip.click(); await s.waitForTimeout(1200);
+  if (!(await s.locator('.harita-kap.harita-yazisiz').count())) throw new Error('yazısız kip açılmadı');
+  if (!karolar.some(u => u.includes('World_Light_Gray_Base'))) throw new Error('yazısız zemin istenmedi');
+  if (tel) await s.keyboard.press('Escape');
+  await foto('07-yazisiz');
+  await s.reload({ waitUntil: 'networkidle' });
+  if (!(await s.locator('.harita-kap.harita-yazisiz').count())) throw new Error('seçim saklanmadı');
+  if (tel) await s.getByRole('button', { name: /Süzgeç/ }).first().click();
+  await s.getByRole('button', { name: /Haritadaki yazılar/ }).first().click(); await s.waitForTimeout(500);
+  if (await s.locator('.harita-kap.harita-yazisiz').count()) throw new Error('yazılar geri açılmadı');
+  if (tel) await s.keyboard.press('Escape');
 });
 await gir('İzleyici');
 await adim('İzleyici: sayfayı görür, bağlantı ekleyemez', async () => {

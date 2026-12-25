@@ -53,11 +53,16 @@ const ZEMIN: Record<Zemin, { url: string; atif: string; max: number }> = {
   sokak: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', atif: '© OpenStreetMap katkıcıları', max: 19 },
   uydu: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', atif: 'Görüntü © Esri', max: 18 }
 };
+/** Yazısız sokak zemini (yer adları ve yol adları yok; açık ve koyu tema) */
+const YAZISIZ = {
+  acik: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', atif: 'Zemin © Esri', max: 16 },
+  koyu: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', atif: 'Zemin © Esri', max: 16 }
+};
 export const EN_YAKIN = 20;
 
 export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
-  zemin?: Zemin; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
+  zemin?: Zemin; /** Zemindeki yer ve yol adlarını gizle (sokak zemininde yazısız karo) */ yazisiz?: boolean; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
   /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
   /** Akan su gösterilen güzergâh (hareket: pompa çalışıyor) */ akis?: { noktalar: [number, number][]; hareket: boolean } | null;
   /** Bu noktaların hepsi görünecek biçimde yakınlaştır */ sigdir?: [number, number][] | null;
@@ -66,7 +71,7 @@ export interface HaritaOz {
   /** Su ağı bağlantıları (kuyu/kaynak → depo); kesik: henüz kaydedilmemiş */ baglar?: { a: [number, number]; b: [number, number]; renk: string; ipucu: string; kesik?: boolean }[];
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir, baglar }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir, baglar, yazisiz }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const uzunRef = useRef(uzunBas); uzunRef.current = uzunBas;
   const arizaSecRef = useRef(arizaSec); arizaSecRef.current = arizaSec;
@@ -117,9 +122,11 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
   useEffect(() => {
     const m = harita.current; if (!m) return;
     zeminK.current?.remove();
-    const z = ZEMIN[zemin];
-    zeminK.current = L.tileLayer(z.url, { attribution: z.atif, maxZoom: EN_YAKIN, maxNativeZoom: z.max, className: koyu && zemin === 'sokak' ? 'karo-koyu' : '' }).addTo(m);
-  }, [zemin, koyu]);
+    const sade = yazisiz && zemin === 'sokak';
+    const z = sade ? YAZISIZ[koyu ? 'koyu' : 'acik'] : ZEMIN[zemin];
+    zeminK.current = L.tileLayer(z.url, { attribution: z.atif, maxZoom: EN_YAKIN, maxNativeZoom: z.max, className: koyu && zemin === 'sokak' && !sade ? 'karo-koyu' : '' }).addTo(m);
+    kap.current?.classList.toggle('harita-yazisiz', !!yazisiz);
+  }, [zemin, koyu, yazisiz]);
 
   useEffect(() => {
     const k = katman.current; if (!k) return;

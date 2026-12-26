@@ -1,4 +1,4 @@
--- Giriş deneme sınırında eşzamanlılık açığı (2026-12-25) — HENÜZ CANLIYA UYGULANMADI, onay bekliyor.
+-- Giriş deneme sınırında eşzamanlılık açığı (2026-12-25) — CANLIYA UYGULANDI 2026-12-26 (kullanıcı onayıyla, migration giris_deneme_yarisi).
 -- Sorun: hatalı deneme sayılıp sonra kaydedildiği için aynı anda gönderilen çok sayıda istek sayımı birlikte
 -- geçip 5 sınırını aşabiliyor. Düzeltme: aynı kullanıcı adının denemeleri işlem kilidiyle sıraya alınır.
 -- İmza ve dönüş değişmez. Ön koşul: SQL-giris-deneme-siniri-2026-12-23.sql (uygulandı).

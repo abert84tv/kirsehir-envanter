@@ -31,7 +31,7 @@ const OLAY_DUGME: [keyof Olaylar, string, string][] = [
 
 /** Köy merkezi: şebekenin ortası, yoksa yerleşim listesinden, o da yoksa köye su veren depoların biraz güneyi */
 function koyMerkezi(ag: KoyAgi): LL {
-  // köyün şebekesi yüklüyse evler şebekenin ortasına kurulur (köy şebekenin olduğu yerdedir)
+  // köyün şebekesi yüklüyse köy adı şebekenin ortasına yazılır (köy şebekenin olduğu yerdedir)
   const su = ag.sebekeler.filter(x => !x.atiksu).flatMap(x => x.yol);
   if (su.length) return [su.reduce((a, p) => a + p[0], 0) / su.length, su.reduce((a, p) => a + p[1], 0) / su.length];
   const veren = ag.dugumler.filter(d => ag.koyeVeren.includes(d.kod));
@@ -222,7 +222,7 @@ function Hazirlik({ ag }: { ag: KoyAgi }) {
               </div>);
           })}
         </div>
-        {ag.sebekeler.length > 0 && <div data-testid="koy3b-sebeke" style={{ fontSize: 'var(--fs-sm)' }}><b>Köy şebekesi</b>: {ag.sebekeler.filter(x => !x.atiksu).length} içme suyu hattı{ag.sebekeler.some(x => x.atiksu) ? `, ${ag.sebekeler.filter(x => x.atiksu).length} kollektör hattı (atık su, depoya bağlanmaz)` : ''}{ag.sebekeBag.length ? ` · ${ag.sebekeBag.map(b => `${b.depo} çıkışı şebekeye ${uzunlukYaz(b.mesafeM)}`).join(', ')}` : ''}</div>}
+        {ag.sebekeler.length > 0 && <div data-testid="koy3b-sebeke" style={{ fontSize: 'var(--fs-sm)' }}><b>Köy şebekesi</b>: {ag.sebekeler.filter(x => !x.atiksu).length} içme suyu hattı{ag.sebekeler.some(x => x.atiksu) ? `, ${ag.sebekeler.filter(x => x.atiksu).length} kollektör hattı (atık su, depoya bağlanmaz)` : ''}{ag.bacalar.length ? ` · ${ag.bacalar.filter(b => b.tur === 'baca').length} baca, ${ag.bacalar.filter(b => b.tur === 'vana').length} vana (mavi kapaklı)` : ''}{ag.sebekeBag.length ? ` · ${ag.sebekeBag.map(b => `${b.depo} çıkışı şebekeye ${uzunlukYaz(b.mesafeM)}`).join(', ')}` : ''}</div>}
         {ag.eksikler.length > 0 && <div><b style={{ fontSize: 'var(--fs-sm)' }}>Eksikler</b><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-sm)' }}>{ag.eksikler.map(e => <li key={e}>{e}</li>)}</ul></div>}
         {ag.varsayimlar.length > 0 && <div><b style={{ fontSize: 'var(--fs-sm)' }}>Varsayımlar</b> <small style={{ color: 'var(--fg-3)' }}>(envanterde girilmeyen ölçüler; girdikçe benzetim gerçeğe yaklaşır)</small><ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--warn-fg, var(--fg-2))' }}>{ag.varsayimlar.map(e => <li key={e}>{e}</li>)}</ul></div>}
       </div>

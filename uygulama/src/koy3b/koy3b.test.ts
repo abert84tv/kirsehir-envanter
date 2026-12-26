@@ -111,4 +111,13 @@ describe('3B: köy şebekesi', () => {
     expect(ag.sebekeBag).toHaveLength(1); expect(ag.sebekeBag[0].yol[1]).toEqual([39.108, 34.1]);
     expect(ag.sebekeBag[0].mesafeM).toBeGreaterThan(150);
   });
+  it('hat üstündeki baca ve vanalar kayıtlı yerinde gelir; hatta uzak olanlar gelmez', () => {
+    const l = [t('K1', 'kuyu', 39.1, 34.1, { baglanti: [{ hedef: 'D1', tur: 'terfi' }] }), { ...t('D1', 'depo', 39.11, 34.1), dbId: 7 },
+      t('B1', 'baca', 39.1055, 34.0985), t('V1', 'vana', 39.1065, 34.1010), t('B9', 'baca', 39.120, 34.120), t('B8', 'baca', 39.1055, 34.0985, {}, 'Başka köy')];
+    const h = (id: number, grup: string, n: [number, number][]) => ({ id, tesisDbId: 7, tur: 'sebeke', noktalar: n, aciklama: '', grup });
+    const ag = grupAgi(l, [h(1, 'Şebeke', [[39.108, 34.1], [39.105, 34.102]]), h(2, 'Kollektör', [[39.107, 34.099], [39.104, 34.098]])], 'K1')!;
+    expect(ag.bacalar.map(b => b.kod).sort()).toEqual(['B1', 'V1']);
+    expect(ag.bacalar.find(b => b.kod === 'B1')!.atiksu).toBe(true);
+    expect(ag.bacalar.find(b => b.kod === 'V1')!.tur).toBe('vana');
+  });
 });

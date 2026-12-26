@@ -71,7 +71,7 @@ await adim('Vana: dip tahliyesi açılınca uyarı verir', async () => {
   const v = s.getByRole('switch', { name: /dip tahliye vanası: kapalı/ }).first(); await v.check({ force: true });
   await s.getByTestId('koy3b-uyarilar').getByText(/dip tahliye vanası açık/).waitFor({ timeout: 3000 });
 });
-await adim('Şebeke: depo çıkışı köyün şebekesine bağlı, kollektör ayrı', async () => {
+await adim('Şebeke: depo çıkışı köyün şebekesine bağlı, kollektör ayrı, bacalar mavi kapaklı', async () => {
   let bulundu = false;
   for (let i = 0; i < 3 && !bulundu; i++) {
     await s.goto(K + '/koy-3b', { waitUntil: 'networkidle' });
@@ -81,7 +81,7 @@ await adim('Şebeke: depo çıkışı köyün şebekesine bağlı, kollektör ay
   }
   if (!bulundu) throw new Error('şebekeli ağ yok');
   const m = await s.getByTestId('koy3b-sebeke').textContent();
-  if (!/içme suyu hattı/.test(m) || !/kollektör/.test(m) || !/çıkışı şebekeye/.test(m)) throw new Error(m);
+  if (!/içme suyu hattı/.test(m) || !/kollektör/.test(m) || !/çıkışı şebekeye/.test(m) || !/3 baca, 1 vana \(mavi kapaklı\)/.test(m)) throw new Error(m);
   await s.getByTestId('koy3b-sahne').waitFor({ timeout: 15000 }); await s.waitForTimeout(2500);
   await s.locator('.sahne3d__bakis button', { hasText: 'Köy' }).click(); await s.waitForTimeout(1500);
   await foto('05-sebeke');

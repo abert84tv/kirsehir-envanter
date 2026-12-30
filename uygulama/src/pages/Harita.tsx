@@ -185,7 +185,7 @@ export default function Harita() {
       </>}
       ayrinti={ayrinti}>
       <div className="icerik-kart harita-alan" style={{ position: 'relative' }}>
-        <HaritaBilesen tesisler={gorunen} arizalar={arizaG} kapananlar={kapananG} arizaSec={f => git(`/isler?gorunum=liste&sec=${f.id}`)} hatlar={hatlarG}
+        <HaritaBilesen konumDugmesi tesisler={gorunen} arizalar={arizaG} kapananlar={kapananG} arizaSec={f => git(`/isler?gorunum=liste&sec=${f.id}`)} hatlar={hatlarG}
           uzunBas={yetki('create') && !kesitAcik && !noktaAcik ? (la, lo) => { setSec(''); setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (basılı tutulan nokta)' }); } : undefined} secili={sec || null} sec={tesisSec} zemin={zemin} odak={odak} etiket="Tesis haritası"
           tikla={kesitAcik ? (la, lo) => setKesit(n => [...n, [la, lo]]) : noktaAcik ? (la, lo) => setNokta(n => [...n, [la, lo]]) : ekleAcik ? (la, lo) => { setArac(''); setYeniKonum({ lat: la, lon: lo, kaynak: 'Haritadan eklendi (işaretlenen nokta)' }); } : undefined} cizim={kesitAcik ? kesit : noktaAcik ? nokta : undefined} imlec={kesitAcik ? imlec : null} alan={setAlan} sinirla={!suzgecSay && !q} halkalar={su.halkalar} baglar={baglarG} yazisiz={!yazilar} />
         {kesitAcik && telefon && <KesitPaneli kompakt noktalar={kesit} setNoktalar={setKesit} imlec={setImlec} kapat={() => { setArac(''); setKesit([]); setImlec(null); }} />}

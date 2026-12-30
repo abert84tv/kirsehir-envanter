@@ -1,5 +1,5 @@
 // Uygulama içi harita (Leaflet) — eski programdaki ayrı pencereli (iframe) haritaların yerine tek bileşen.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import type { Tesis, Ariza, Hat } from '@/lib/tipler';
 import { HAT_TURU, TUR, KAPALI_DURUM, type TesisTuru } from '@/lib/sabitler';
@@ -8,7 +8,7 @@ import { useTema } from '@/layout/tema';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, LocateFixed, X } from 'lucide-react';
 import { TUR_IKON } from './temel';
 import { hatGorunumleri, uzunluk, uzunlukYaz } from '@/ortak/hat';
 
@@ -62,6 +62,7 @@ export const EN_YAKIN = 20;
 
 export interface HaritaOz {
   tesisler?: Tesis[]; arizalar?: Ariza[]; hatlar?: Hat[]; secili?: string | null; sec?: (id: string) => void;
+  /** Sahada "Konumuma git" düğmesi: konumu mavi noktayla gösterir, haritayı oraya ortalar */ konumDugmesi?: boolean;
   zemin?: Zemin; /** Zemindeki yer ve yol adlarını gizle (sokak zemininde yazısız karo) */ yazisiz?: boolean; odak?: { lat: number; lon: number; z?: number; etiket?: string } | null; kucuk?: boolean; sinirla?: boolean; etiket: string;
   /** Tesislerin çevresine renkli halka (ör. su izleme: köyde su durumu) */ halkalar?: { lat: number; lon: number; renk: string; ipucu: string }[];
   /** Akan su gösterilen güzergâh (hareket: pompa çalışıyor) */ akis?: { noktalar: [number, number][]; hareket: boolean } | null;
@@ -71,7 +72,7 @@ export interface HaritaOz {
   /** Su ağı bağlantıları (kuyu/kaynak → depo); kesik: henüz kaydedilmemiş */ baglar?: { a: [number, number]; b: [number, number]; renk: string; ipucu: string; kesik?: boolean }[];
   /** Haritaya dokunulunca (ölçüm/kesit kipi) */ tikla?: (lat: number, lon: number) => void; cizim?: [number, number][]; /** Kesit profilinde gezinilen yer */ imlec?: [number, number] | null; /** Görünen alan değişince */ alan?: (b: { s: number; w: number; n: number; e: number }) => void;
 }
-export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir, baglar, yazisiz }: HaritaOz) {
+export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec, zemin = 'sokak', odak, kucuk, sinirla = true, etiket, tikla, cizim, alan, halkalar, imlec, uzunBas, kapananlar, arizaSec, akis, sigdir, baglar, yazisiz, konumDugmesi }: HaritaOz) {
   const tiklaRef = useRef(tikla); tiklaRef.current = tikla;
   const uzunRef = useRef(uzunBas); uzunRef.current = uzunBas;
   const arizaSecRef = useRef(arizaSec); arizaSecRef.current = arizaSec;
@@ -281,5 +282,43 @@ export function Harita({ tesisler = [], arizalar = [], hatlar = [], secili, sec,
   }, [imlec]);
   useEffect(() => { kap.current?.classList.toggle('harita-cizim', !!tikla); }, [tikla]);
 
-  return <div ref={kap} className="harita-kap" role="application" aria-label={etiket} />;
+  // ── Konumuma git: ilk basışta izin istenir; konum mavi nokta (çevresinde doğruluk halkası) olarak izlenir, her basışta harita oraya ortalanır
+  const [konumDurum, setKonumDurum] = useState<'' | 'bekliyor' | 'var'>('');
+  const [konumHata, setKonumHata] = useState('');
+  const benK = useRef<{ nokta: L.CircleMarker; halka: L.Circle } | null>(null);
+  const izle = useRef<number | null>(null);
+  const ortala = useRef(false);
+  useEffect(() => () => { if (izle.current != null) navigator.geolocation?.clearWatch(izle.current); benK.current?.nokta.remove(); benK.current?.halka.remove(); }, []);
+  const konumumaGit = () => {
+    setKonumHata('');
+    const m = harita.current; if (!m) return;
+    if (!window.isSecureContext || !navigator.geolocation) { setKonumHata('Bu cihaz ya da tarayıcı konum vermiyor.'); return; }
+    if (benK.current && konumDurum === 'var') { const ll = benK.current.nokta.getLatLng(); merkezTut.current = ll; m.setView(ll, Math.max(m.getZoom(), 16)); }
+    ortala.current = true;
+    if (izle.current != null) return;
+    setKonumDurum('bekliyor');
+    izle.current = navigator.geolocation.watchPosition(p => {
+      const mm = harita.current; if (!mm) return;
+      const ll = L.latLng(p.coords.latitude, p.coords.longitude);
+      // Harita tuval (canvas) ile çiziyor; mavi nokta tesislerin üstünde kalsın diye ayrı SVG katmanında çizilir
+      if (!benK.current) { const r = L.svg({ pane: 'markerPane' }); benK.current = {
+        halka: L.circle(ll, { radius: p.coords.accuracy, color: '#1366d6', weight: 1, fillColor: '#1366d6', fillOpacity: .12, interactive: false, renderer: r }).addTo(mm),
+        nokta: L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1366d6', fillOpacity: 1, interactive: false, className: 'harita-ben', renderer: r }).addTo(mm)
+      }; }
+      else { benK.current.nokta.setLatLng(ll); benK.current.halka.setLatLng(ll).setRadius(p.coords.accuracy); }
+      benK.current.nokta.bringToFront();
+      setKonumDurum('var');
+      if (ortala.current) { ortala.current = false; merkezTut.current = ll; mm.setView(ll, Math.max(mm.getZoom(), 16)); }
+    }, e => {
+      if (izle.current != null) navigator.geolocation.clearWatch(izle.current); izle.current = null; ortala.current = false;
+      setKonumDurum(benK.current ? 'var' : '');
+      setKonumHata(e.code === 1 ? 'Konum izni verilmedi. Adres çubuğundaki kilit simgesine dokunup bu siteye konum izni verin, sonra yeniden deneyin.' : 'Konumunuz bulunamadı. Telefonda konum (GPS) açık mı bakın, açık alanda yeniden deneyin.');
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 });
+  };
+
+  return <>
+    <div ref={kap} className="harita-kap" role="application" aria-label={etiket} />
+    {konumDugmesi && <button type="button" className="harita-konum" data-durum={konumDurum || undefined} aria-label="Konumuma git" title="Konumuma git" onClick={konumumaGit} aria-busy={konumDurum === 'bekliyor'}><LocateFixed aria-hidden /></button>}
+    {konumDugmesi && konumHata && <div className="harita-ipucu harita-ipucu--eylem harita-konum-hata" role="alert">{konumHata}<button type="button" className="harita-konum-kapat" aria-label="Uyarıyı kapat" onClick={() => setKonumHata('')}><X size={16} aria-hidden /></button></div>}
+  </>;
 }
